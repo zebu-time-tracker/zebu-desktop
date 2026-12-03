@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// The entry sheet's project field: SearchSelect with the project's own
-// rendering. The list groups the matches by client, with the client as a small
-// heading above its projects, so each row is just "CODE: Project title" and a
-// long client name can never crowd the project out of the narrow popover.
+// Project code and title above the client, both in the list and selected field.
 import { ref } from 'vue';
 import type { ProjectOption } from './api';
 import Hits from './Hits.vue';
@@ -25,8 +22,8 @@ const select = ref<{ open: () => void; focus: () => void } | null>(null);
 defineExpose({ open: () => select.value?.open(), focus: () => select.value?.focus() });
 
 const text = (p: ProjectOption) => `${p.code ?? ''} ${p.name} ${p.client ?? ''}`;
-const label = (p: ProjectOption) => `${p.code ? `${p.code}: ` : ''}${p.name}${p.client ? ` (${p.client})` : ''}`;
 const client = (p: ProjectOption) => p.client ?? '';
+const label = (p: ProjectOption) => `${p.code ? `[${p.code}] ` : ''}${p.name}${p.client ? ` (${p.client})` : ''}`;
 </script>
 
 <template>
@@ -48,14 +45,22 @@ const client = (p: ProjectOption) => p.client ?? '';
         @closed="emit('closed')"
     >
         <template #selected="{ option }">
-            <span v-if="option.code" class="picker-code">{{ option.code }}:</span>
-            <span class="picker-title">{{ option.name }}</span>
-            <span v-if="option.client" class="picker-client">({{ option.client }})</span>
+            <span class="picker-project">
+                <span class="picker-project-heading">
+                    <span v-if="option.code" class="picker-code">[{{ option.code }}]</span>
+                    <span class="picker-title">{{ option.name }}</span>
+                </span>
+                <span v-if="option.client" class="picker-client">{{ option.client }}</span>
+            </span>
         </template>
-        <!-- the row's two pieces each mark what the search matched; the client is the heading above -->
         <template #row="{ option, query }">
-            <span v-if="option.code" class="picker-code"><Hits :text="option.code" :query="query" />:</span>
-            <span class="picker-title"><Hits :text="option.name" :query="query" /></span>
+            <span class="picker-project">
+                <span class="picker-project-heading">
+                    <span v-if="option.code" class="picker-code">[<Hits :text="option.code" :query="query" />]</span>
+                    <span class="picker-title"><Hits :text="option.name" :query="query" /></span>
+                </span>
+                <span v-if="option.client" class="picker-client"><Hits :text="option.client" :query="query" /></span>
+            </span>
         </template>
     </SearchSelect>
 </template>

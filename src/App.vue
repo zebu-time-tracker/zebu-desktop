@@ -1934,10 +1934,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                     :title="!entry.locked && !sheet?.week_locked ? t('entry.edit') : undefined"
                     @click="openEdit(entry)"
                 >
-                    <!-- client / [code] project / task — notes / totals -->
-                    <span v-if="projectOf(entry)?.client" class="entry-client">{{ projectOf(entry)!.client }}</span>
+                    <!-- [code] project / client / task — notes / totals -->
                     <span class="entry-project">
-                        <span v-if="projectOf(entry)?.code" class="entry-code">{{ projectOf(entry)!.code }}</span>
+                        <span v-if="projectOf(entry)?.code" class="entry-code">[{{ projectOf(entry)!.code }}]</span>
                         {{ entry.project }}
                         <!-- opens the project in the browser, never the edit sheet -->
                         <button
@@ -1953,6 +1952,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                         </button>
                         <span v-if="waitingLabel(entry)" class="entry-waiting" :class="{ live: entry.agent_waiting }">⏳ {{ waitingLabel(entry) }}</span>
                     </span>
+                    <span v-if="projectOf(entry)?.client" class="entry-client">{{ projectOf(entry)!.client }}</span>
                     <span class="entry-sub">{{ [entry.task, entry.notes].filter(Boolean).join(' — ') || '&nbsp;' }}</span>
                     <span v-if="statsFor(entry)" class="entry-stats">
                         <span class="entry-stats-dim">{{ t('entry.uninvoiced') }}: {{ formatHours(statsFor(entry)!.uninvoiced_minutes, intlLocale, t('units.hour')) }}</span>
