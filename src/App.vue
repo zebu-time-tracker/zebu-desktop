@@ -927,6 +927,7 @@ const deleteFromSheet = () => {
 // ---- new entry form --------------------------------------------------------
 
 const formOpen = ref(false);
+const entryFormEl = ref<HTMLElement | null>(null);
 const editingEntry = ref<Entry | null>(null);
 const notesEl = ref<HTMLTextAreaElement | null>(null);
 const durationEl = ref<HTMLInputElement | null>(null);
@@ -1234,7 +1235,7 @@ const fitPopover = async () => {
         Array.from(list.children)
             .filter((el) => !el.classList.contains('entry') && !el.classList.contains('empty'))
             .reduce((sum, el) => sum + outerHeight(el), 0) + parseFloat(getComputedStyle(list).paddingBottom);
-    const floor = settingsFloor();
+    const floor = Math.max(settingsFloor(), formOpen.value && entryFormEl.value ? entryFormEl.value.scrollHeight + 34 : 0);
     const key = [chrome, rowHeight, rows.length, extra, floor].map((n) => Math.round(n * 10)).join('|');
     if (key === lastFit) return; // nothing that affects the height has changed
     lastFit = key;
@@ -1264,7 +1265,7 @@ watch(
 // `settingsOpen` is in there because that popout sets a floor under the
 // window's height while it is up, and gives it back on the way out;
 // `settingsTab` because its two tabs are not the same height.
-watch([sheet, lastTimer, showLastTimer, errorMessage, loading, intlLocale, settingsOpen, settingsTab], fitPopover, { flush: 'post' });
+watch([sheet, lastTimer, showLastTimer, errorMessage, loading, intlLocale, settingsOpen, settingsTab, formOpen, formError, draftRestored, () => form.value.notes], fitPopover, { flush: 'post' });
 
 // who's signed in + which build — shown in the settings popout
 const me = ref<{ name: string; email: string; broadcast?: unknown } | null>(null);
@@ -2052,7 +2053,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 
         <!-- new entry sheet -->
         <div v-if="formOpen" class="sheet-overlay" @click.self="formOpen = false">
-            <div class="sheet" @keydown="onSheetKeydown">
+            <div ref="entryFormEl" class="sheet entry-fields" @keydown="onSheetKeydown">
                 <div class="sheet-head">
                     <p class="sheet-title">{{ editingEntry ? t('form.editTitle') : t('form.newTitle') }}</p>
                     <button class="link sheet-head-link" @click="openUrl(`${auth.workspace}/projects`)">{{ t('form.viewProjects') }}</button>
