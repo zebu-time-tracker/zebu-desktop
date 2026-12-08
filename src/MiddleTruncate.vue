@@ -27,6 +27,10 @@ const parts = computed(() => {
 <style>
 .mt { display: flex; min-width: 0; align-items: baseline; }
 .mt-head, .mt-whole { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
-/* the end gives way too, but only once the start is gone: never over what follows */
-.mt-tail { min-width: 0; flex-shrink: 0.001; overflow: hidden; white-space: pre; }
+/* The start gives way a thousand times faster than the end, so the end shrinks
+   only once the start is gone, and then fully: never over what follows. (A
+   factor under 1 on the end alone would let it overflow: flex then absorbs only
+   that fraction of the excess.) */
+.mt-head { flex-shrink: 1000; }
+.mt-tail { min-width: 0; overflow: hidden; white-space: pre; }
 </style>
