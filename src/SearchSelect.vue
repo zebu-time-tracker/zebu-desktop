@@ -184,7 +184,16 @@ const onFocusOut = (e: FocusEvent) => {
 
 <template>
     <div class="picker" @focusout="onFocusOut">
-        <button v-if="!open" ref="button" type="button" class="picker-button" :class="{ placeholder: !selected }" :disabled="disabled" @click="show">
+        <button
+            v-if="!open"
+            ref="button"
+            type="button"
+            class="picker-button"
+            :class="{ placeholder: !selected }"
+            :title="selected ? label(selected) : undefined"
+            :disabled="disabled"
+            @click="show"
+        >
             <template v-if="selected">
                 <slot name="selected" :option="selected">
                     <span class="picker-title">{{ label(selected) }}</span>
