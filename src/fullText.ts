@@ -7,8 +7,11 @@ import type { Directive } from 'vue';
 // title, and an ancestor's own tooltip ("Edit") shows as before.
 const show = (el: HTMLElement) => {
     const text = (el.dataset.fullText ?? '').trim();
-    // the line itself, or a MiddleTruncate inside it, cut short
-    const cut = [el, ...el.querySelectorAll<HTMLElement>('.mt-head, .mt-whole')].some((n) => n.scrollWidth > n.clientWidth + 1);
+    // the text itself, a two-line clamp inside it, or a MiddleTruncate inside
+    // it, cut short: across ("…" on one line) or down (past the second line)
+    const cut = [el, ...el.querySelectorAll<HTMLElement>('.clamp2, .mt-head, .mt-whole')].some(
+        (n) => n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1,
+    );
     if (text && cut) el.title = text;
     else el.removeAttribute('title');
 };
