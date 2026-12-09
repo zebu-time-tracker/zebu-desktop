@@ -94,7 +94,7 @@
         "ctrlKey": "Ctrl",
         "durationError": "Enter a duration like 1:30, 1.5 or 90m.",
         "reason": "Reason for the change",
-        "reasonRequired": "Give a reason for this change.",
+        "reasonRequired": "This workspace uses strict timekeeping for audits. Enter a reason for this change.",
         "reasonDelete": "Give a reason. Zebu keeps the reason in the history.",
         "log": "Log",
         "logTime": "Log {time}",

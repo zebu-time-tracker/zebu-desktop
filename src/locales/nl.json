@@ -94,7 +94,7 @@
         "ctrlKey": "Ctrl",
         "durationError": "Voer een duur in zoals 1:30, 1,5 of 90m.",
         "reason": "Reden voor de wijziging",
-        "reasonRequired": "Geef een reden voor deze wijziging.",
+        "reasonRequired": "Deze werkruimte gebruikt strikte tijdregistratie voor audits. Geef een reden voor deze wijziging.",
         "reasonDelete": "Geef een reden. Zebu bewaart de reden in de geschiedenis.",
         "log": "Vastleggen",
         "logTime": "{time} vastleggen",
