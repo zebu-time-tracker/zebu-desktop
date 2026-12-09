@@ -168,6 +168,15 @@ textarea:focus {
     display: flex; align-items: center; gap: 5px; width: 100%; min-width: 0; font: inherit; color: var(--text);
     background: none; border: none; border-radius: 6px; padding: 6px 8px; text-align: left; cursor: pointer;
 }
+/* In the open list a long name wraps instead of ending in "…": tasks that differ
+   only at the end ("… Overtime Weekend" / "… Overtime Holiday") stay tellable
+   apart (issue 531). The closed field takes two lines for the same reason; it
+   is 52px tall in the entry sheet, room for two. */
+.picker-list .picker-title { white-space: normal; overflow-wrap: anywhere; }
+.picker-button > .picker-title {
+    white-space: normal; overflow-wrap: anywhere; line-height: 1.25;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+}
 .picker-group + .picker-group { margin-top: 6px; }
 /* Client group headings wrap rather than truncate. */
 .picker-group-name {

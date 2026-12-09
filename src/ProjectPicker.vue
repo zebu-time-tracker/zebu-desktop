@@ -3,6 +3,7 @@
 import { ref } from 'vue';
 import type { ProjectOption } from './api';
 import Hits from './Hits.vue';
+import MiddleTruncate from './MiddleTruncate.vue';
 import SearchSelect from './SearchSelect.vue';
 
 defineProps<{
@@ -48,7 +49,8 @@ const label = (p: ProjectOption) => `${p.code ? `[${p.code}] ` : ''}${p.name}${p
             <span class="picker-project">
                 <span class="picker-project-heading">
                     <span v-if="option.code" class="picker-code">[{{ option.code }}]</span>
-                    <span class="picker-title">{{ option.name }}</span>
+                    <!-- cut in the middle, so a year or other ending stays in view (issue 531) -->
+                    <MiddleTruncate :text="option.name" />
                 </span>
                 <span v-if="option.client" class="picker-client">{{ option.client }}</span>
             </span>

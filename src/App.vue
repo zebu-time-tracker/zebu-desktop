@@ -10,6 +10,7 @@ import ProjectPicker from './ProjectPicker.vue';
 import Hits from './Hits.vue';
 import { listKey, step } from './picker';
 import SearchSelect from './SearchSelect.vue';
+import { vFullText } from './fullText';
 import { readActive, runningOf, supersedes, type ActiveAnswer } from './active';
 import { editDurationToSave, newTimerPrefill, isApplePlatform, isNewEntryShortcut, isSaveShortcut, newEntryShortcutKeys, saveShortcutKeys, taskForProject } from './entryForm';
 import { api, auth, CENTRAL_URL, DEFAULT_DOMAIN, DEV_WORKSPACE, elapsedMinutes, formatDurationHuman, formatMinutes, parseDuration, resolveWorkspaceInput, session, toDateString, Unavailable, type Entry, type ProjectStats, type Summary, type Timesheet } from './api';
@@ -1895,7 +1896,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                 <!-- the work reads like an entry row: client / project · task -->
                 <span class="entry-text">
                     <span v-if="lastTimer.client" class="entry-client">{{ lastTimer.client }}</span>
-                    <span class="entry-project">{{ lastTimerProject(lastTimer) }}</span>
+                    <span v-full-text="lastTimerProject(lastTimer)" class="entry-project clamp2">{{ lastTimerProject(lastTimer) }}</span>
                 </span>
                 <span class="resume-action">▶ {{ t(lastTimerLabelKey) }}</span>
             </span>
@@ -1912,8 +1913,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             <span class="re-divider"></span>
             <span class="re-entry">
                 <span class="re-text">
-                    <span class="re-project">{{ runningElsewhere.project }}</span>
-                    <span class="re-sub">{{ [runningElsewhere.task, runningElsewhere.notes].filter(Boolean).join(' — ') || '&nbsp;' }}</span>
+                    <span v-full-text="runningElsewhere.project" class="re-project clamp2">{{ runningElsewhere.project }}</span>
+                    <span v-full-text="[runningElsewhere.task, runningElsewhere.notes].filter(Boolean).join(' — ')" class="re-sub clamp2">{{ [runningElsewhere.task, runningElsewhere.notes].filter(Boolean).join(' — ') || '&nbsp;' }}</span>
                 </span>
                 <span class="running-elsewhere-time">{{ formatMinutes(elapsed(runningElsewhere)) }}</span>
             </span>
@@ -1936,25 +1937,29 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                     @click="openEdit(entry)"
                 >
                     <!-- [code] project / client / task — notes / totals -->
-                    <span class="entry-project">
-                        <span v-if="projectOf(entry)?.code" class="entry-code">[{{ projectOf(entry)!.code }}]</span>
-                        {{ entry.project }}
-                        <!-- opens the project in the browser, never the edit sheet -->
-                        <button
-                            v-if="entry.project_id"
-                            class="entry-open"
-                            :title="t('entry.viewProject')"
-                            :aria-label="t('entry.viewProject')"
-                            @click.stop="openUrl(projectUrl(entry.project_id))"
-                        >
-                            <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true">
-                                <path d="M9 2.5h4.5V7M13.5 2.5 7 9M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-                            </svg>
-                        </button>
+                    <span v-full-text="`${projectOf(entry)?.code ? `[${projectOf(entry)!.code}] ` : ''}${entry.project ?? ''}`" class="entry-project">
+                        <!-- the code, the name (two lines at most, then "…", issue 531), the link -->
+                        <span class="entry-project-line">
+                            <span class="entry-name clamp2"
+                                ><span v-if="projectOf(entry)?.code" class="entry-code">[{{ projectOf(entry)!.code }}] </span>{{ entry.project }}</span
+                            >
+                            <!-- opens the project in the browser, never the edit sheet -->
+                            <button
+                                v-if="entry.project_id"
+                                class="entry-open"
+                                :title="t('entry.viewProject')"
+                                :aria-label="t('entry.viewProject')"
+                                @click.stop="openUrl(projectUrl(entry.project_id))"
+                            >
+                                <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true">
+                                    <path d="M9 2.5h4.5V7M13.5 2.5 7 9M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                            </button>
+                        </span>
                         <span v-if="waitingLabel(entry)" class="entry-waiting" :class="{ live: entry.agent_waiting }">⏳ {{ waitingLabel(entry) }}</span>
                     </span>
                     <span v-if="projectOf(entry)?.client" class="entry-client">{{ projectOf(entry)!.client }}</span>
-                    <span class="entry-sub">{{ [entry.task, entry.notes].filter(Boolean).join(' — ') || '&nbsp;' }}</span>
+                    <span v-full-text="[entry.task, entry.notes].filter(Boolean).join(' — ')" class="entry-sub clamp2">{{ [entry.task, entry.notes].filter(Boolean).join(' — ') || '&nbsp;' }}</span>
                     <span v-if="statsFor(entry)" class="entry-stats">
                         <span class="entry-stats-dim">{{ t('entry.uninvoiced') }}: {{ formatHours(statsFor(entry)!.uninvoiced_minutes, intlLocale, t('units.hour')) }}</span>
                         <!-- only projects with a budget get a budget part -->
@@ -1996,7 +2001,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                 </p>
                 <div v-if="lastTimer" class="entry-text new-day-work">
                     <span v-if="lastTimer.client" class="entry-client">{{ lastTimer.client }}</span>
-                    <span class="entry-project">{{ lastTimerProject(lastTimer) }}</span>
+                    <span v-full-text="lastTimerProject(lastTimer)" class="entry-project clamp2">{{ lastTimerProject(lastTimer) }}</span>
                 </div>
                 <div class="sheet-actions">
                     <button class="btn-outline" @click="resumeOldTimer">{{ t('newDay.resumeOld') }}</button>
@@ -2693,6 +2698,20 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+.entry-project-line {
+    display: flex;
+    align-items: baseline;
+    min-width: 0;
+}
+.entry-project-line > .entry-open {
+    flex: none;
+}
+/* the code and the name wrap as one text, so a second line starts at the
+   left edge, not under the name */
+.entry-project-line > .entry-name {
+    flex: 0 1 auto;
+    min-width: 0;
 }
 .entry-code {
     color: var(--muted);
@@ -3588,5 +3607,16 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 }
 .muted {
     color: var(--muted);
+}
+/* a long name takes two lines at most, then "…"; v-full-text shows the
+   whole of it on hover (issue 531) */
+.clamp2 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 </style>
