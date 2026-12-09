@@ -37,6 +37,18 @@ export const editDurationToSave = ({ typed, opened, running }: EditDurationInput
     return { ok: true, minutes: value === opened.trim() ? null : minutes };
 };
 
+/** What the sheet holds that a reason is asked about: the hours and what they are charged to. */
+export type Charged = { project_id: string; task_id: string; date: string; duration: string };
+
+/**
+ * Strict timekeeping: whether saving this edit has to say why. The server
+ * names the entries (`reason_required`); here it is only "did the hours or
+ * what they are charged to change?". The notes are free to edit.
+ */
+export const editNeedsReason = (required: boolean, opened: Charged, now: Charged): boolean =>
+    required &&
+    (now.project_id !== opened.project_id || now.task_id !== opened.task_id || now.date !== opened.date || now.duration.trim() !== opened.duration.trim());
+
 /** The keys of a keydown that the save shortcut reads. */
 export type KeyPress = Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'isComposing'>;
 
