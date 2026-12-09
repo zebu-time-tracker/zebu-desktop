@@ -53,6 +53,12 @@ export interface Entry {
     locked: boolean;
     timer_started_at: string | null;
     /**
+     * Strict timekeeping: a change to this entry's project, task, date or
+     * duration, or deleting it, must come with a reason. The server decides
+     * (its docs/strict-timekeeping.md); absent on a workspace without it.
+     */
+    reason_required?: boolean;
+    /**
      * When the row was last touched — started, stopped, created or edited.
      * What the server decides `active` on. Optional: workspaces older than
      * board #49 do not send it.
@@ -187,6 +193,23 @@ export class Unavailable extends Error {
     }
 }
 
+/**
+ * A request the server refused field by field (422). `errors.reason` is
+ * strict timekeeping asking why the time is being corrected.
+ */
+export class Refused extends Error {
+    constructor(
+        message: string,
+        public errors: Record<string, string[]>,
+    ) {
+        super(message);
+        this.name = 'Refused';
+    }
+}
+
+/** Whether a failure is the server asking for the reason of a correction. */
+export const asksForReason = (e: unknown): e is Refused => e instanceof Refused && !!e.errors.reason?.length;
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
     if (!store.workspace || !store.token) throw new Error('unauthenticated');
 
@@ -212,6 +235,9 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     }
     if (!response.ok) {
         const data = await response.json().catch(() => null);
+        if (response.status === 422 && data?.errors && typeof data.errors === 'object') {
+            throw new Refused(data.message ?? t('errors.requestFailed', { status: 422 }), data.errors);
+        }
         throw new Error(data?.message ?? t('errors.requestFailed', { status: response.status }));
     }
     if (response.status === 204) return undefined as T;
@@ -312,11 +338,12 @@ export const api = {
     idleState: () => request<IdleAnswer>('GET', '/timer/idle'),
     answerIdle: (payload: { idle_started_at: string; action: IdleAction; entry_id: string }) =>
         request<IdleReply & { entry: Entry | null }>('POST', '/timer/idle', payload),
-    updateEntry: (id: string, payload: { project_id?: string; task_id?: string | null; notes?: string | null; date?: string; minutes?: number }) =>
+    updateEntry: (id: string, payload: { project_id?: string; task_id?: string | null; notes?: string | null; date?: string; minutes?: number; reason?: string }) =>
         request<{ entry: Entry }>('PUT', `/time/${id}`, payload),
     addEntry: (payload: { project_id: string; task_id?: string | null; date: string; minutes: number; notes?: string | null }) =>
         request<{ entry: Entry }>('POST', '/time', payload),
-    deleteEntry: (id: string) => request<{ ok: boolean }>('DELETE', `/time/${id}`),
+    /** `reason`: why the time is deleted, where the workspace asks (strict timekeeping). */
+    deleteEntry: (id: string, reason?: string) => request<{ ok: boolean }>('DELETE', `/time/${id}`, reason ? { reason } : undefined),
 };
 
 /**

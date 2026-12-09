@@ -142,6 +142,13 @@ publishes `latest.json` for the in-app updater. See `docs/release.md`.
   after 14 days. Never send spans to the server. The grouping and suggestion
   rules are in `src/focus.ts`; the Focus tab is `src/FocusPanel.vue` inside
   Insights, and a suggestion only opens the new-entry sheet (`focus-log`).
+- **Whether a correction needs a reason is the server's answer** (strict
+  timekeeping, the web app's `docs/strict-timekeeping.md`). An entry's
+  `reason_required` says a change to its project, task, date or duration, or
+  deleting it, must send `reason`; `editNeedsReason` in `src/entryForm.ts`
+  only asks "did one of those change?". The server has the last word: a 422
+  on `reason` (`asksForReason` in `src/api.ts`) shows the field too, because
+  our copy of an entry goes stale at midnight. Never work the rule out here.
 - Ten locales in `src/locales`; `npm run i18n:check` after touching text.
 
 ## Task board (lite-kan) — shared across the Zebu suite
