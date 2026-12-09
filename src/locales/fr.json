@@ -94,7 +94,7 @@
         "ctrlKey": "Ctrl",
         "durationError": "Saisissez une durée comme 1:30, 1,5 ou 90m.",
         "reason": "Raison de la modification",
-        "reasonRequired": "Cet espace de travail utilise le suivi du temps strict pour les audits. Indiquez la raison de cette modification.",
+        "reasonRequired": "Cet espace de travail utilise le suivi du temps strict. Veuillez indiquer la raison de la modification.",
         "reasonDelete": "Indiquez une raison. Zebu conserve la raison dans l'historique.",
         "log": "Consigner",
         "logTime": "Consigner {time}",

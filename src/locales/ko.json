@@ -94,7 +94,7 @@
         "ctrlKey": "Ctrl",
         "durationError": "1:30, 1.5 또는 90m 같은 형식으로 입력하세요.",
         "reason": "변경 사유",
-        "reasonRequired": "이 워크스페이스는 감사를 위해 엄격한 시간 관리를 사용합니다. 이 변경의 사유를 입력하세요.",
+        "reasonRequired": "이 워크스페이스는 엄격한 시간 관리를 사용합니다. 변경 사유를 입력해 주세요.",
         "reasonDelete": "사유를 입력하세요. Zebu가 사유를 기록에 보관합니다.",
         "log": "기록",
         "logTime": "{time} 기록",
