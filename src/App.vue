@@ -747,7 +747,7 @@ let inputUnlisten: UnlistenFn | null = null;
 /** Numbers each idle request, so a reply that was overtaken (or outlived its prompt) is dropped. */
 let idleSeq = 0;
 /** An idle check on its way: activity waits for it, so the server is asked before the absence ends. */
-let idleCheck: Promise<void> | null = null;
+let idleCheck: Promise<unknown> | null = null;
 let activitySentAt: number | null = null;
 let launchChecked = false;
 
@@ -796,11 +796,11 @@ const trail = (line: string) => {
  * the person may have gone away again without answering, and the prompt then
  * has to show the new total, not the one it opened with.
  */
-const askServerAboutIdle = async (why: string) => {
+const askServerAboutIdle = async (why: string): Promise<boolean> => {
     const open = idleAsk.value;
     if (view.value !== 'main' || !running.value) {
         trail(`ask ${why} skipped view=${view.value} running=${!!running.value} open=${!!open}`);
-        return;
+        return true;
     }
     const seq = ++idleSeq;
     // read once: the total and the threshold it was asked with go together,
@@ -810,14 +810,16 @@ const askServerAboutIdle = async (why: string) => {
         trail(`ask ${why} failed ${e instanceof Error ? e.message : String(e)}`);
         return null;
     });
-    if (!answer || seq !== idleSeq || idleAsk.value !== open) return;
+    if (!answer) return false; // the server could not be asked: nothing is known
+    if (seq !== idleSeq || idleAsk.value !== open) return true;
     const ask = idleQuestion(answer, running.value, threshold);
     trail(
         `ask ${why} answer idle_s=${answer.idle_seconds} pending=${answer.pending} absences=${answer.absences ?? '-'} same_entry=${answer.entry_id === running.value?.id} threshold=${threshold} prompt=${!!ask} open=${!!open}`,
     );
-    if (!ask) return;
-    if (open && !askOutdated(open, ask)) return; // the prompt on screen already says this
+    if (!ask) return true;
+    if (open && !askOutdated(open, ask)) return true; // the prompt on screen already says this
     presentIdlePrompt(ask);
+    return true;
 };
 
 /** The person is back (input after a pause, wake, or launch): ask first, then report the input. */
@@ -901,7 +903,8 @@ watch(
 /** One of the prompt's four buttons. Every answer goes to the server, "Ignore" included. */
 const applyIdleChoice = async (choice: string, shownMinutes?: number | null) => {
     // the question the button was pressed on, which a newer total may already have replaced here
-    const ask = answeredAsk(shownAsks, idleAsk.value, shownMinutes);
+    const latest = idleAsk.value;
+    const ask = answeredAsk(shownAsks, latest, shownMinutes);
     idleAsk.value = null;
     shownAsks = [];
     idleSeq++;
@@ -923,7 +926,9 @@ const applyIdleChoice = async (choice: string, shownMinutes?: number | null) => 
         // another absence): the server changed nothing. Ask about all of it.
         if (reply.stale) {
             trail(`answer ${action} stale shown_s=${ask.seconds}`);
-            await askServerAboutIdle('stale');
+            // If the server cannot be asked just now, the question goes back
+            // up with the newest total known here, so the absence keeps its prompt.
+            if (!(await askServerAboutIdle('stale')) && !idleAsk.value) presentIdlePrompt(latest ?? ask);
             return;
         }
         await refresh();
