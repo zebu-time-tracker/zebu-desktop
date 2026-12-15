@@ -12,8 +12,8 @@ const project = (over: Partial<ProjectOption> = {}): ProjectOption => ({
     ...over,
 });
 
-test('the project line reads project · task', () => {
-    assert.equal(lastTimerProject({ project: 'Website', task: 'Design' }), 'Website · Design');
+test('the project line reads project, task', () => {
+    assert.equal(lastTimerProject({ project: 'Website', task: 'Design' }), 'Website, Design');
     assert.equal(lastTimerProject({ project: 'Website', task: null }), 'Website');
     assert.equal(lastTimerProject({ project: null, task: 'Design' }), 'Design');
 });

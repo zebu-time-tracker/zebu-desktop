@@ -45,8 +45,8 @@
         "uninvoicedThisMonth": "Non facturé (mois)",
         "time": "Temps",
         "approxTotal": "≈ Total ({currency})",
-        "hoursPerDay": "Heures par jour · {month}",
-        "hoursPerMonth": "Heures par mois · {year}"
+        "hoursPerDay": "Heures par jour, {month}",
+        "hoursPerMonth": "Heures par mois, {year}"
     },
     "timer": {
         "resume": "Reprendre",
@@ -165,8 +165,8 @@
         "failed": "Échec de la recherche de mises à jour"
     },
     "tray": {
-        "tooltipRunning": "{detail} · {time}",
-        "tooltipStopped": "{detail} · {time} (arrêté)",
+        "tooltipRunning": "{detail}, {time}",
+        "tooltipStopped": "{detail}, {time} (arrêté)",
         "tooltipIdle": "Zebu — {time}"
     },
     "units": {

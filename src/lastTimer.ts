@@ -1,5 +1,5 @@
 // What the one-click ▶ bar says about the last managed timer (board #411):
-// the work reads like an entry row — client small above, "project · task"
+// the work reads like an entry row — client small above, "project, task"
 // below — with the action beside it.
 import type { ProjectOption } from './api';
 
@@ -22,8 +22,8 @@ export const clientOf = (projects: ProjectOption[] | undefined, projectId: strin
 export const lastTimerIsOnlyEntry = (last: { entry_id: string; date: string }, dayEntries: { id: string }[], shownDate: string): boolean =>
     last.date === shownDate && dayEntries.length === 1 && dayEntries[0].id === last.entry_id;
 
-/** The line under the client: "Project · Task", leaving out whichever part is missing. */
-export const lastTimerProject = (last: Pick<LastTimerWork, 'project' | 'task'>): string => [last.project, last.task].filter(Boolean).join(' · ');
+/** The line under the client: "Project, Task", leaving out whichever part is missing. */
+export const lastTimerProject = (last: Pick<LastTimerWork, 'project' | 'task'>): string => [last.project, last.task].filter(Boolean).join(', ');
 
 /**
  * The same day resumes the entry; an earlier one starts a new timer today, so

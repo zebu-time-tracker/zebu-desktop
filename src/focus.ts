@@ -228,7 +228,7 @@ export function words(text: string): string[] {
 export interface Candidate {
     project_id: string;
     task_id: string | null;
-    /** what the suggestion names: "Website redesign" or "Website redesign · Design" */
+    /** what the suggestion names: "Website redesign" or "Website redesign, Design" */
     label: string;
     words: string[];
     /** words that add to a match's hits without being needed for one (the client's) */
@@ -271,7 +271,7 @@ export function candidatesFrom(projects: ProjectLike[], entries: EntryLike[], tr
             const tw = [...new Set(words(t.name))].filter((x) => !w.includes(x));
             // a task is only told apart by its own words, and a generic one
             // ("Design") alone is weak evidence — it rides on its project's
-            if (tw.length) out.push({ project_id: p.id, task_id: t.id, label: `${p.name} · ${t.name}`, words: [...w, ...tw], extra: cw, weight: bonus(p.id, t.id) * 0.9 });
+            if (tw.length) out.push({ project_id: p.id, task_id: t.id, label: `${p.name}, ${t.name}`, words: [...w, ...tw], extra: cw, weight: bonus(p.id, t.id) * 0.9 });
         }
     }
     for (const e of entries) {
@@ -280,7 +280,7 @@ export function candidatesFrom(projects: ProjectLike[], entries: EntryLike[], tr
         const w = [...new Set(words(e.notes))];
         if (!w.length) continue;
         const task = e.task_id ? p.tasks.find((t) => t.id === e.task_id) : null;
-        out.push({ project_id: p.id, task_id: task?.id ?? null, label: task ? `${p.name} · ${task.name}` : p.name, words: w, weight: bonus(p.id, task?.id ?? null) * 0.75 });
+        out.push({ project_id: p.id, task_id: task?.id ?? null, label: task ? `${p.name}, ${task.name}` : p.name, words: w, weight: bonus(p.id, task?.id ?? null) * 0.75 });
     }
     return out;
 }

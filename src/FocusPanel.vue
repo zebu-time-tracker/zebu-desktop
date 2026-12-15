@@ -318,10 +318,10 @@ onUnmounted(() => {
             <template v-else>
                 <div v-for="g in groups" :key="g.project_id ?? ''" class="focus-block" :class="{ unassigned: !g.project_id, logged: stateOf(g).state === 'logged' }">
                     <div class="focus-row focus-head-row">
-                        <span v-full-text="g.project_id ? [projectName(g.project_id), taskName(g), clientName(g.project_id)].filter(Boolean).join(' · ') : ''" class="focus-name">
+                        <span v-full-text="g.project_id ? [projectName(g.project_id), taskName(g), clientName(g.project_id)].filter(Boolean).join(', ') : ''" class="focus-name">
                             <template v-if="g.project_id">
                                 <strong>{{ projectName(g.project_id) }}</strong>
-                                <span v-if="taskName(g)" class="muted"> · {{ taskName(g) }}</span>
+                                <span v-if="taskName(g)" class="muted focus-task">{{ taskName(g) }}</span>
                                 <span v-if="clientName(g.project_id)" class="focus-client muted">{{ clientName(g.project_id) }}</span>
                             </template>
                             <strong v-else class="muted">{{ t('focus.unassigned') }}</strong>
@@ -632,5 +632,8 @@ onUnmounted(() => {
 }
 .muted {
     color: var(--muted);
+}
+.focus-task {
+    margin-left: 6px;
 }
 </style>

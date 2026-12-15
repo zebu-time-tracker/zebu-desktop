@@ -97,7 +97,7 @@ export const removePreset = (presets: Preset[], id: string): Preset[] => presets
 export const defaultPresetName = (project: ProjectOption | null | undefined, taskId: string): string => {
     if (!project) return '';
     const task = project.tasks.find((t) => t.id === taskId);
-    return task ? `${project.name} · ${task.name}` : project.name;
+    return task ? `${project.name}, ${task.name}` : project.name;
 };
 
 export interface PresetRow {
@@ -120,7 +120,7 @@ export const presetRows = (presets: Preset[], projects: ProjectOption[]): Preset
         const project = projects.find((p) => p.id === preset.project_id);
         if (!project) return { preset, subtitle: '', missing: true };
         const task = project.tasks.find((t) => t.id === preset.task_id);
-        const subtitle = [project.client, project.code ? `${project.code}: ${project.name}` : project.name, task?.name].filter(Boolean).join(' · ');
+        const subtitle = [project.client, project.code ? `${project.code}: ${project.name}` : project.name, task?.name].filter(Boolean).join(', ');
         return { preset, subtitle, missing: false };
     });
 

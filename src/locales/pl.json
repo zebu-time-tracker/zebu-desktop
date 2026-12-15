@@ -45,8 +45,8 @@
         "uninvoicedThisMonth": "Niezafakturowane (miesiąc)",
         "time": "Czas",
         "approxTotal": "≈ Razem ({currency})",
-        "hoursPerDay": "Godziny dziennie · {month}",
-        "hoursPerMonth": "Godziny miesięcznie · {year}"
+        "hoursPerDay": "Godziny dziennie, {month}",
+        "hoursPerMonth": "Godziny miesięcznie, {year}"
     },
     "timer": {
         "resume": "Wznów",
@@ -165,8 +165,8 @@
         "failed": "Sprawdzanie aktualizacji nie powiodło się"
     },
     "tray": {
-        "tooltipRunning": "{detail} · {time}",
-        "tooltipStopped": "{detail} · {time} (zatrzymany)",
+        "tooltipRunning": "{detail}, {time}",
+        "tooltipStopped": "{detail}, {time} (zatrzymany)",
         "tooltipIdle": "Zebu — {time}"
     },
     "units": {

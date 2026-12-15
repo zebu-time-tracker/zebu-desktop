@@ -1940,10 +1940,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             <span class="resume-label">{{ t('timer.lastActive') }}</span>
             <span class="re-divider resume-divider"></span>
             <span class="resume-row">
-                <!-- the work reads like an entry row: client / project · task -->
+                <!-- the work reads like an entry row: client / project, then the task set apart -->
                 <span class="entry-text">
                     <span v-if="lastTimer.client" class="entry-client">{{ lastTimer.client }}</span>
-                    <span v-full-text="lastTimerProject(lastTimer)" class="entry-project clamp2">{{ lastTimerProject(lastTimer) }}</span>
+                    <span v-full-text="lastTimerProject(lastTimer)" class="entry-project clamp2"
+                        >{{ lastTimer.project }}<span v-if="lastTimer.task" class="entry-task" :class="{ lone: !lastTimer.project }">{{ lastTimer.task }}</span></span
+                    >
                 </span>
                 <span class="resume-action">▶ {{ t(lastTimerLabelKey) }}</span>
             </span>
@@ -2011,7 +2013,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                         <span class="entry-stats-dim">{{ t('entry.uninvoiced') }}: {{ formatHours(statsFor(entry)!.uninvoiced_minutes, intlLocale, t('units.hour')) }}</span>
                         <!-- only projects with a budget get a budget part -->
                         <template v-if="statsFor(entry)!.budget_pct !== null">
-                            <span class="entry-stats-dim"> · </span>
                             <span class="budget-pill" :class="budgetLevel(statsFor(entry)!.budget_pct!)">{{ t('entry.budget') }}: {{ statsFor(entry)!.budget_pct }}%</span>
                         </template>
                     </span>
@@ -2048,7 +2049,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                 </p>
                 <div v-if="lastTimer" class="entry-text new-day-work">
                     <span v-if="lastTimer.client" class="entry-client">{{ lastTimer.client }}</span>
-                    <span v-full-text="lastTimerProject(lastTimer)" class="entry-project clamp2">{{ lastTimerProject(lastTimer) }}</span>
+                    <span v-full-text="lastTimerProject(lastTimer)" class="entry-project clamp2"
+                        >{{ lastTimer.project }}<span v-if="lastTimer.task" class="entry-task" :class="{ lone: !lastTimer.project }">{{ lastTimer.task }}</span></span
+                    >
                 </div>
                 <div class="sheet-actions">
                     <button class="btn-outline" @click="resumeOldTimer">{{ t('newDay.resumeOld') }}</button>
@@ -2339,7 +2342,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                 <div v-if="focusRuleRows.length" class="pref-stack">
                     <span>{{ t('focus.rules') }}</span>
                     <div v-for="rule in focusRuleRows" :key="`${rule.app}\n${rule.key}`" class="focus-rule">
-                        <span class="focus-rule-place" :title="rule.key ? `${rule.key} · ${rule.app}` : rule.app">
+                        <span class="focus-rule-place" :title="rule.key ? `${rule.key} (${rule.app})` : rule.app">
                             {{ rule.key || rule.app }}<span v-if="rule.key" class="focus-rule-app">{{ rule.app }}</span>
                         </span>
                         <ProjectPicker
@@ -2782,6 +2785,19 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 }
 .budget-pill {
     display: inline-block;
+}
+/* the budget follows the uninvoiced hours: set apart by space, not by a separator character */
+.entry-stats-dim + .budget-pill {
+    margin-left: 8px;
+}
+/* the task after the project on the Resume bar: lighter and set apart */
+.entry-task {
+    margin-left: 6px;
+    font-weight: 400;
+    color: var(--muted);
+}
+.entry-task.lone {
+    margin-left: 0;
 }
 .entry-stats-dim {
     opacity: 0.55;

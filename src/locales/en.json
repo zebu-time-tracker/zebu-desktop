@@ -45,8 +45,8 @@
         "uninvoicedThisMonth": "Uninvoiced this month",
         "time": "Time",
         "approxTotal": "≈ Total ({currency})",
-        "hoursPerDay": "Hours per day · {month}",
-        "hoursPerMonth": "Hours per month · {year}"
+        "hoursPerDay": "Hours per day, {month}",
+        "hoursPerMonth": "Hours per month, {year}"
     },
     "timer": {
         "resume": "Resume",
@@ -165,8 +165,8 @@
         "failed": "Update check failed"
     },
     "tray": {
-        "tooltipRunning": "{detail} · {time}",
-        "tooltipStopped": "{detail} · {time} (stopped)",
+        "tooltipRunning": "{detail}, {time}",
+        "tooltipStopped": "{detail}, {time} (stopped)",
         "tooltipIdle": "Zebu — {time}"
     },
     "units": {

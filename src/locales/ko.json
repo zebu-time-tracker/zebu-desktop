@@ -45,8 +45,8 @@
         "uninvoicedThisMonth": "미청구 (이번 달)",
         "time": "시간",
         "approxTotal": "≈ 합계 ({currency})",
-        "hoursPerDay": "일별 시간 · {month}",
-        "hoursPerMonth": "월별 시간 · {year}"
+        "hoursPerDay": "일별 시간, {month}",
+        "hoursPerMonth": "월별 시간, {year}"
     },
     "timer": {
         "resume": "다시 시작",
@@ -165,8 +165,8 @@
         "failed": "업데이트 확인 실패"
     },
     "tray": {
-        "tooltipRunning": "{detail} · {time}",
-        "tooltipStopped": "{detail} · {time} (정지됨)",
+        "tooltipRunning": "{detail}, {time}",
+        "tooltipStopped": "{detail}, {time} (정지됨)",
         "tooltipIdle": "Zebu — {time}"
     },
     "units": {
