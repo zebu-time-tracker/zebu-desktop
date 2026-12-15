@@ -40,7 +40,11 @@ publishes `latest.json` for the in-app updater. See `docs/release.md`.
   wake) becomes `GET /api/timer/idle` *before* that input is reported, as
   does launch with a timer running. The server's minutes and the user's
   threshold decide the prompt; every answer goes to `POST /api/timer/idle`,
-  and a pulse refetch re-asks so a prompt answered elsewhere closes. Every
+  and a pulse refetch re-asks so a prompt answered elsewhere closes. The
+  server's total is every absence nobody has answered for: send the
+  threshold with the question (`threshold_seconds`), redraw an open prompt
+  whose total has grown, and send the total shown with the answer
+  (`idle_seconds`; on `stale` ask again). Every
   rule is in `src/idle.ts`; keep no idle state locally. Webview timers are throttled while
   hidden, so never rely on `setInterval` for anything time-critical: the tray
   pill ticks from `spawn_tray_ticker` (the frontend only describes what is on

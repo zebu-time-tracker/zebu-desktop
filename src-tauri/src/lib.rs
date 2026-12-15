@@ -523,11 +523,13 @@ fn dismiss_idle_prompt(app: &tauri::AppHandle) {
     }
 }
 
-/// The button pressed, handed back to the main window, which owns what it means.
+/// The button pressed, handed back to the main window, which owns what it
+/// means, with the total the prompt was showing: the main window may hold a
+/// newer one by then, and the answer is to the one that was read.
 #[tauri::command]
-fn resolve_idle_prompt(app: tauri::AppHandle, choice: String) {
+fn resolve_idle_prompt(app: tauri::AppHandle, choice: String, minutes: Option<u64>) {
     dismiss_idle_prompt(&app);
-    let _ = app.emit_to("main", "idle-choice", serde_json::json!({ "choice": choice }));
+    let _ = app.emit_to("main", "idle-choice", serde_json::json!({ "choice": choice, "minutes": minutes }));
 }
 
 /// The question no longer stands — answered on another device, or the timer

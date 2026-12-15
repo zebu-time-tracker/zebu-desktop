@@ -309,8 +309,10 @@ export const api = {
     /** Input seen while a timer runs; the server turns a long enough silence before it into an idle gap. */
     timerActivity: (at: string) => request<void>('POST', '/timer/activity', { at }),
     /** What to prompt about: the server holds idle for every device (see src/idle.ts). */
-    idleState: () => request<IdleAnswer>('GET', '/timer/idle'),
-    answerIdle: (payload: { idle_started_at: string; action: IdleAction; entry_id: string }) =>
+    idleState: (thresholdSeconds?: number) =>
+        request<IdleAnswer>('GET', thresholdSeconds === undefined ? '/timer/idle' : `/timer/idle?threshold_seconds=${Math.round(thresholdSeconds)}`),
+    /** `idle_seconds` is the total the prompt showed: when more is pending by now the reply is `stale` and nothing changed. */
+    answerIdle: (payload: { idle_started_at: string; action: IdleAction; entry_id: string; threshold_seconds?: number; idle_seconds?: number }) =>
         request<IdleReply & { entry: Entry | null }>('POST', '/timer/idle', payload),
     updateEntry: (id: string, payload: { project_id?: string; task_id?: string | null; notes?: string | null; date?: string; minutes?: number }) =>
         request<{ entry: Entry }>('PUT', `/time/${id}`, payload),

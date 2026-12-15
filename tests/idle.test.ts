@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { activityDue, askMatchesRunning, askStillOpen, idleAction, idleMinutes, idleQuestion, newEntryFrom, type IdleAnswer } from '../src/idle.ts';
+import { activityDue, answeredAsk, askMatchesRunning, askOutdated, askStillOpen, idleAction, idleMinutes, idleQuestion, newEntryFrom, thresholdSeconds, type IdleAnswer } from '../src/idle.ts';
 
 const running = { id: 'E1', timer_started_at: '2026-09-22T09:00:00+00:00' };
 
@@ -25,10 +25,48 @@ test('asks about an absence at or past the user threshold, in the server minutes
         timerStartedAt: '2026-09-22T09:00:00+00:00',
         idleSince: '2026-09-22T09:03:00+00:00',
         minutes: 120,
+        // what the prompt showed and what it was asked with go back with the answer
+        seconds: 7200,
+        thresholdSeconds: 600,
     });
     assert.equal(idleQuestion(answer({ idle_seconds: 600 }), running, 10)?.minutes, 10);
     // a pending gap is asked about the same way
     assert.equal(idleQuestion(answer({ pending: true, idle_until: '2026-09-22T11:00:00+00:00', idle_seconds: 7020 }), running, 10)?.minutes, 117);
+});
+
+test('several absences come as one total: a lunch nobody answered for, and the night after it', () => {
+    const day = answer({ pending: true, absences: 2, idle_since: '2026-09-22T11:21:00+00:00', idle_until: null, idle_seconds: (44 + 1005) * 60 });
+    assert.equal(idleQuestion(day, running, 10)?.minutes, 1049);
+});
+
+test('the threshold goes to the server in seconds', () => {
+    assert.equal(thresholdSeconds(10), 600);
+    assert.equal(thresholdSeconds(0), 60);
+});
+
+test('an open prompt is replaced only when its total moved by a minute or more', () => {
+    const lunch = answer({ pending: true, idle_since: '2026-09-22T11:21:00+00:00', idle_seconds: 44 * 60 });
+    const open = idleQuestion(lunch, running, 10)!;
+    assert.equal(askOutdated(open, idleQuestion({ ...lunch, idle_seconds: 44 * 60 + 2 }, running, 10)!), false);
+    assert.equal(askOutdated(open, idleQuestion({ ...lunch, idle_seconds: 1049 * 60 }, running, 10)!), true);
+    // a different stretch is not this prompt grown: askStillOpen closes that one
+    assert.equal(askOutdated(open, idleQuestion(answer({ idle_seconds: 1049 * 60 }), running, 10)!), false);
+});
+
+test('an answer is to the total its prompt showed, not to a newer one that replaced it here', () => {
+    const lunch = answer({ pending: true, idle_since: '2026-09-22T11:21:00+00:00', idle_seconds: 44 * 60 });
+    const first = idleQuestion(lunch, running, 10)!;
+    const grown = idleQuestion({ ...lunch, idle_seconds: 1049 * 60 }, running, 10)!;
+    // the 44-minute prompt was still on screen when its button was pressed
+    assert.equal(answeredAsk([first, grown], grown, 44), first);
+    assert.equal(answeredAsk([first, grown], grown, 44)?.seconds, 44 * 60);
+    // the prompt showed the new total
+    assert.equal(answeredAsk([first, grown], grown, 1049), grown);
+    // no total from the window, or one nothing here showed: the current question
+    assert.equal(answeredAsk([first, grown], grown, undefined), grown);
+    assert.equal(answeredAsk([first, grown], grown, 7), grown);
+    // the question was closed meanwhile (answered elsewhere): nothing to answer
+    assert.equal(answeredAsk([], null, 44), null);
 });
 
 test('a night away is the server count, not a local one', () => {
