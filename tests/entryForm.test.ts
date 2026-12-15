@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { editDurationToSave, isApplePlatform, isNewEntryShortcut, isSaveShortcut, newEntryShortcutHint, newEntryShortcutKeys, saveShortcutHint, saveShortcutKeys, taskForProject, newTimerPrefill, type KeyPress } from '../src/entryForm.ts';
+import { editDurationToSave, editNeedsReason, isApplePlatform, isNewEntryShortcut, isSaveShortcut, newEntryShortcutHint, newEntryShortcutKeys, saveShortcutHint, saveShortcutKeys, taskForProject, newTimerPrefill, type KeyPress } from '../src/entryForm.ts';
 
 const press = (key: string, mods: Partial<Omit<KeyPress, 'key'>> = {}): KeyPress => ({ key, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, ...mods });
 
@@ -95,4 +95,18 @@ test('a new timer copies the last timer\'s project and task (board #522)', () =>
     assert.deepEqual(newTimerPrefill(projects, null), { project_id: 'p1', task_id: '' });
     assert.deepEqual(newTimerPrefill(projects, { project_id: 'gone', task_id: 't1' }), { project_id: 'p1', task_id: '' });
     assert.deepEqual(newTimerPrefill([], null), { project_id: '', task_id: '' });
+});
+
+test('strict timekeeping: an edit says why only when the hours or their charge change', () => {
+    const opened = { project_id: 'p1', task_id: 't1', date: '2026-12-08', duration: '1:00' };
+
+    // the notes are not in the comparison at all: they are free to edit
+    assert.equal(editNeedsReason(true, opened, { ...opened }), false);
+    assert.equal(editNeedsReason(true, opened, { ...opened, duration: ' 1:00 ' }), false);
+    assert.equal(editNeedsReason(true, opened, { ...opened, duration: '1:30' }), true);
+    assert.equal(editNeedsReason(true, opened, { ...opened, project_id: 'p2' }), true);
+    assert.equal(editNeedsReason(true, opened, { ...opened, task_id: '' }), true);
+    assert.equal(editNeedsReason(true, opened, { ...opened, date: '2026-12-07' }), true);
+    // an entry the server does not name never asks
+    assert.equal(editNeedsReason(false, opened, { ...opened, duration: '2:00' }), false);
 });

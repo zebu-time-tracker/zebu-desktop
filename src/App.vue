@@ -12,8 +12,8 @@ import { listKey, step } from './picker';
 import SearchSelect from './SearchSelect.vue';
 import { vFullText } from './fullText';
 import { readActive, runningOf, supersedes, type ActiveAnswer } from './active';
-import { editDurationToSave, newTimerPrefill, isApplePlatform, isNewEntryShortcut, isSaveShortcut, newEntryShortcutKeys, saveShortcutKeys, taskForProject } from './entryForm';
-import { api, auth, CENTRAL_URL, DEFAULT_DOMAIN, DEV_WORKSPACE, elapsedMinutes, formatDurationHuman, formatMinutes, parseDuration, resolveWorkspaceInput, session, toDateString, Unavailable, type Entry, type ProjectStats, type Summary, type Timesheet } from './api';
+import { editDurationToSave, editNeedsReason, newTimerPrefill, isApplePlatform, isNewEntryShortcut, isSaveShortcut, newEntryShortcutKeys, saveShortcutKeys, taskForProject } from './entryForm';
+import { api, asksForReason, auth, CENTRAL_URL, DEFAULT_DOMAIN, DEV_WORKSPACE, elapsedMinutes, formatDurationHuman, formatMinutes, parseDuration, resolveWorkspaceInput, session, toDateString, Unavailable, type Entry, type ProjectStats, type Summary, type Timesheet } from './api';
 import { dayLabel } from './dayLabel';
 import { followToday } from './today';
 import { intlLocale, LOCALE_NAMES, setLocalePreference, SUPPORTED_LOCALES } from './i18n';
@@ -702,7 +702,8 @@ const projectOf = (entry: Entry) => sheet.value?.projects.find((p) => p.id === e
 
 const statsFor = (entry: Entry): ProjectStats | null => {
     const stats = sheet.value?.project_stats?.[entry.project_id];
-    if (!stats) return null;
+    // a member without access to the money figures gets the total alone: no line then
+    if (!stats || typeof stats.uninvoiced_minutes !== 'number') return null;
     const r = running.value;
     if (!r || r.project_id !== entry.project_id || !runningExtra.value) return stats;
     return {
@@ -965,11 +966,32 @@ const act = async (fn: () => Promise<unknown>) => {
 const stopTimer = () => act(() => api.stopTimer());
 const resumeEntry = (id: string, projectId: string) => act(() => showEntry(api.startTimer({ project_id: projectId, entry_id: id })));
 
-const deleteFromSheet = () => {
-    const id = editingEntry.value?.id;
+const deleteFromSheet = async () => {
+    const entry = editingEntry.value;
+    if (!entry) return;
+    // strict timekeeping: the first press asks why, the second deletes
+    const why = reason.value.trim();
+    if ((entry.reason_required || reasonForced.value) && !why) {
+        askReason(t('form.reasonDelete'), true);
+        return;
+    }
     formOpen.value = false;
     editingEntry.value = null;
-    if (id) act(() => api.deleteEntry(id));
+    try {
+        await api.deleteEntry(entry.id, why || undefined);
+        await refresh();
+        updateTray();
+    } catch (e: any) {
+        if (asksForReason(e)) {
+            // the server asks although our copy of the entry did not say so
+            // (a day has turned since): back to the sheet, with the field
+            openEdit(entry);
+            reasonForced.value = true;
+            askReason(e.message, true);
+            return;
+        }
+        errorMessage.value = e.message === 'unauthenticated' ? '' : e.message;
+    }
 };
 
 // ---- new entry form --------------------------------------------------------
@@ -1024,14 +1046,42 @@ let openedForm: EntryDraft = { project_id: '', task_id: '', notes: '', duration:
 const stashedDraft = ref<StashedDraft | null>(null);
 /** Whether the sheet on screen is that draft, so it can say where it came from. */
 const draftRestored = ref(false);
+// ---- strict timekeeping: why a correction is made ----------------------------
+//
+// A workspace can ask for a reason when time is changed after the day it was
+// recorded (the web app's docs/strict-timekeeping.md). The server names the
+// entries (`reason_required`) and has the last word: a refusal on `reason`
+// shows the field too.
+const reason = ref('');
+const reasonEl = ref<HTMLTextAreaElement | null>(null);
+/** The server refused a save or delete for want of a reason. */
+const reasonForced = ref(false);
+/** Delete was pressed and is waiting for its reason. */
+const deleteAsking = ref(false);
+const saveNeedsReason = computed(
+    () =>
+        !!editingEntry.value &&
+        (reasonForced.value || editNeedsReason(!!editingEntry.value.reason_required, { ...openedForm, duration: openedDuration }, form.value)),
+);
+const reasonShown = computed(() => saveNeedsReason.value || deleteAsking.value);
+const askReason = (message: string, deleting = false) => {
+    if (deleting) deleteAsking.value = true;
+    formError.value = message;
+    nextTick(() => reasonEl.value?.focus());
+};
 watch(formOpen, (open) => {
-    if (!open) draftRestored.value = false;
+    if (open) return;
+    draftRestored.value = false;
     formError.value = '';
+    reason.value = '';
+    reasonForced.value = false;
+    deleteAsking.value = false;
 });
 
 /** The new-entry sheet; `prefill` is what the app already knows (the idle prompt's "add as a new entry"). */
 const openForm = (prefill?: Partial<Pick<EntryDraft, 'date' | 'duration'>>) => {
     editingEntry.value = null;
+    formError.value = '';
     openedDuration = '';
     openedForm = { ...newTimerPrefill(sheet.value?.projects ?? [], lastTimer.value), notes: '', duration: '', date: selectedDate.value, ...prefill };
     // work typed before the popover was put away comes back rather than being
@@ -1056,6 +1106,10 @@ const openForm = (prefill?: Partial<Pick<EntryDraft, 'date' | 'duration'>>) => {
 const openEdit = (entry: Entry, focus?: 'duration') => {
     if (entry.locked || sheet.value?.week_locked) return;
     editingEntry.value = entry;
+    reason.value = '';
+    reasonForced.value = false;
+    deleteAsking.value = false;
+    formError.value = '';
     openedDuration = formatMinutes(elapsed(entry));
     openedForm = {
         project_id: entry.project_id,
@@ -1089,12 +1143,27 @@ const submitForm = () =>
                 formError.value = t('form.durationError');
                 return;
             }
+            const why = reason.value.trim();
+            if (saveNeedsReason.value && !why) {
+                askReason(t('form.reasonRequired'));
+                return;
+            }
             formError.value = '';
-            const { entry } = await api.updateEntry(editingEntry.value.id, {
-                ...payload,
-                date: form.value.date,
-                ...(checked.minutes !== null ? { minutes: checked.minutes } : {}),
-            });
+            let entry: Entry;
+            try {
+                ({ entry } = await api.updateEntry(editingEntry.value.id, {
+                    ...payload,
+                    date: form.value.date,
+                    ...(checked.minutes !== null ? { minutes: checked.minutes } : {}),
+                    ...(why ? { reason: why } : {}),
+                }));
+            } catch (e) {
+                if (!asksForReason(e)) throw e;
+                // our copy of the entry did not say so: ask now, in the sheet
+                reasonForced.value = true;
+                askReason(e.message);
+                return;
+            }
             // moved to another day: follow it there (board #532)
             if (entry.date !== selectedDate.value) {
                 selectedDate.value = entry.date;
@@ -1313,7 +1382,7 @@ watch(
 // `settingsOpen` is in there because that popout sets a floor under the
 // window's height while it is up, and gives it back on the way out;
 // `settingsTab` because its two tabs are not the same height.
-watch([sheet, lastTimer, showLastTimer, errorMessage, loading, intlLocale, settingsOpen, settingsTab, formOpen, formError, draftRestored, () => form.value.notes], fitPopover, { flush: 'post' });
+watch([sheet, lastTimer, showLastTimer, errorMessage, loading, intlLocale, settingsOpen, settingsTab, formOpen, formError, draftRestored, reasonShown, () => form.value.notes], fitPopover, { flush: 'post' });
 
 // who's signed in + which build — shown in the settings popout
 const me = ref<{ name: string; email: string; broadcast?: unknown } | null>(null);
@@ -2010,7 +2079,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                     <span v-if="statsFor(entry)" class="entry-stats">
                         <span class="entry-stats-dim">{{ t('entry.uninvoiced') }}: {{ formatHours(statsFor(entry)!.uninvoiced_minutes, intlLocale, t('units.hour')) }}</span>
                         <!-- only projects with a budget get a budget part -->
-                        <template v-if="statsFor(entry)!.budget_pct !== null">
+                        <template v-if="statsFor(entry)!.budget_pct != null">
                             <span class="entry-stats-dim"> · </span>
                             <span class="budget-pill" :class="budgetLevel(statsFor(entry)!.budget_pct!)">{{ t('entry.budget') }}: {{ statsFor(entry)!.budget_pct }}%</span>
                         </template>
@@ -2158,6 +2227,18 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                     class="sheet-notes"
                     :placeholder="t('form.notes')"
                     @input="autosizeNotes"
+                ></textarea>
+                <!-- strict timekeeping: why the time is corrected, kept in the entry's history -->
+                <textarea
+                    v-if="reasonShown"
+                    ref="reasonEl"
+                    v-model="reason"
+                    rows="2"
+                    @input="formError = ''"
+                    maxlength="500"
+                    class="sheet-notes sheet-reason"
+                    :aria-label="t('form.reason')"
+                    :placeholder="t('form.reason')"
                 ></textarea>
                 <p v-if="formError" class="error sheet-error">{{ formError }}</p>
                 <div class="sheet-actions">
@@ -2958,6 +3039,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     max-height: 120px;
     overflow-y: auto;
     line-height: 1.4;
+}
+.sheet-reason {
+    min-height: 40px;
 }
 .sheet-delete {
     margin-right: auto; /* delete left, cancel/save right */
