@@ -66,7 +66,9 @@ const load = async () => {
     invoke('fit_idle_prompt', { height: Math.ceil(document.body.getBoundingClientRect().height) }).catch(() => {});
 };
 
-const answer = (choice: IdleChoice) => invoke('resolve_idle_prompt', { choice }).catch(() => {});
+// With the total this window is showing: the main window may already hold a
+// newer one, and the answer is to the one that was read.
+const answer = (choice: IdleChoice) => invoke('resolve_idle_prompt', { choice, minutes: minutes.value }).catch(() => {});
 
 let unlisten: (() => void) | null = null;
 onMounted(() => {

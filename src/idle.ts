@@ -112,6 +112,21 @@ export const idleQuestion = (answer: IdleAnswer, running: RunningTimer | null, t
 export const askOutdated = (open: IdleAsk, fresh: IdleAsk): boolean => sameInstant(open.idleSince, fresh.idleSince) && Math.abs(fresh.seconds - open.seconds) >= 60;
 
 /**
+ * The question an answer is about. The prompt window says which total it was
+ * showing when its button was pressed, and that is the question answered: a
+ * newer question may already have replaced it here while its window was
+ * still on the way (`shown` holds each one handed to the prompt since it
+ * opened, oldest first). The server then refuses the older total as out of
+ * date and the full one is asked, so nobody removes more than they read.
+ * Without a total from the window (an older build of it), the current one.
+ */
+export const answeredAsk = (shown: readonly IdleAsk[], current: IdleAsk | null, minutes: number | null | undefined): IdleAsk | null => {
+    if (!current || typeof minutes !== 'number' || current.minutes === minutes) return current;
+    for (let i = shown.length - 1; i >= 0; i--) if (shown[i].minutes === minutes) return shown[i];
+    return current;
+};
+
+/**
  * Whether an open prompt still stands after a fresh answer. It closes when
  * nothing runs, when the timer changed, or when `idle_since` moved — someone
  * answered it elsewhere.

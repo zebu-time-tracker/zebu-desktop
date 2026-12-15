@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { activityDue, askMatchesRunning, askOutdated, askStillOpen, idleAction, idleMinutes, idleQuestion, newEntryFrom, thresholdSeconds, type IdleAnswer } from '../src/idle.ts';
+import { activityDue, answeredAsk, askMatchesRunning, askOutdated, askStillOpen, idleAction, idleMinutes, idleQuestion, newEntryFrom, thresholdSeconds, type IdleAnswer } from '../src/idle.ts';
 
 const running = { id: 'E1', timer_started_at: '2026-09-22T09:00:00+00:00' };
 
@@ -51,6 +51,22 @@ test('an open prompt is replaced only when its total moved by a minute or more',
     assert.equal(askOutdated(open, idleQuestion({ ...lunch, idle_seconds: 1049 * 60 }, running, 10)!), true);
     // a different stretch is not this prompt grown: askStillOpen closes that one
     assert.equal(askOutdated(open, idleQuestion(answer({ idle_seconds: 1049 * 60 }), running, 10)!), false);
+});
+
+test('an answer is to the total its prompt showed, not to a newer one that replaced it here', () => {
+    const lunch = answer({ pending: true, idle_since: '2026-09-22T11:21:00+00:00', idle_seconds: 44 * 60 });
+    const first = idleQuestion(lunch, running, 10)!;
+    const grown = idleQuestion({ ...lunch, idle_seconds: 1049 * 60 }, running, 10)!;
+    // the 44-minute prompt was still on screen when its button was pressed
+    assert.equal(answeredAsk([first, grown], grown, 44), first);
+    assert.equal(answeredAsk([first, grown], grown, 44)?.seconds, 44 * 60);
+    // the prompt showed the new total
+    assert.equal(answeredAsk([first, grown], grown, 1049), grown);
+    // no total from the window, or one nothing here showed: the current question
+    assert.equal(answeredAsk([first, grown], grown, undefined), grown);
+    assert.equal(answeredAsk([first, grown], grown, 7), grown);
+    // the question was closed meanwhile (answered elsewhere): nothing to answer
+    assert.equal(answeredAsk([], null, 44), null);
 });
 
 test('a night away is the server count, not a local one', () => {

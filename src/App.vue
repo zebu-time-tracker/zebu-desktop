@@ -19,7 +19,7 @@ import { followToday } from './today';
 import { intlLocale, LOCALE_NAMES, setLocalePreference, SUPPORTED_LOCALES } from './i18n';
 import { DEFAULT_EXCLUDED, parseExcludeList } from './focus';
 import { loadRules, putRule, removeRule, RULES_KEY, rulesFor, sortedRules, storeRules, type FocusRule } from './focusRules';
-import { activityDue, askMatchesRunning, askOutdated, askStillOpen, idleAction, idleQuestion, newEntryFrom, thresholdSeconds, type IdleAsk } from './idle';
+import { activityDue, answeredAsk, askMatchesRunning, askOutdated, askStillOpen, idleAction, idleQuestion, newEntryFrom, thresholdSeconds, type IdleAsk } from './idle';
 import { draftTouched, planReopen, takeDraft, type EntryDraft, type SheetKind, type StashedDraft } from './popover';
 import { liveSource, readBroadcast } from './live';
 import { initialPulseState, onPulse, onPushed, onUnavailable, PULSE, refetched } from './pulse';
@@ -530,7 +530,7 @@ onMounted(() => {
     listen('idle-return', () => onReturn('idle-return')).then((off) => (idleUnlisten = off));
     listen<{ at_ms: number }>('input-seen', (e) => reportActivity(e.payload.at_ms)).then((off) => (inputUnlisten = off));
     // the answer comes back from the prompt's own window, via Rust
-    listen<{ choice: string }>('idle-choice', (e) => applyIdleChoice(e.payload.choice)).then((off) => (idleChoiceUnlisten = off));
+    listen<{ choice: string; minutes?: number | null }>('idle-choice', (e) => applyIdleChoice(e.payload.choice, e.payload.minutes)).then((off) => (idleChoiceUnlisten = off));
     // the menubar pill is a play/pause button: Rust reads the running flag it
     // was last handed and sends whichever press this was (see below)
     listen('tray-toggle-timer', () => onTrayToggle()).then((off) => (trayPauseUnlisten = off));
@@ -739,6 +739,8 @@ const shortDate = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString(in
 // reactive proxy that is never === the object put in — so every prompt since
 // 0.1.8 stopped there, before the window was ever asked for.
 const idleAsk = shallowRef<IdleAsk | null>(null);
+/** Every total handed to the prompt since it opened: an answer may be to an earlier one (answeredAsk). */
+let shownAsks: IdleAsk[] = [];
 let idleUnlisten: UnlistenFn | null = null;
 let idleChoiceUnlisten: UnlistenFn | null = null;
 let inputUnlisten: UnlistenFn | null = null;
@@ -750,11 +752,6 @@ let activitySentAt: number | null = null;
 let launchChecked = false;
 
 const idleThreshold = () => (prefs.value.idleEnabled ? Math.max(1, prefs.value.idleMinutes) : null);
-/** The same threshold as the server takes it; nothing when idle detection is off (the server then assumes its default). */
-const idleThresholdSeconds = () => {
-    const minutes = idleThreshold();
-    return minutes === null ? undefined : thresholdSeconds(minutes);
-};
 
 // Rust watches input only while a timer runs.
 const syncIdleWatch = () => {
@@ -806,14 +803,17 @@ const askServerAboutIdle = async (why: string) => {
         return;
     }
     const seq = ++idleSeq;
-    const answer = await api.idleState(idleThresholdSeconds()).catch((e) => {
+    // read once: the total and the threshold it was asked with go together,
+    // even when the setting changes while the request is out
+    const threshold = idleThreshold();
+    const answer = await api.idleState(threshold === null ? undefined : thresholdSeconds(threshold)).catch((e) => {
         trail(`ask ${why} failed ${e instanceof Error ? e.message : String(e)}`);
         return null;
     });
     if (!answer || seq !== idleSeq || idleAsk.value !== open) return;
-    const ask = idleQuestion(answer, running.value, idleThreshold());
+    const ask = idleQuestion(answer, running.value, threshold);
     trail(
-        `ask ${why} answer idle_s=${answer.idle_seconds} pending=${answer.pending} absences=${answer.absences ?? '-'} same_entry=${answer.entry_id === running.value?.id} threshold=${idleThreshold()} prompt=${!!ask} open=${!!open}`,
+        `ask ${why} answer idle_s=${answer.idle_seconds} pending=${answer.pending} absences=${answer.absences ?? '-'} same_entry=${answer.entry_id === running.value?.id} threshold=${threshold} prompt=${!!ask} open=${!!open}`,
     );
     if (!ask) return;
     if (open && !askOutdated(open, ask)) return; // the prompt on screen already says this
@@ -833,6 +833,7 @@ const onReturn = (why = 'return') => {
 
 const presentIdlePrompt = async (ask: IdleAsk) => {
     idleAsk.value = ask;
+    shownAsks = [...shownAsks, ask].slice(-8);
     if (view.value !== 'main') view.value = 'main';
     // open the list first: the prompt hangs from the running row, which only
     // sits where it should point once the window has moved
@@ -860,6 +861,7 @@ const presentIdlePrompt = async (ask: IdleAsk) => {
 const closeIdlePrompt = () => {
     if (!idleAsk.value) return;
     idleAsk.value = null;
+    shownAsks = [];
     idleSeq++;
     invoke('close_idle_prompt').catch(() => {});
 };
@@ -873,8 +875,9 @@ const recheckIdlePrompt = async () => {
     const answer = await api.idleState(ask.thresholdSeconds).catch(() => null);
     if (!answer || seq !== idleSeq || idleAsk.value !== ask) return;
     if (!askStillOpen(ask, answer)) return closeIdlePrompt();
-    // still the same question, but with more in it: show the new total
-    const fresh = idleQuestion(answer, running.value, idleThreshold());
+    // still the same question, but with more in it: show the new total, under
+    // the threshold this question was asked with (the setting may have changed)
+    const fresh = idleThreshold() === null ? null : idleQuestion(answer, running.value, ask.thresholdSeconds / 60);
     if (fresh && askOutdated(ask, fresh)) presentIdlePrompt(fresh);
 };
 // the timesheet alone can say the prompt is stale: the timer stopped or changed
@@ -896,9 +899,11 @@ watch(
 );
 
 /** One of the prompt's four buttons. Every answer goes to the server, "Ignore" included. */
-const applyIdleChoice = async (choice: string) => {
-    const ask = idleAsk.value;
+const applyIdleChoice = async (choice: string, shownMinutes?: number | null) => {
+    // the question the button was pressed on, which a newer total may already have replaced here
+    const ask = answeredAsk(shownAsks, idleAsk.value, shownMinutes);
     idleAsk.value = null;
+    shownAsks = [];
     idleSeq++;
     const action = idleAction(choice);
     // the popover only opened for this question: tuck it away again — through
