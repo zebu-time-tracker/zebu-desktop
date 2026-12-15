@@ -19,7 +19,7 @@ import { followToday } from './today';
 import { intlLocale, LOCALE_NAMES, setLocalePreference, SUPPORTED_LOCALES } from './i18n';
 import { DEFAULT_EXCLUDED, parseExcludeList } from './focus';
 import { loadRules, putRule, removeRule, RULES_KEY, rulesFor, sortedRules, storeRules, type FocusRule } from './focusRules';
-import { activityDue, askMatchesRunning, askStillOpen, idleAction, idleQuestion, newEntryFrom, type IdleAsk } from './idle';
+import { activityDue, askMatchesRunning, askOutdated, askStillOpen, idleAction, idleQuestion, newEntryFrom, thresholdSeconds, type IdleAsk } from './idle';
 import { draftTouched, planReopen, takeDraft, type EntryDraft, type SheetKind, type StashedDraft } from './popover';
 import { liveSource, readBroadcast } from './live';
 import { initialPulseState, onPulse, onPushed, onUnavailable, PULSE, refetched } from './pulse';
@@ -750,6 +750,11 @@ let activitySentAt: number | null = null;
 let launchChecked = false;
 
 const idleThreshold = () => (prefs.value.idleEnabled ? Math.max(1, prefs.value.idleMinutes) : null);
+/** The same threshold as the server takes it; nothing when idle detection is off (the server then assumes its default). */
+const idleThresholdSeconds = () => {
+    const minutes = idleThreshold();
+    return minutes === null ? undefined : thresholdSeconds(minutes);
+};
 
 // Rust watches input only while a timer runs.
 const syncIdleWatch = () => {
@@ -788,23 +793,31 @@ const trail = (line: string) => {
     invoke('idle_trail', { line }).catch(() => {});
 };
 
-/** Ask the server whether the absence that just ended is worth a prompt, and show it if so. */
+/**
+ * Ask the server whether the absence that just ended is worth a prompt, and
+ * show it if so. With a prompt already open the server is asked all the same:
+ * the person may have gone away again without answering, and the prompt then
+ * has to show the new total, not the one it opened with.
+ */
 const askServerAboutIdle = async (why: string) => {
-    if (view.value !== 'main' || !running.value || idleAsk.value) {
-        trail(`ask ${why} skipped view=${view.value} running=${!!running.value} open=${!!idleAsk.value}`);
+    const open = idleAsk.value;
+    if (view.value !== 'main' || !running.value) {
+        trail(`ask ${why} skipped view=${view.value} running=${!!running.value} open=${!!open}`);
         return;
     }
     const seq = ++idleSeq;
-    const answer = await api.idleState().catch((e) => {
+    const answer = await api.idleState(idleThresholdSeconds()).catch((e) => {
         trail(`ask ${why} failed ${e instanceof Error ? e.message : String(e)}`);
         return null;
     });
-    if (!answer || seq !== idleSeq || idleAsk.value) return;
+    if (!answer || seq !== idleSeq || idleAsk.value !== open) return;
     const ask = idleQuestion(answer, running.value, idleThreshold());
     trail(
-        `ask ${why} answer idle_s=${answer.idle_seconds} pending=${answer.pending} same_entry=${answer.entry_id === running.value?.id} threshold=${idleThreshold()} prompt=${!!ask}`,
+        `ask ${why} answer idle_s=${answer.idle_seconds} pending=${answer.pending} absences=${answer.absences ?? '-'} same_entry=${answer.entry_id === running.value?.id} threshold=${idleThreshold()} prompt=${!!ask} open=${!!open}`,
     );
-    if (ask) presentIdlePrompt(ask);
+    if (!ask) return;
+    if (open && !askOutdated(open, ask)) return; // the prompt on screen already says this
+    presentIdlePrompt(ask);
 };
 
 /** The person is back (input after a pause, wake, or launch): ask first, then report the input. */
@@ -857,9 +870,12 @@ const recheckIdlePrompt = async () => {
     if (!ask) return;
     if (!askMatchesRunning(ask, running.value)) return closeIdlePrompt();
     const seq = ++idleSeq;
-    const answer = await api.idleState().catch(() => null);
+    const answer = await api.idleState(ask.thresholdSeconds).catch(() => null);
     if (!answer || seq !== idleSeq || idleAsk.value !== ask) return;
-    if (!askStillOpen(ask, answer)) closeIdlePrompt();
+    if (!askStillOpen(ask, answer)) return closeIdlePrompt();
+    // still the same question, but with more in it: show the new total
+    const fresh = idleQuestion(answer, running.value, idleThreshold());
+    if (fresh && askOutdated(ask, fresh)) presentIdlePrompt(fresh);
 };
 // the timesheet alone can say the prompt is stale: the timer stopped or changed
 watch(
@@ -891,7 +907,20 @@ const applyIdleChoice = async (choice: string) => {
     if (action !== 'discard_new_entry') invoke('hide_popover').catch(() => {});
     if (!ask) return;
     try {
-        const reply = await api.answerIdle({ idle_started_at: ask.idleSince, action, entry_id: ask.entryId });
+        const reply = await api.answerIdle({
+            idle_started_at: ask.idleSince,
+            action,
+            entry_id: ask.entryId,
+            threshold_seconds: ask.thresholdSeconds,
+            idle_seconds: ask.seconds,
+        });
+        // More is pending than this prompt said (it stayed open through
+        // another absence): the server changed nothing. Ask about all of it.
+        if (reply.stale) {
+            trail(`answer ${action} stale shown_s=${ask.seconds}`);
+            await askServerAboutIdle('stale');
+            return;
+        }
         await refresh();
         updateTray();
         const add = newEntryFrom(action, reply);
@@ -1751,7 +1780,7 @@ const onPopoverVisible = (visible: boolean) => {
     // A safety net under the watcher (board #513): opening the popover after a
     // while asks about any absence still unanswered, so a return the watcher
     // missed is caught the moment the timesheet is looked at.
-    if (away >= 60_000 && running.value && !idleAsk.value && !idleCheck) {
+    if (away >= 60_000 && running.value && !idleCheck) {
         const check = askServerAboutIdle('popover').finally(() => {
             if (idleCheck === check) idleCheck = null;
         });

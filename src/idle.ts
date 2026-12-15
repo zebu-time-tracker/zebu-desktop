@@ -7,6 +7,12 @@
 // came back" (answered by asking the server what to prompt about). What that
 // answer means — ask or not, which answer is which action, and when an open
 // prompt has gone stale — is all here, so it is testable without a webview.
+//
+// The server adds up every absence nobody has answered for (web app,
+// 2026-12-15); it used to keep only the longest. This app sends its own
+// threshold with the question, so pauses it would never ask about stay out
+// of the total, and sends back the total it showed, so a prompt left open
+// through another absence cannot remove more than it said.
 
 /** `GET /api/timer/idle`. */
 export interface IdleAnswer {
@@ -17,8 +23,11 @@ export interface IdleAnswer {
     /** When the absence began: a pending gap's start, else when the person was last seen. */
     idle_since: string | null;
     idle_until: string | null;
+    /** The total of every absence nobody has answered for (or the open stretch when there is none). */
     idle_seconds: number;
     pending: boolean;
+    /** How many absences `idle_seconds` adds up; absent on a workspace not upgraded yet. */
+    absences?: number;
     server_time?: string;
 }
 
@@ -35,6 +44,10 @@ export interface IdleAsk {
     /** Sent back verbatim as `idle_started_at`: it is what identifies the question. */
     idleSince: string;
     minutes: number;
+    /** The total the prompt shows, sent back so the server can refuse an answer to an outdated prompt. */
+    seconds: number;
+    /** The threshold the question was asked with; the answer must cover the same absences. */
+    thresholdSeconds: number;
 }
 
 export const IDLE_CHOICES = ['stop', 'continue', 'new_entry', 'ignore'] as const;
@@ -44,11 +57,16 @@ export type IdleAction = 'keep' | 'discard_keep' | 'discard_stop' | 'discard_new
 /** `POST /api/timer/idle`. */
 export interface IdleReply {
     applied: boolean;
+    /** More is pending than the prompt showed: nothing changed, ask again. */
+    stale?: boolean;
     idle: { started_at: string; ended_at: string; minutes: number } | null;
 }
 
 /** Activity is reported at most this often. */
 export const ACTIVITY_EVERY_MS = 60_000;
+
+/** The user's threshold as the server takes it (`threshold_seconds`). */
+export const thresholdSeconds = (minutes: number): number => Math.max(1, minutes) * 60;
 
 /** Whole minutes away, as the prompt words it — an absence is never "0 minutes". */
 export const idleMinutes = (seconds: number): number => Math.max(1, Math.round(seconds / 60));
@@ -75,14 +93,23 @@ const sameTimer = (entryId: string | null, startedAt: string | null, running: Ru
 export const idleQuestion = (answer: IdleAnswer, running: RunningTimer | null, thresholdMinutes: number | null): IdleAsk | null => {
     if (thresholdMinutes === null || !running || !answer.entry_id || !answer.idle_since) return null;
     if (!sameTimer(answer.entry_id, answer.timer_started_at, running)) return null;
-    if (!(answer.idle_seconds >= Math.max(1, thresholdMinutes) * 60)) return null;
+    if (!(answer.idle_seconds >= thresholdSeconds(thresholdMinutes))) return null;
     return {
         entryId: answer.entry_id,
         timerStartedAt: answer.timer_started_at,
         idleSince: answer.idle_since,
         minutes: idleMinutes(answer.idle_seconds),
+        seconds: answer.idle_seconds,
+        thresholdSeconds: thresholdSeconds(thresholdMinutes),
     };
 };
+
+/**
+ * Whether an open prompt should be replaced by a fresh one about the same
+ * stretch: only when the total moved by a minute or more (another absence
+ * was added). A second or two of drift must not redraw it.
+ */
+export const askOutdated = (open: IdleAsk, fresh: IdleAsk): boolean => sameInstant(open.idleSince, fresh.idleSince) && Math.abs(fresh.seconds - open.seconds) >= 60;
 
 /**
  * Whether an open prompt still stands after a fresh answer. It closes when
