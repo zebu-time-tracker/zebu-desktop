@@ -812,12 +812,17 @@ const askServerAboutIdle = async (why: string): Promise<boolean> => {
     });
     if (!answer) return false; // the server could not be asked: nothing is known
     if (seq !== idleSeq || idleAsk.value !== open) return true;
+    // The prompt on screen was answered somewhere else, or its timer changed:
+    // it goes, whatever else this answer says. (A recheck that would have
+    // closed it may have been set aside by this very request.)
+    const standing = open && askStillOpen(open, answer) ? open : null;
+    if (open && !standing) closeIdlePrompt();
     const ask = idleQuestion(answer, running.value, threshold);
     trail(
         `ask ${why} answer idle_s=${answer.idle_seconds} pending=${answer.pending} absences=${answer.absences ?? '-'} same_entry=${answer.entry_id === running.value?.id} threshold=${threshold} prompt=${!!ask} open=${!!open}`,
     );
     if (!ask) return true;
-    if (open && !askOutdated(open, ask)) return true; // the prompt on screen already says this
+    if (standing && !askOutdated(standing, ask)) return true; // the prompt on screen already says this
     presentIdlePrompt(ask);
     return true;
 };
@@ -928,7 +933,10 @@ const applyIdleChoice = async (choice: string, shownMinutes?: number | null) => 
             trail(`answer ${action} stale shown_s=${ask.seconds}`);
             // If the server cannot be asked just now, the question goes back
             // up with the newest total known here, so the absence keeps its prompt.
-            if (!(await askServerAboutIdle('stale')) && !idleAsk.value) presentIdlePrompt(latest ?? ask);
+            // Only while still signed in with the same timer running: a
+            // failed request may be the session ending.
+            const restore = latest ?? ask;
+            if (!(await askServerAboutIdle('stale')) && !idleAsk.value && view.value === 'main' && askMatchesRunning(restore, running.value)) presentIdlePrompt(restore);
             return;
         }
         await refresh();
