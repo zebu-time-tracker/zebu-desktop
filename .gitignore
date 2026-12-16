@@ -6,3 +6,6 @@ src-tauri/gen
 
 # Agent worktrees live here; they are scratch, not source (matches zebu-app).
 /.claude/worktrees/
+
+# Before/after captures are shown in chat, never committed.
+/.ui-reports/
