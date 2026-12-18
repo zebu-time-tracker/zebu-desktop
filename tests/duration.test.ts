@@ -80,7 +80,8 @@ test('formatMinutes is clock style h:mm', () => {
     // A correction keeps its sign, so the rows of a day add up to its total.
     assert.equal(formatMinutes(-30), '\u22120:30');
     assert.equal(formatMinutes(-90), '\u22121:30');
-    assert.equal(formatMinutes(-0.4), '0:00');
+    // A day's total of a correction and a clock still running: −30 + 0.5.
+    assert.equal(formatMinutes(-29.5), '\u22120:30');
 });
 
 test('parseDuration accepts h:mm, decimal hours and Nm', () => {

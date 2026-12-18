@@ -78,8 +78,11 @@ function wholeMinutes(minutes: number): number {
  * add up to its total.
  */
 export function formatMinutes(minutes: number): string {
-    const m = Math.floor(Math.abs(minutes));
-    return `${minutes < 0 && m > 0 ? '\u2212' : ''}${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+    // Down to the whole minute on both sides of zero, so a correction of −30
+    // and a clock 30 seconds old read "−0:30" and "0:00" and total "−0:30".
+    const whole = Math.floor(minutes);
+    const m = Math.abs(whole);
+    return `${whole < 0 ? '\u2212' : ''}${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
 }
 
 // A number of hours: "1", "1.5", "1,5", ".5".

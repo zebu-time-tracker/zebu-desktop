@@ -66,3 +66,26 @@ test('a timer left running from last month only lands where it belongs', () => {
 test('non-billable time never adds to the uninvoiced figure', () => {
     assert.equal(liveSummary(base(), running(TODAY, false), 20, TODAY).uninvoiced_minutes, 10);
 });
+
+test('a timer left running since yesterday counts in yesterday, and in last week or last month when that is where its day is', () => {
+    // Friday 18 September: yesterday is in the same week and month.
+    const thursday = liveSummary(base(), running('2026-09-17'), 20, TODAY);
+    assert.equal(thursday.yesterday, 20);
+    assert.equal(thursday.today, 60);
+    assert.equal(thursday.this_week, 120);
+    assert.equal(thursday.last_week, 0);
+
+    // Monday 14 September: yesterday was last week.
+    const sunday = liveSummary(base(), running('2026-09-13'), 20, '2026-09-14');
+    assert.equal(sunday.yesterday, 20);
+    assert.equal(sunday.this_week, 100);
+    assert.equal(sunday.last_week, 20);
+
+    // Thursday 1 October: yesterday was last month. January looks back to December.
+    const september = liveSummary(base(), running('2026-09-30'), 20, '2026-10-01');
+    assert.equal(september.yesterday, 20);
+    assert.equal(september.this_month, 200);
+    assert.equal(september.last_month, 20);
+    assert.equal(liveSummary(base(), running('2026-12-31'), 20, '2027-01-01').last_month, 20);
+});
+
