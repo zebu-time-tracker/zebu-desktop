@@ -72,10 +72,14 @@ function wholeMinutes(minutes: number): number {
     return Math.max(0, Math.floor(minutes));
 }
 
-/** Clock-style "h:mm" — the timer pill, entry rows, week strip. */
+/**
+ * Clock-style "h:mm" — the timer pill, entry rows, week strip. A correction
+ * is negative and keeps its sign ("−0:30"), as in the web app, so a day's rows
+ * add up to its total.
+ */
 export function formatMinutes(minutes: number): string {
-    const m = wholeMinutes(minutes);
-    return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+    const m = Math.floor(Math.abs(minutes));
+    return `${minutes < 0 && m > 0 ? '\u2212' : ''}${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
 }
 
 // A number of hours: "1", "1.5", "1,5", ".5".

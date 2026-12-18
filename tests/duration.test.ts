@@ -77,6 +77,10 @@ test('formatMinutes is clock style h:mm', () => {
     assert.equal(formatMinutes(90), '1:30');
     assert.equal(formatMinutes(38 * 60 + 12), '38:12');
     assert.equal(formatMinutes(89.7), '1:29');
+    // A correction keeps its sign, so the rows of a day add up to its total.
+    assert.equal(formatMinutes(-30), '\u22120:30');
+    assert.equal(formatMinutes(-90), '\u22121:30');
+    assert.equal(formatMinutes(-0.4), '0:00');
 });
 
 test('parseDuration accepts h:mm, decimal hours and Nm', () => {
