@@ -17,8 +17,8 @@ test('a running entry carries its start so Rust can tick without the webview', (
     assert.deepEqual(entry, {
         minutes: 20,
         started_at_ms: Date.parse('2026-09-09T10:00:00Z'),
-        detail: 'Acme · Design',
-        tooltip: `tray.tooltipRunning|Acme · Design|${TIME_PLACEHOLDER}`,
+        detail: 'Acme, Design',
+        tooltip: `tray.tooltipRunning|Acme, Design|${TIME_PLACEHOLDER}`,
         agent_waiting: false,
     });
 });

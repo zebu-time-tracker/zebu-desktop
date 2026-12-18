@@ -45,8 +45,8 @@
         "uninvoicedThisMonth": "未开票 (本月)",
         "time": "时间",
         "approxTotal": "≈ 合计 ({currency})",
-        "hoursPerDay": "每日时长 · {month}",
-        "hoursPerMonth": "每月时长 · {year}"
+        "hoursPerDay": "每日时长，{month}",
+        "hoursPerMonth": "每月时长，{year}"
     },
     "timer": {
         "resume": "继续",
@@ -165,8 +165,8 @@
         "failed": "检查更新失败"
     },
     "tray": {
-        "tooltipRunning": "{detail} · {time}",
-        "tooltipStopped": "{detail} · {time} (已停止)",
+        "tooltipRunning": "{detail}，{time}",
+        "tooltipStopped": "{detail}，{time} (已停止)",
         "tooltipIdle": "Zebu — {time}"
     },
     "units": {

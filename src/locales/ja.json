@@ -45,8 +45,8 @@
         "uninvoicedThisMonth": "未請求 (今月)",
         "time": "時間",
         "approxTotal": "≈ 合計 ({currency})",
-        "hoursPerDay": "1日あたりの時間 · {month}",
-        "hoursPerMonth": "月別の時間 · {year}"
+        "hoursPerDay": "1日あたりの時間、{month}",
+        "hoursPerMonth": "月別の時間、{year}"
     },
     "timer": {
         "resume": "再開",
@@ -165,8 +165,8 @@
         "failed": "更新の確認に失敗しました"
     },
     "tray": {
-        "tooltipRunning": "{detail} · {time}",
-        "tooltipStopped": "{detail} · {time} (停止中)",
+        "tooltipRunning": "{detail}、{time}",
+        "tooltipStopped": "{detail}、{time} (停止中)",
         "tooltipIdle": "Zebu — {time}"
     },
     "units": {

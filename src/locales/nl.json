@@ -45,8 +45,8 @@
         "uninvoicedThisMonth": "Ongefactureerd (maand)",
         "time": "Tijd",
         "approxTotal": "≈ Totaal ({currency})",
-        "hoursPerDay": "Uren per dag · {month}",
-        "hoursPerMonth": "Uren per maand · {year}"
+        "hoursPerDay": "Uren per dag, {month}",
+        "hoursPerMonth": "Uren per maand, {year}"
     },
     "timer": {
         "resume": "Hervatten",
@@ -165,8 +165,8 @@
         "failed": "Controleren op updates mislukt"
     },
     "tray": {
-        "tooltipRunning": "{detail} · {time}",
-        "tooltipStopped": "{detail} · {time} (gestopt)",
+        "tooltipRunning": "{detail}, {time}",
+        "tooltipStopped": "{detail}, {time} (gestopt)",
         "tooltipIdle": "Zebu — {time}"
     },
     "units": {

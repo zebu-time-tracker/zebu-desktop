@@ -11,7 +11,7 @@ export interface TrayEntry {
     minutes: number;
     /** Unix ms when the running stretch began; null when the entry is stopped. */
     started_at_ms: number | null;
-    /** "project · task", for the tooltip fallback. */
+    /** "project, task", for the tooltip fallback. */
     detail: string | null;
     /** Localized tooltip with a literal `{time}` where the clock goes. */
     tooltip: string | null;
@@ -50,7 +50,7 @@ export function trayEntry(entry: TrayCandidate | null, t: Translate, skewMs = 0,
     if (!entry) return null;
     const running = entry.timer_started_at !== null;
     const started = running ? new Date(entry.timer_started_at as string).getTime() + skewMs : NaN;
-    const detail = [entry.project, entry.task].filter(Boolean).join(' · ');
+    const detail = [entry.project, entry.task].filter(Boolean).join(', ');
     const status = detail
         ? t(running ? 'tray.tooltipRunning' : 'tray.tooltipStopped', { detail, time: TIME_PLACEHOLDER })
         : t('tray.tooltipIdle', { time: TIME_PLACEHOLDER });

@@ -110,7 +110,7 @@ test('ids are unique enough to key a list on', () => {
 test('a fresh preset is named after its project, and its task when it has one', () => {
     const withTasks = project({ tasks: [{ id: 'task-1', name: 'Design' }] });
     assert.equal(defaultPresetName(withTasks, ''), 'Website');
-    assert.equal(defaultPresetName(withTasks, 'task-1'), 'Website · Design');
+    assert.equal(defaultPresetName(withTasks, 'task-1'), 'Website, Design');
     // a task that is no longer on the project just doesn't appear
     assert.equal(defaultPresetName(withTasks, 'task-gone'), 'Website');
     assert.equal(defaultPresetName(null, 'task-1'), '');
@@ -122,7 +122,7 @@ test('a row reads its client, code, project and task from the live project list'
         [project({ code: 'ACME-1', client: 'Acme', tasks: [{ id: 'task-1', name: 'Design' }] })],
     );
 
-    assert.equal(rows[0].subtitle, 'Acme · ACME-1: Website · Design');
+    assert.equal(rows[0].subtitle, 'Acme, ACME-1: Website, Design');
     assert.equal(rows[0].missing, false);
     // the name is the user's and is never overwritten by what the project says now
     assert.equal(rows[0].preset.name, 'Website');

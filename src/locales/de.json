@@ -45,8 +45,8 @@
         "uninvoicedThisMonth": "Nicht abgerechnet (Monat)",
         "time": "Zeit",
         "approxTotal": "≈ Summe ({currency})",
-        "hoursPerDay": "Stunden pro Tag · {month}",
-        "hoursPerMonth": "Stunden pro Monat · {year}"
+        "hoursPerDay": "Stunden pro Tag, {month}",
+        "hoursPerMonth": "Stunden pro Monat, {year}"
     },
     "timer": {
         "resume": "Fortsetzen",
@@ -165,8 +165,8 @@
         "failed": "Update-Prüfung fehlgeschlagen"
     },
     "tray": {
-        "tooltipRunning": "{detail} · {time}",
-        "tooltipStopped": "{detail} · {time} (gestoppt)",
+        "tooltipRunning": "{detail}, {time}",
+        "tooltipStopped": "{detail}, {time} (gestoppt)",
         "tooltipIdle": "Zebu — {time}"
     },
     "units": {

@@ -811,7 +811,7 @@ fn apply_icon(tray: &TrayIcon, rendered: Option<(tauri::image::Image<'static>, b
 // throttles (or pauses outright) while the popover is hidden — so the elapsed
 // time froze until the icon was clicked and the window regained focus. Now the
 // frontend only describes *what* is on the clock (banked minutes, when the
-// running stretch started, project · task, the localized tooltip) whenever
+// running stretch started, project, task, the localized tooltip) whenever
 // that changes, and a native thread derives the elapsed time itself every
 // second, repainting only when the displayed minute rolls over.
 
@@ -822,7 +822,7 @@ struct TrayEntry {
     minutes: f64,
     /// When the running stretch began (unix ms); None when the entry is stopped.
     started_at_ms: Option<u64>,
-    /// "project · task", for the tooltip fallback.
+    /// "project, task", for the tooltip fallback.
     detail: Option<String>,
     /// Localized tooltip from the frontend (which owns the locale catalogs),
     /// with a literal `{time}` where the clock goes.
@@ -901,8 +901,8 @@ fn tray_frame(entry: Option<&TrayEntry>, now_ms: u64) -> TrayFrame {
     let tooltip = match entry.tooltip.as_deref().filter(|t| !t.is_empty()) {
         Some(template) => template.replace("{time}", &clock),
         None => match detail {
-            Some(d) if running => format!("{d} · {clock}"),
-            Some(d) => format!("{d} · {clock} (stopped)"),
+            Some(d) if running => format!("{d}, {clock}"),
+            Some(d) => format!("{d}, {clock} (stopped)"),
             None => format!("Zebu — {clock}"),
         },
     };
@@ -1399,8 +1399,8 @@ mod tray_tests {
         TrayEntry {
             minutes,
             started_at_ms: Some(T0 - started_ago_s * 1000),
-            detail: Some("Acme · Design".into()),
-            tooltip: Some("Acme · Design · {time}".into()),
+            detail: Some("Acme, Design".into()),
+            tooltip: Some("Acme, Design, {time}".into()),
             agent_waiting: false,
         }
     }
@@ -1423,7 +1423,7 @@ mod tray_tests {
     fn a_running_entry_counts_from_its_start_without_the_webview() {
         // 20 banked minutes, started 30 minutes ago: the pill says 0:50
         let frame = tray_frame(Some(&running(20.0, 30 * 60)), T0);
-        assert_eq!(frame, TrayFrame { title: "0:50".into(), running: true, tooltip: "Acme · Design · 0:50".into() });
+        assert_eq!(frame, TrayFrame { title: "0:50".into(), running: true, tooltip: "Acme, Design, 0:50".into() });
         // …and a minute later, 0:51 — without anyone sending a new state
         assert_eq!(tray_frame(Some(&running(20.0, 30 * 60)), T0 + 60_000).title, "0:51");
     }
@@ -1445,7 +1445,7 @@ mod tray_tests {
         let frame = tray_frame(Some(&entry), T0);
         assert_eq!(frame.title, "2:05");
         assert!(!frame.running);
-        assert_eq!(frame.tooltip, "Acme · 2:05 (stopped)");
+        assert_eq!(frame.tooltip, "Acme, 2:05 (stopped)");
         // the clock never moves on a stopped entry
         assert_eq!(tray_frame(Some(&entry), T0 + 3_600_000).title, "2:05");
     }
