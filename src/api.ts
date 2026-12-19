@@ -76,6 +76,8 @@ export interface ProjectStats {
     total_minutes: number;
     uninvoiced_minutes: number;
     budget_pct: number | null;
+    /** Set when the minutes include running timers (no ?banked=1): nothing is added on top. */
+    live_included?: boolean;
 }
 
 export interface Timesheet {
@@ -117,6 +119,8 @@ export interface Summary {
     uninvoiced_amounts: Record<string, number>;
     uninvoiced_total: number;
     base_currency: string;
+    /** Set when the figures include the running timer's elapsed time (no ?banked=1): nothing is added on top. */
+    live_included?: boolean;
 }
 
 // One-time migrations of what older builds persisted.
@@ -187,12 +191,25 @@ export class Unavailable extends Error {
     }
 }
 
+/**
+ * The zone this computer's clock is in, for a person whose profile says
+ * "automatic": without it the server takes "today" and "this week" from UTC.
+ */
+export function timeZoneHeader(): Record<string, string> {
+    try {
+        const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        return zone ? { 'X-Timezone': zone } : {};
+    } catch {
+        return {};
+    }
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
     if (!store.workspace || !store.token) throw new Error('unauthenticated');
 
     const response = await fetch(`${base()}/api${path}`, {
         method,
-        headers: { ...jsonHeaders, Authorization: `Bearer ${store.token}` },
+        headers: { ...jsonHeaders, Authorization: `Bearer ${store.token}`, ...timeZoneHeader() },
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: timeoutSignal(),
     }).catch(() => {
@@ -274,7 +291,9 @@ export const api = {
 
     /** `broadcast` is the live channel (src/live.ts reads it); absent on older workspaces. */
     me: () => request<{ name: string; email: string; broadcast?: unknown }>('GET', '/me'),
-    timesheet: (date: string) => request<Timesheet>('GET', `/timesheet?date=${date}`),
+    // banked=1: stored minutes only. The app adds the running stretch itself on
+    // each tick (statsFor, liveSummary); without it the server adds it too.
+    timesheet: (date: string) => request<Timesheet>('GET', `/timesheet?date=${date}&banked=1`),
     /**
      * "Has the active timer changed?" — a version token and a running flag,
      * about forty bytes and one query, asked every couple of seconds in place
@@ -302,7 +321,7 @@ export const api = {
             return e instanceof Unavailable ? e : null;
         }
     },
-    summary: () => request<Summary>('GET', '/summary'),
+    summary: () => request<Summary>('GET', '/summary?banked=1'),
     startTimer: (payload: { project_id: string; task_id?: string | null; notes?: string | null; entry_id?: string }) =>
         request<{ entry: Entry }>('POST', '/timer/start', payload),
     stopTimer: () => request<{ ok: boolean }>('POST', '/timer/stop'),

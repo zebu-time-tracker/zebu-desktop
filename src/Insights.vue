@@ -18,6 +18,7 @@ import { useI18n } from 'vue-i18n';
 import { api, elapsedMinutes, formatDurationHuman, formatMinutes, toDateString, type Entry, type Summary } from './api';
 import FocusPanel from './FocusPanel.vue';
 import { intlLocale, setLocalePreference } from './i18n';
+import { liveSummary as withRunning } from './summary';
 
 const { t } = useI18n();
 
@@ -61,37 +62,14 @@ const loadRunning = async () => {
 };
 
 const todayStr = () => toDateString(new Date());
-const mondayOf = (date: string) => {
-    const d = new Date(date + 'T00:00:00');
-    d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // weeks start on Monday, as on the server
-    return toDateString(d);
-};
 
 // Minutes the running timer has accrued beyond the stored `minutes` the
 // server summed — added to every total the timer belongs in, on each tick.
 const runningExtra = computed(() => (running.value ? Math.max(0, elapsedMinutes(running.value, now.value) - running.value.minutes) : 0));
 
-// the server's summary plus the running timer's live minutes, so the tiles
-// and charts count up with the clock instead of waiting for a stop
-const liveSummary = computed<Summary | null>(() => {
-    const s = summary.value;
-    const r = running.value;
-    const extra = runningExtra.value;
-    if (!s || !r || !extra) return s;
-    const today = todayStr();
-    const [ry, rm, rd] = r.date.split('-').map(Number);
-    const [ty, tm] = today.split('-').map(Number);
-    const live: Summary = { ...s, month_by_day: [...s.month_by_day], year_by_month: [...s.year_by_month] };
-    if (r.date === today) live.today += extra;
-    if (mondayOf(r.date) === mondayOf(today)) live.this_week += extra;
-    if (ry === ty && rm === tm) {
-        live.this_month += extra;
-        if (r.is_billable) live.uninvoiced_minutes += extra;
-        if (rd - 1 < live.month_by_day.length) live.month_by_day[rd - 1] += extra;
-    }
-    if (ry === ty && rm - 1 < live.year_by_month.length) live.year_by_month[rm - 1] += extra;
-    return live;
-});
+// the server's banked summary plus the running timer's live minutes, so the
+// tiles and charts count up with the clock instead of waiting for a stop
+const liveSummary = computed<Summary | null>(() => (summary.value ? withRunning(summary.value, running.value, runningExtra.value, todayStr()) : null));
 
 const chartMax = computed(() => Math.max(...(liveSummary.value?.month_by_day ?? [0]), 60));
 const yearMax = computed(() => Math.max(...(liveSummary.value?.year_by_month ?? [0]), 60));

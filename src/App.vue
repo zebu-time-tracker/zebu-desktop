@@ -704,7 +704,8 @@ const statsFor = (entry: Entry): ProjectStats | null => {
     const stats = sheet.value?.project_stats?.[entry.project_id];
     if (!stats) return null;
     const r = running.value;
-    if (!r || r.project_id !== entry.project_id || !runningExtra.value) return stats;
+    // Stats marked live_included hold the running time already.
+    if (!r || r.project_id !== entry.project_id || !runningExtra.value || stats.live_included) return stats;
     return {
         ...stats,
         total_minutes: stats.total_minutes + runningExtra.value,
