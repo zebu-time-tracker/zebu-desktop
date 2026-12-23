@@ -177,6 +177,48 @@ fn open_popover(app: tauri::AppHandle) {
     show_popover(&app);
 }
 
+/// Give one of our windows its size in logical pixels.
+///
+/// None of them can be resized by hand, and GTK takes that to mean "as tall as
+/// the content once wanted to be". The web view decides that while the window
+/// is still hidden and narrow, so the idle prompt came out more than twice as
+/// tall as its card. There the window counts as resizable, with equal limits
+/// that leave nothing to drag.
+fn resize(window: &tauri::WebviewWindow, width: f64, height: f64) {
+    let size = LogicalSize::new(width, height);
+    #[cfg(target_os = "linux")]
+    {
+        let _ = window.set_resizable(true);
+        let _ = window.set_min_size(Some(size));
+        let _ = window.set_max_size(Some(size));
+    }
+    let _ = window.set_size(size);
+}
+
+/// What the idle prompt and Insights need as windows of the popover on Linux:
+/// tied to it, or a desktop that guards against focus being taken opens them
+/// behind it; and allowed the keyboard, which "not focused" at creation refuses
+/// there for good. Both are created hidden, so nothing is focused early.
+#[cfg(target_os = "linux")]
+fn beside_popover<'a>(
+    app: &'a tauri::AppHandle,
+    builder: WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle>,
+) -> tauri::Result<WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle>> {
+    let builder = builder.focused(true);
+    match app.get_webview_window("main") {
+        Some(main) => builder.transient_for(&main),
+        None => Ok(builder),
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn beside_popover<'a>(
+    _app: &'a tauri::AppHandle,
+    builder: WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle>,
+) -> tauri::Result<WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle>> {
+    Ok(builder)
+}
+
 // ---- popover height ---------------------------------------------------------
 //
 // The timesheet window sizes itself to the day. The entries list gets room for
@@ -244,7 +286,7 @@ fn fit_popover(app: tauri::AppHandle, chrome: f64, row: f64, entries: usize, ext
     if current == height {
         return;
     }
-    let _ = window.set_size(LogicalSize::new(MAIN_WIDTH, height));
+    resize(&window, MAIN_WIDTH, height);
     if window.is_visible().unwrap_or(false) {
         anchor_popover(&app, &window);
     }
@@ -549,7 +591,7 @@ fn place_idle_prompt(app: &tauri::AppHandle, height: f64) {
     let Some(window) = app.get_webview_window(IDLE_LABEL) else {
         return;
     };
-    let _ = window.set_size(LogicalSize::new(IDLE_WIDTH, height));
+    resize(&window, IDLE_WIDTH, height);
     let scale = window.scale_factor().unwrap_or(1.0);
     let anchor = IDLE_PROMPT
         .lock()
@@ -583,7 +625,7 @@ fn show_idle_prompt(app: tauri::AppHandle, minutes: u64, anchor: Option<AnchorRe
         // reused window: it is already mounted, so tell it to re-read and re-fit
         let _ = app.emit_to(IDLE_LABEL, "idle-prompt-show", ());
     } else {
-        let _ = WebviewWindowBuilder::new(&app, IDLE_LABEL, WebviewUrl::App("index.html#idle".into()))
+        let window = WebviewWindowBuilder::new(&app, IDLE_LABEL, WebviewUrl::App("index.html#idle".into()))
             .title("Zebu")
             .inner_size(IDLE_WIDTH, IDLE_HEIGHT)
             .resizable(false)
@@ -592,8 +634,8 @@ fn show_idle_prompt(app: tauri::AppHandle, minutes: u64, anchor: Option<AnchorRe
             .skip_taskbar(true)
             .shadow(true)
             .visible(false)
-            .focused(false)
-            .build();
+            .focused(false);
+        let _ = beside_popover(&app, window).and_then(|window| window.build());
     }
 
     let app = app.clone();
@@ -742,7 +784,7 @@ fn place_insights(app: &tauri::AppHandle, height: f64) {
     // still has to stay on the display, though — a refresh that adds rows
     // would otherwise push its bottom edge off the screen.
     let showing = window.is_visible().unwrap_or(false);
-    let _ = window.set_size(LogicalSize::new(INSIGHTS_WIDTH, height));
+    resize(&window, INSIGHTS_WIDTH, height);
     let scale = window.scale_factor().unwrap_or(1.0);
     if showing {
         if let Ok(pos) = window.outer_position() {
@@ -786,7 +828,7 @@ fn show_insights(app: &tauri::AppHandle) {
         // reused window: it is already mounted, so tell it to reload and re-fit
         let _ = app.emit_to(INSIGHTS_LABEL, "insights-show", ());
     } else {
-        let _ = WebviewWindowBuilder::new(app, INSIGHTS_LABEL, WebviewUrl::App("index.html#insights".into()))
+        let window = WebviewWindowBuilder::new(app, INSIGHTS_LABEL, WebviewUrl::App("index.html#insights".into()))
             .title("Zebu")
             .inner_size(INSIGHTS_WIDTH, INSIGHTS_HEIGHT)
             .resizable(false)
@@ -795,8 +837,8 @@ fn show_insights(app: &tauri::AppHandle) {
             .skip_taskbar(true)
             .shadow(true)
             .visible(false)
-            .focused(false)
-            .build();
+            .focused(false);
+        let _ = beside_popover(app, window).and_then(|window| window.build());
     }
 
     let app = app.clone();
