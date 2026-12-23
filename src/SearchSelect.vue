@@ -11,7 +11,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { fuzzyFilter } from './fuzzy';
 import Hits from './Hits.vue';
-import { focusLeftPicker, groupBy, homeIndex, listKey, nextStop, pointerMoved, settleActive, step, tabOutcome } from './picker';
+import { focusLeftPicker, groupBy, homeIndex, listKey, nextStop, pointerMoved, settleActive, step, tabOutcome, type PickedBy } from './picker';
 
 const props = defineProps<{
     modelValue: string;
@@ -41,8 +41,8 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
     'update:modelValue': [string];
-    /** A row was chosen, by Return, Tab or click: the sheet moves focus on. */
-    picked: [];
+    /** A row was chosen: the sheet moves focus on, and Tab may lead elsewhere than Return or a click. */
+    picked: [by: PickedBy];
     create: [];
     /** The list closed, picked or not: a picker shown only for one choice (the Focus tab's) goes away. */
     closed: [];
@@ -98,10 +98,10 @@ const close = () => {
 // prop: opening the list is an action taken once, not a state to keep in sync.
 defineExpose({ open: show, focus: () => button.value?.focus() });
 
-const pick = (id: string) => {
+const pick = (id: string, by: PickedBy = 'return') => {
     emit('update:modelValue', id);
     close();
-    emit('picked');
+    emit('picked', by);
 };
 
 const scrollToActive = () => list.value?.querySelector<HTMLElement>('.picker-row.active')?.scrollIntoView({ block: 'nearest' });
@@ -143,7 +143,7 @@ const onKey = (e: KeyboardEvent) => {
         if (outcome === 'leave') return;
         e.preventDefault();
         if (outcome === 'pick' && id !== undefined) {
-            pick(id);
+            pick(id, 'tab');
             moveOn();
         }
         return;
@@ -154,6 +154,8 @@ const onKey = (e: KeyboardEvent) => {
         walked.value = true;
         nextTick(scrollToActive);
     } else if (action === 'pick') {
+        // a held Return would choose here too, right after it chose in the field before
+        if (e.repeat) return;
         const id = ids.value[active.value];
         if (id !== undefined) pick(id);
     } else {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { editDurationToSave, isApplePlatform, isNewEntryShortcut, isSaveShortcut, newEntryShortcutHint, newEntryShortcutKeys, saveShortcutHint, saveShortcutKeys, taskForProject, newTimerPrefill, type KeyPress } from '../src/entryForm.ts';
+import { editDurationToSave, fieldAfterTask, isStartKey, isApplePlatform, isNewEntryShortcut, isSaveShortcut, newEntryShortcutHint, newEntryShortcutKeys, saveShortcutHint, saveShortcutKeys, taskForProject, newTimerPrefill, type KeyPress } from '../src/entryForm.ts';
 
 const press = (key: string, mods: Partial<Omit<KeyPress, 'key'>> = {}): KeyPress => ({ key, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, isComposing: false, ...mods });
 
@@ -95,4 +95,23 @@ test('a new timer copies the last timer\'s project and task (board #522)', () =>
     assert.deepEqual(newTimerPrefill(projects, null), { project_id: 'p1', task_id: '' });
     assert.deepEqual(newTimerPrefill(projects, { project_id: 'gone', task_id: 't1' }), { project_id: 'p1', task_id: '' });
     assert.deepEqual(newTimerPrefill([], null), { project_id: '', task_id: '' });
+});
+
+test('after the task, a new timer goes to its notes, a past block to its duration, an edit to its date', () => {
+    assert.equal(fieldAfterTask({ editing: false, today: true, duration: '' }), 'notes');
+    assert.equal(fieldAfterTask({ editing: false, today: false, duration: '' }), 'duration');
+    assert.equal(fieldAfterTask({ editing: false, today: false, duration: '0:44' }), 'notes');
+    assert.equal(fieldAfterTask({ editing: true, today: true, duration: '1:00' }), 'date');
+});
+
+test('Return in empty notes starts a new timer, and is a newline everywhere else', () => {
+    const timer = { editing: false, today: true, duration: '' };
+    assert.equal(isStartKey(press('Enter'), '', timer), true);
+    assert.equal(isStartKey(press('Enter'), 'Homepage', timer), false);
+    assert.equal(isStartKey({ ...press('Enter'), shiftKey: true }, '', timer), false);
+    assert.equal(isStartKey({ ...press('Enter'), repeat: true }, '', timer), false);
+    assert.equal(isStartKey(press('Enter', { isComposing: true }), '', timer), false);
+    assert.equal(isStartKey(press('Enter'), '', { ...timer, duration: '1:00' }), false);
+    assert.equal(isStartKey(press('Enter'), '', { ...timer, today: false }), false);
+    assert.equal(isStartKey(press('Enter'), '', { ...timer, editing: true }), false);
 });

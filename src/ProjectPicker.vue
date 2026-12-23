@@ -2,6 +2,7 @@
 // Project code and title above the client, both in the list and selected field.
 import { ref } from 'vue';
 import type { ProjectOption } from './api';
+import type { PickedBy } from './picker';
 import Hits from './Hits.vue';
 import MiddleTruncate from './MiddleTruncate.vue';
 import SearchSelect from './SearchSelect.vue';
@@ -17,7 +18,7 @@ defineProps<{
     /** Footer link; the timer stays a timer, so new projects are created in the web app. */
     createLabel: string;
 }>();
-const emit = defineEmits<{ 'update:modelValue': [string]; picked: []; create: []; closed: [] }>();
+const emit = defineEmits<{ 'update:modelValue': [string]; picked: [by: PickedBy]; create: []; closed: [] }>();
 
 const select = ref<{ open: () => void; focus: () => void } | null>(null);
 defineExpose({ open: () => select.value?.open(), focus: () => select.value?.focus() });
@@ -41,7 +42,7 @@ const label = (p: ProjectOption) => `${p.code ? `[${p.code}] ` : ''}${p.name}${p
         :empty="empty"
         :create-label="createLabel"
         @update:model-value="emit('update:modelValue', $event)"
-        @picked="emit('picked')"
+        @picked="emit('picked', $event)"
         @create="emit('create')"
         @closed="emit('closed')"
     >
