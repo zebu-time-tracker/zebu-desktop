@@ -60,6 +60,16 @@ fn set_labels(labels: HashMap<String, String>) {
     }
 }
 
+/// Who brings new versions: "app" (the updater plugin, everywhere but a Linux
+/// package install), "system", or "restart" when the system already has.
+#[tauri::command]
+fn update_source() -> &'static str {
+    #[cfg(target_os = "linux")]
+    return linux::updates::state();
+    #[cfg(not(target_os = "linux"))]
+    "app"
+}
+
 /// Seconds since the last keyboard/mouse input, for Harvest-style idle
 /// detection. 0 when the platform can't tell (detection simply stays off).
 #[tauri::command]
@@ -1524,6 +1534,7 @@ pub fn run() {
             fit_insights,
             set_shortcut,
             shortcut_support,
+            update_source,
             focus::set_focus_tracking,
             focus::focus_spans,
             focus::focus_request_titles,

@@ -220,6 +220,9 @@ jobs:
           # updater artifacts (.sig files + latest.json) — required
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # signs the .rpm itself, which dnf checks (the .deb is covered by the
+          # signed repository index)
+          TAURI_SIGNING_RPM_KEY: ${{ runner.os == 'Linux' && secrets.LINUX_PACKAGES_KEY || '' }}
           # macOS Developer ID signing + notarization: APPLE_* come from the
           # "Export Apple signing secrets" step above, only when configured.
           # Windows Azure Trusted Signing credentials (read by trusted-signing-cli)
@@ -370,7 +373,17 @@ jobs:
           echo "aliases:"
           cat aliases.tsv
 
-      # Versioned files, then the aliases, then the manifest — see
+      # The apt and dnf indexes that let a .deb or .rpm install update with the
+      # system. See scripts/linux-repo.sh.
+      - name: Build the Linux package repository
+        env:
+          LINUX_PACKAGES_KEY: ${{ secrets.LINUX_PACKAGES_KEY }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apt-utils createrepo-c
+          scripts/linux-repo.sh --dir upload --version "$VERSION" --out linux-repo
+
+      # Versioned files, then the aliases, then the package repository, then the manifest — see
       # scripts/publish-r2.sh. The endpoint carries the account id and is
       # passed through the environment, never on a command line; no `set -x`
       # anywhere on this path.
@@ -392,6 +405,7 @@ jobs:
             --dir upload \
             --manifest latest.json \
             --aliases aliases.tsv \
+            --linux-repo linux-repo \
             --public-base "$PUBLIC_BASE"
 
       - name: Summarise

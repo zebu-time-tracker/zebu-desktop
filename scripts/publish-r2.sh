@@ -6,16 +6,19 @@
 #   scripts/publish-r2.sh publish \
 #       --bucket app-downloads --base desktop --version 0.2.0 \
 #       --dir upload --manifest latest.json --aliases aliases.tsv \
+#       [--linux-repo linux-repo] \
 #       --public-base https://app-downloads.zebu.work [--print-plan]
 #
 # ---------------------------------------------------------------------------
 # Ordering is the whole point
 # ---------------------------------------------------------------------------
-# The plan is executed strictly in three phases:
+# The plan is executed strictly in four phases:
 #
 #   1. `<base>/<version>/…`   every built artifact beside its `.sig`
 #   2. `<base>/latest/…`      the stable names a download page links to
-#   3. `<base>/latest.json`   the updater manifest, LAST
+#   3. `<base>/dists`, `<base>/repodata`   the apt and dnf indexes, the files
+#                             they point at before the signed ones that name them
+#   4. `<base>/latest.json`   the updater manifest, LAST
 #
 # An installed copy must never learn about a version before its files are
 # there, so the manifest goes up only once everything it names is uploaded.
@@ -67,6 +70,7 @@ version=''
 dir=''
 manifest=''
 aliases=''
+linux_repo=''
 public_base=''
 print_plan=false
 
@@ -79,6 +83,7 @@ parse_args() {
             --dir)         [ $# -ge 2 ] || die "--dir needs a value"; dir=$2; shift 2 ;;
             --manifest)    [ $# -ge 2 ] || die "--manifest needs a value"; manifest=$2; shift 2 ;;
             --aliases)     [ $# -ge 2 ] || die "--aliases needs a value"; aliases=$2; shift 2 ;;
+            --linux-repo)  [ $# -ge 2 ] || die "--linux-repo needs a value"; linux_repo=$2; shift 2 ;;
             --public-base) [ $# -ge 2 ] || die "--public-base needs a value"; public_base=$2; shift 2 ;;
             --print-plan)  print_plan=true; shift ;;
             *) die "unknown option '$1'" ;;
@@ -111,6 +116,7 @@ cache_control_for_phase() {
     case $1 in
         versioned) printf 'public, max-age=31536000, immutable' ;;
         alias)     printf 'public, max-age=300' ;;
+        repo)      printf 'no-cache' ;;
         manifest)  printf 'no-cache' ;;
     esac
 }
@@ -147,6 +153,17 @@ build_plan() {
             [ -f "$dir/$source_name" ] || die "alias $alias_name names $source_name, which is not in $dir"
             printf 'alias\t%s/latest/%s\t%s\n' "$base" "$alias_name" "$dir/$source_name"
         done < "$aliases"
+    fi
+
+    # The signed files of each index last: an index must not name a file that is
+    # not there yet.
+    if [ -n "$linux_repo" ]; then
+        [ -d "$linux_repo" ] || die "--linux-repo '$linux_repo' is not a directory"
+        (cd "$linux_repo" && find . -type f | sed 's#^\./##') | awk '
+            { last = ($0 ~ /(^|\/)(InRelease|Release|Release\.gpg|repomd\.xml|repomd\.xml\.asc)$/) ? 1 : 0; print last "\t" $0 }
+        ' | sort | cut -f2 | while IFS= read -r f; do
+            printf 'repo\t%s/%s\t%s\n' "$base" "$f" "$linux_repo/$f"
+        done
     fi
 
     printf 'manifest\t%s/latest.json\t%s\n' "$base" "$manifest"
@@ -243,6 +260,11 @@ verify_public() {
     done <<EOF
 $urls
 EOF
+    [ -n "$linux_repo" ] || return 0
+    for url in dists/stable/InRelease repodata/repomd.xml.asc; do
+        "$CURL_BIN" -fsS -I --max-time 30 "$public_base/$base/$url" >/dev/null || die "verify: $public_base/$base/$url does not resolve"
+        note "  ok  $public_base/$base/$url"
+    done
 }
 
 cmd_publish() {

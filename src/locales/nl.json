@@ -164,6 +164,8 @@
         "downloading": "Downloaden…",
         "installing": "Installeren…",
         "upToDate": "Up-to-date",
+        "bySystem": "Wordt met je systeem bijgewerkt",
+        "restart": "Herstart om bij te werken",
         "failed": "Controleren op updates mislukt"
     },
     "tray": {

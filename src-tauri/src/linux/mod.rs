@@ -14,6 +14,7 @@
 pub mod focus;
 pub mod hotkeys;
 pub mod idle;
+pub mod updates;
 
 use std::future::Future;
 use std::os::unix::process::CommandExt;

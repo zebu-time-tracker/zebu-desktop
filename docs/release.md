@@ -147,13 +147,29 @@ directory), only individual `put-object` calls. Scratch objects from dry runs
 accumulate under `desktop/_dryrun/` until a bucket **lifecycle rule** expires
 them; that rule is the bucket owner's to configure and is not part of CI.
 
-### 6. Secrets checklist
+### 6. The Linux packages key (required)
+
+The `.deb` and `.rpm` add the Zebu package repository to the system, so that
+Zebu updates together with everything else (`src-tauri/packaging/`). The
+repository's indexes and the `.rpm` are signed with a GPG key of their own:
+
+| Secret | Value |
+| --- | --- |
+| `LINUX_PACKAGES_KEY` | the armored private key, without a passphrase |
+
+The public half is `src-tauri/packaging/zebu-packages.asc` and travels inside
+the packages. `scripts/linux-repo.sh` refuses a private key that does not
+belong to it. Keep a backup of the private key: **if it is lost, package
+installs stop updating** until people install a new package by hand.
+
+### 7. Secrets checklist
 
 | Secret | Required | Purpose |
 | --- | --- | --- |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | yes | publishing to app-downloads.zebu.work |
 | `TAURI_SIGNING_PRIVATE_KEY` | yes | signs updater artifacts (`.sig` files) |
 | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | yes (may be empty) | password of that key |
+| `LINUX_PACKAGES_KEY` | yes | signs the apt and dnf repository and the `.rpm` |
 | `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY` | for signed macOS builds | Developer ID signing |
 | `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` | for notarized macOS builds | notary service |
 | `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TRUSTED_SIGNING_ENDPOINT`, `AZURE_CODE_SIGNING_NAME`, `AZURE_CERT_PROFILE_NAME` | for signed Windows builds | Azure Trusted Signing |
@@ -251,6 +267,8 @@ desktop/
   0.1.9/  …                       older releases, kept forever
   latest/                         stable names for a download button
     mac.dmg  windows.exe  linux.AppImage  linux.deb  linux.rpm
+  dists/  repodata/               the apt and dnf indexes; they list the newest
+                                  release and point into its version folder
   latest.json                     the updater manifest, with `releases` (every
                                   published version, for "N versions behind")
   _dryrun/<run id>/…              workflow_dispatch rehearsals
@@ -274,8 +292,8 @@ cannot drift. The aliases exist only for a human clicking a download button;
 `scripts/updater-manifest.mjs` refuses a `--base-url` that does not end in the
 version being released.
 
-**Upload order is versioned files → aliases → manifest, and the manifest is
-last.** An installed copy must never learn about a version before its files
+**Upload order is versioned files → aliases → package indexes → manifest, and
+the manifest is last.** An installed copy must never learn about a version before its files
 are there.
 
 ### Rolling back by hand
@@ -306,6 +324,10 @@ aws s3api put-object --bucket app-downloads --key desktop/latest/mac.dmg \
   --body ./rollback/Zebu_0.1.9_universal.dmg \
   --content-type application/x-apple-diskimage --cache-control 'public, max-age=300'
 ```
+
+The apt and dnf indexes are separate. Rebuild them from the same folder with
+`scripts/linux-repo.sh --dir ./rollback --version 0.1.9 --out linux-repo` and
+upload `linux-repo/` to `desktop/`, the signed files last.
 
 Two caveats. Apps already on 0.2.0 will **not** downgrade — the updater only
 moves forward — so a rollback stops the spread rather than undoing it; fixing
@@ -357,6 +379,27 @@ To test against the real pipeline instead, run the workflow manually
 (Actions → Release → Run workflow) and point an installed build at the dry
 run's manifest — `https://app-downloads.zebu.work/desktop/_dryrun/<run id>/latest.json`
 — which is a real signed release in every respect except its prefix.
+
+### Linux packages
+
+| Installed from | Updated by |
+| --- | --- |
+| `.deb`, `.rpm` | the system, from the repository the package adds. The app says "Updated with your system", and offers a restart once the new version is in place (`src-tauri/src/linux/updates.rs`) |
+| `.deb`, `.rpm` with that repository switched off, or on a system without apt or dnf | the app itself |
+| `.AppImage` | the app itself |
+
+To install, which also adds the repository, on Fedora:
+
+```bash
+sudo dnf install https://app-downloads.zebu.work/desktop/latest/linux.rpm
+```
+
+and on Ubuntu or Debian:
+
+```bash
+curl -fLO https://app-downloads.zebu.work/desktop/latest/linux.deb
+sudo apt install ./linux.deb
+```
 
 ### Where the manifest's shape comes from
 

@@ -59,7 +59,7 @@ import {
 import { clockSkewMs, noteServerTime, serverNow } from './clock';
 import { trayEntry as describeTray } from './tray';
 import { focusAccessNote, type FocusAccess } from './focusAccess';
-import { checkForUpdates, dismissUpdate, installUpdate, maybeCheckForUpdates, updateBehind, updateCurrentVersion, updateProgress, updatePromptOpen, updateStatus, updateVersion } from './updater';
+import { checkForUpdates, dismissUpdate, installUpdate, maybeCheckForUpdates, restartToUpdate, updateBehind, updateCurrentVersion, updateProgress, updatePromptOpen, updateStatus, updateVersion } from './updater';
 import { budgetLevel, formatHours } from './entryStats';
 
 const { t } = useI18n();
@@ -2476,6 +2476,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                     <span v-else-if="updateStatus === 'checking'" class="muted update-status">{{ t('update.checking') }}</span>
                     <span v-else-if="updateStatus === 'downloading'" class="muted update-status">{{ t('update.downloading') }}{{ updateProgress !== null ? ` ${updateProgress}%` : '' }}</span>
                     <span v-else-if="updateStatus === 'installing'" class="muted update-status">{{ t('update.installing') }}</span>
+                    <!-- a Linux package install: the system brings the updates -->
+                    <span v-else-if="updateStatus === 'system'" class="muted update-status">{{ t('update.bySystem') }}</span>
+                    <button v-else-if="updateStatus === 'restart'" class="link update-link" @click="restartToUpdate">{{ t('update.restart') }}</button>
                     <!-- a finished check is itself the button to check again -->
                     <button v-else-if="updateStatus === 'upToDate'" class="link update-link" :title="t('update.check')" @click="checkForUpdates(true)">{{ t('update.upToDate') }}</button>
                     <button v-else-if="updateStatus === 'error'" class="link update-link" :title="t('update.check')" @click="checkForUpdates(true)">{{ t('update.failed') }}</button>

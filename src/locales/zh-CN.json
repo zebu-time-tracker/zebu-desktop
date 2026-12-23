@@ -164,6 +164,8 @@
         "downloading": "正在下载…",
         "installing": "正在安装…",
         "upToDate": "已是最新版本",
+        "bySystem": "随系统更新",
+        "restart": "重启以更新",
         "failed": "检查更新失败"
     },
     "tray": {

@@ -164,6 +164,8 @@
         "downloading": "Downloading…",
         "installing": "Installing…",
         "upToDate": "Up to date",
+        "bySystem": "Updated with your system",
+        "restart": "Restart to update",
         "failed": "Update check failed"
     },
     "tray": {

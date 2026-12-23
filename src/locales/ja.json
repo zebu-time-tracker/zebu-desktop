@@ -164,6 +164,8 @@
         "downloading": "ダウンロード中…",
         "installing": "インストール中…",
         "upToDate": "最新です",
+        "bySystem": "システムの更新に含まれます",
+        "restart": "再起動して更新",
         "failed": "更新の確認に失敗しました"
     },
     "tray": {

@@ -164,6 +164,8 @@
         "downloading": "Téléchargement…",
         "installing": "Installation…",
         "upToDate": "À jour",
+        "bySystem": "Mise à jour avec le système",
+        "restart": "Redémarrer pour mettre à jour",
         "failed": "Échec de la recherche de mises à jour"
     },
     "tray": {

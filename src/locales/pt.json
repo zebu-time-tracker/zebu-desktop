@@ -164,6 +164,8 @@
         "downloading": "Baixando…",
         "installing": "Instalando…",
         "upToDate": "Atualizado",
+        "bySystem": "Atualizado com o sistema",
+        "restart": "Reiniciar para atualizar",
         "failed": "Falha ao verificar atualizações"
     },
     "tray": {
