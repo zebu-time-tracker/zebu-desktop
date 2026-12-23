@@ -164,6 +164,8 @@
         "downloading": "Download in corso…",
         "installing": "Installazione…",
         "upToDate": "Aggiornato",
+        "bySystem": "Si aggiorna con il sistema",
+        "restart": "Riavvia per aggiornare",
         "failed": "Ricerca aggiornamenti non riuscita"
     },
     "tray": {

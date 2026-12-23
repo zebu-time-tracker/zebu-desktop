@@ -164,6 +164,8 @@
         "downloading": "Wird geladen…",
         "installing": "Wird installiert…",
         "upToDate": "Aktuell",
+        "bySystem": "Updates kommen mit dem System",
+        "restart": "Neu starten für das Update",
         "failed": "Update-Prüfung fehlgeschlagen"
     },
     "tray": {

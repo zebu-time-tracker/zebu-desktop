@@ -234,6 +234,27 @@ check "the aliases are written from the versioned originals" \
     "$(printf '%s\n' "$REAL_PLAN" | awk -F'\t' '$1 == "alias"' | cut -f2 | tr '\n' ' ')" \
     "desktop/latest/mac.dmg desktop/latest/windows.exe desktop/latest/linux.AppImage desktop/latest/linux.deb desktop/latest/linux.rpm "
 
+# The Linux package repository: its signed files name the others, so they go
+# up after them, and the updater manifest still closes the release.
+REPO=$TMP/linux-repo
+mkdir -p "$REPO/dists/stable/main/binary-amd64" "$REPO/repodata"
+for f in dists/stable/InRelease dists/stable/Release dists/stable/Release.gpg \
+    dists/stable/main/binary-amd64/Packages repodata/repomd.xml repodata/repomd.xml.asc repodata/abc-primary.xml.gz; do
+    echo x > "$REPO/$f"
+done
+repo_plan() { # base -> plan on stdout
+    bash "$PUBLISH" publish --bucket app-downloads --base "$1" --version "$VERSION" \
+        --dir "$BUNDLES" --manifest "$MANIFEST_FILE" --aliases "$TMP/aliases.tsv" \
+        --linux-repo "$REPO" --public-base "$PUBLIC" --print-plan
+}
+check "the package indexes go up after the packages and before the manifest" \
+    "$(repo_plan desktop | cut -f1 | uniq | tr '\n' ' ')" "versioned alias repo manifest "
+check "the signed indexes go up after the files they name" \
+    "$(repo_plan desktop | awk -F'\t' '$1 == "repo"' | cut -f2 | tr '\n' ' ')" \
+    "desktop/dists/stable/main/binary-amd64/Packages desktop/repodata/abc-primary.xml.gz desktop/dists/stable/InRelease desktop/dists/stable/Release desktop/dists/stable/Release.gpg desktop/repodata/repomd.xml desktop/repodata/repomd.xml.asc "
+check "a dry run keeps the package indexes under its own prefix" \
+    "$(repo_plan desktop/_dryrun/4242 | cut -f2 | grep -cv '^desktop/_dryrun/4242/')" "0"
+
 # ---------------------------------------------------------------------------
 # publish-r2.sh: a dry run cannot reach anything real
 # ---------------------------------------------------------------------------

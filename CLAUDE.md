@@ -130,6 +130,10 @@ publishes `latest.json` for the in-app updater. See `docs/release.md`.
     and rows it refuses are cleared (`shortcuts-refused`). A desktop without
     that portal shows a command for each action instead (`zebu-desktop
     toggle-timer`), to bind in its own settings.
+- **Linux packages update with the system.** The `.deb` and `.rpm` add an apt
+  or dnf repository (`src-tauri/packaging/`), which `scripts/linux-repo.sh`
+  builds and signs at release. `update_source` tells the frontend, which then
+  offers no update of its own. See `docs/release.md`.
 - The window's height is `fit_popover`'s decision, from the frontend's
   measurements: the chrome, the day's rows, and a *floor* an open popout sets
   so the settings panel is not made to scroll inside a window sized for the

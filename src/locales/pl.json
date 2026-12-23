@@ -164,6 +164,8 @@
         "downloading": "Pobieranie…",
         "installing": "Instalowanie…",
         "upToDate": "Aktualna wersja",
+        "bySystem": "Aktualizuje się z systemem",
+        "restart": "Uruchom ponownie, aby zaktualizować",
         "failed": "Sprawdzanie aktualizacji nie powiodło się"
     },
     "tray": {

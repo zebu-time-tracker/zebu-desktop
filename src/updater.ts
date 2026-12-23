@@ -5,13 +5,14 @@
 // so the bytes downloaded are always the ones the signature was made for.
 // Everything here is best-effort — an update check must never break the app.
 
+import { invoke } from '@tauri-apps/api/core';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { check, type Update } from '@tauri-apps/plugin-updater';
 import { ref } from 'vue';
 import { versionsBehind } from './updateInfo';
 import { updateCheckDue } from './updateSchedule';
 
-export type UpdateStatus = 'idle' | 'checking' | 'available' | 'upToDate' | 'downloading' | 'installing' | 'error';
+export type UpdateStatus = 'idle' | 'checking' | 'available' | 'upToDate' | 'downloading' | 'installing' | 'error' | 'system' | 'restart';
 
 export const updateStatus = ref<UpdateStatus>('idle');
 /** Version on offer while `available`/`downloading`/`installing`. */
@@ -34,6 +35,14 @@ export async function checkForUpdates(manual = false): Promise<void> {
     if (updateStatus.value === 'checking' || updateStatus.value === 'downloading' || updateStatus.value === 'installing') return;
     updateStatus.value = 'checking';
     lastCheckedAt = Date.now();
+    // A Linux package install is updated by the system: there is nothing to
+    // offer, only a restart to ask for once the files have been replaced.
+    const source = await invoke<string>('update_source').catch(() => 'app');
+    if (source === 'system' || source === 'restart') {
+        pending = null;
+        updateStatus.value = source;
+        return;
+    }
     try {
         const update = await check({ timeout: 15_000 });
         if (update) {
@@ -84,6 +93,9 @@ export async function installUpdate(): Promise<void> {
         updateStatus.value = 'error';
     }
 }
+
+/** Starts the version the system has already installed. */
+export const restartToUpdate = (): Promise<void> => relaunch().catch(() => {});
 
 /** "Later": keep the update around so settings can still install it, but stop prompting. */
 export function dismissUpdate(): void {

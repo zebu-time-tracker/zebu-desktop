@@ -164,6 +164,8 @@
         "downloading": "다운로드 중…",
         "installing": "설치 중…",
         "upToDate": "최신 버전입니다",
+        "bySystem": "시스템과 함께 업데이트돼요",
+        "restart": "다시 시작해 업데이트",
         "failed": "업데이트 확인 실패"
     },
     "tray": {

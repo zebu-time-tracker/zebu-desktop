@@ -82,7 +82,20 @@
         },
         "linux": {
             "deb": {
-                "depends": []
+                "depends": ["libxss1"],
+                "files": {
+                    "/usr/share/keyrings/zebu-packages.asc": "packaging/zebu-packages.asc"
+                },
+                "postInstallScript": "packaging/deb-postinst.sh",
+                "postRemoveScript": "packaging/deb-postrm.sh"
+            },
+            "rpm": {
+                "depends": ["libXss.so.1()(64bit)"],
+                "files": {
+                    "/etc/pki/rpm-gpg/RPM-GPG-KEY-zebu": "packaging/zebu-packages.asc"
+                },
+                "postInstallScript": "packaging/rpm-post.sh",
+                "postRemoveScript": "packaging/rpm-postun.sh"
             },
             "appimage": {
                 "bundleMediaFramework": false
