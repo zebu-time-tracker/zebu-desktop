@@ -75,10 +75,14 @@
     },
     "idle": {
         "title": "Inactif pendant {duration}",
-        "stop": "Arrêter le minuteur et retirer {duration}",
-        "continue": "Continuer et retirer {duration}",
-        "newEntry": "Ajouter {duration} comme nouvelle entrée",
-        "ignore": "Ignorer"
+        "stop": "Retirer {duration} et arrêter le minuteur",
+        "continue": "Retirer {duration} et continuer",
+        "newEntry": "Ajouter {duration} comme nouvelle entrée et arrêter le minuteur",
+        "keep": "Ignorer et continuer",
+        "range": "De {from} à {to}",
+        "absences": "{count} absences entre {from} et {to}",
+        "later": "Décider plus tard",
+        "changed": "Le temps d’absence a changé ou a déjà reçu une réponse. Rien n’a été enregistré."
     },
     "form": {
         "editTitle": "Modifier l'entrée",

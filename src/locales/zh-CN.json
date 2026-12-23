@@ -75,10 +75,14 @@
     },
     "idle": {
         "title": "您已闲置 {duration}",
-        "stop": "停止计时并移除 {duration}",
-        "continue": "继续计时并移除 {duration}",
-        "newEntry": "将 {duration} 添加为新条目",
-        "ignore": "忽略"
+        "stop": "移除 {duration} 并停止计时",
+        "continue": "移除 {duration} 并继续计时",
+        "newEntry": "将 {duration} 添加为新条目并停止计时",
+        "keep": "忽略并继续计时",
+        "range": "{from} 至 {to}",
+        "absences": "{from} 至 {to} 之间离开 {count} 次",
+        "later": "稍后决定",
+        "changed": "离开时间已变化或已被处理。未保存任何内容。"
     },
     "form": {
         "editTitle": "编辑时间条目",

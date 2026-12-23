@@ -75,10 +75,14 @@
     },
     "idle": {
         "title": "You were idle for {duration}",
-        "stop": "Stop timer and remove {duration}",
-        "continue": "Continue timing and remove {duration}",
-        "newEntry": "Add {duration} as a new entry",
-        "ignore": "Ignore"
+        "stop": "Remove {duration} and stop timer",
+        "continue": "Remove {duration} and continue timing",
+        "newEntry": "Add {duration} as new entry and stop timer",
+        "keep": "Ignore and continue timing",
+        "range": "{from} to {to}",
+        "absences": "{count} absences between {from} and {to}",
+        "later": "Decide later",
+        "changed": "The time away has changed or was already answered. Nothing was saved."
     },
     "form": {
         "editTitle": "Edit time entry",

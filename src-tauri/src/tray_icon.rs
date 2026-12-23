@@ -39,6 +39,8 @@ const SQUARE_SIZE: f32 = 16.0;
 pub enum Glyph {
     Play,
     Pause,
+    /// Pause bars on an amber pill: the timer runs and its idle time waits for an answer.
+    Asking,
 }
 
 static FONT: OnceLock<FontVec> = OnceLock::new();
@@ -69,11 +71,13 @@ fn font() -> &'static FontVec {
 /// dark mode — which is the HIG-sanctioned way to adapt. The 15%-alpha pill
 /// renders as exactly the design's #d9d9d9 on a light menubar. Other
 /// platforms get the literal grey pill.
-pub fn render(elapsed: Option<&str>, running: bool) -> Option<(tauri::image::Image<'static>, bool)> {
+pub fn render(elapsed: Option<&str>, running: bool, asking: bool) -> Option<(tauri::image::Image<'static>, bool)> {
     if SQUARE {
-        return to_image(render_square(elapsed, running)?, false);
+        return to_image(render_square(elapsed, running, asking)?, false);
     }
     match (elapsed, running) {
+        // idle time waits for an answer: the whole pill is amber, so it is seen without being read
+        (Some(t), true) if asking => render_custom(Glyph::Asking, t, false, false),
         // running is drawn in colour (green pause bars), so no template mode
         (Some(t), true) => render_custom(Glyph::Pause, t, false, false),
         // stopped, but there's time on the clock today: a quiet paused pill
@@ -124,6 +128,8 @@ fn render_pixmap(glyph: Glyph, text: &str, centered: bool, template: bool) -> Op
     let mut paint = Paint::default();
     paint.set_color(if template {
         Color::from_rgba8(0x00, 0x00, 0x00, 38)
+    } else if matches!(glyph, Glyph::Asking) {
+        Color::from_rgba8(0xfb, 0xbf, 0x24, 0xff)
     } else {
         Color::from_rgba8(0xd9, 0xd9, 0xd9, 0xff)
     });
@@ -150,9 +156,11 @@ fn render_pixmap(glyph: Glyph, text: &str, centered: bool, template: bool) -> Op
 /// `at` places and scales it.
 fn draw_glyph(pixmap: &mut Pixmap, glyph: Glyph, mut ink: Paint, at: Transform) -> Option<()> {
     match glyph {
-        Glyph::Pause => {
-            // branding green — the reason the running pill skips template mode
-            ink.set_color(Color::from_rgba8(0x16, 0xa3, 0x4a, 0xff));
+        Glyph::Pause | Glyph::Asking => {
+            // branding green — the reason the running pill skips template mode; black on amber
+            if matches!(glyph, Glyph::Pause) {
+                ink.set_color(Color::from_rgba8(0x16, 0xa3, 0x4a, 0xff));
+            }
             for x in [5.0f32, 9.0] {
                 let bar = rounded_rect(x, 5.0, 3.0, 8.0, 1.0)?;
                 pixmap.fill_path(&bar, &ink, FillRule::Winding, at, None);
@@ -173,13 +181,18 @@ fn draw_glyph(pixmap: &mut Pixmap, glyph: Glyph, mut ink: Paint, at: Transform) 
 /// The Windows icon (see SQUARE): the pill's grey with its button on it —
 /// green pause bars while running, a black play glyph when the day has time
 /// on the clock, and a faded one when nothing is tracked today ("zzzz").
-fn render_square(elapsed: Option<&str>, running: bool) -> Option<Pixmap> {
+fn render_square(elapsed: Option<&str>, running: bool, asking: bool) -> Option<Pixmap> {
     let side = (SQUARE_SIZE * SCALE) as u32;
     let mut pixmap = Pixmap::new(side, side)?;
     let scale = Transform::from_scale(SCALE, SCALE);
 
     let mut paint = Paint::default();
-    paint.set_color(Color::from_rgba8(0xd9, 0xd9, 0xd9, 0xff));
+    // amber while idle time waits for an answer, like the pill
+    paint.set_color(if asking && running {
+        Color::from_rgba8(0xfb, 0xbf, 0x24, 0xff)
+    } else {
+        Color::from_rgba8(0xd9, 0xd9, 0xd9, 0xff)
+    });
     paint.anti_alias = true;
     let tile = rounded_rect(0.0, 0.0, SQUARE_SIZE, SQUARE_SIZE, 3.0)?;
     pixmap.fill_path(&tile, &paint, FillRule::Winding, scale, None);
@@ -297,6 +310,13 @@ mod tests {
             .unwrap()
             .save_png(dir.join("long.png"))
             .unwrap();
+
+        let asking = render_pixmap(Glyph::Asking, "1:20", false, false).unwrap();
+        // the same size as the running pill, so the clock never moves; only the ground changes
+        assert_eq!((asking.width(), asking.height()), (running.width(), running.height()));
+        let ground = asking.pixel(asking.width() / 2, 2).unwrap().demultiply();
+        assert_eq!((ground.red(), ground.green(), ground.blue()), (0xfb, 0xbf, 0x24));
+        asking.save_png(dir.join("asking.png")).unwrap();
     }
 
     #[test]
@@ -305,14 +325,14 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let side = (SQUARE_SIZE * SCALE) as u32;
         for (name, elapsed, running) in [("win-idle", None, false), ("win-stopped", Some("0:20"), false), ("win-running", Some("1:20"), true)] {
-            let icon = render_square(elapsed, running).unwrap();
+            let icon = render_square(elapsed, running, false).unwrap();
             assert_eq!((icon.width(), icon.height()), (side, side));
             icon.save_png(dir.join(format!("{name}.png"))).unwrap();
         }
         // the three states are told apart by the icon alone
-        let idle = render_square(None, false).unwrap();
-        let stopped = render_square(Some("0:20"), false).unwrap();
-        let running = render_square(Some("0:20"), true).unwrap();
+        let idle = render_square(None, false, false).unwrap();
+        let stopped = render_square(Some("0:20"), false, false).unwrap();
+        let running = render_square(Some("0:20"), true, false).unwrap();
         assert_ne!(idle.data(), stopped.data());
         assert_ne!(stopped.data(), running.data());
     }

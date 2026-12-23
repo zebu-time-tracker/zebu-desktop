@@ -75,10 +75,14 @@
     },
     "idle": {
         "title": "Brak aktywności przez {duration}",
-        "stop": "Zatrzymaj stoper i usuń {duration}",
-        "continue": "Kontynuuj i usuń {duration}",
-        "newEntry": "Dodaj {duration} jako nowy wpis",
-        "ignore": "Ignoruj"
+        "stop": "Usuń {duration} i zatrzymaj stoper",
+        "continue": "Usuń {duration} i kontynuuj",
+        "newEntry": "Dodaj {duration} jako nowy wpis i zatrzymaj stoper",
+        "keep": "Ignoruj i kontynuuj",
+        "range": "Od {from} do {to}",
+        "absences": "Nieobecności: {count}, od {from} do {to}",
+        "later": "Zdecyduj później",
+        "changed": "Czas nieobecności zmienił się lub udzielono już odpowiedzi. Nic nie zapisano."
     },
     "form": {
         "editTitle": "Edytuj wpis",

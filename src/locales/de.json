@@ -75,10 +75,14 @@
     },
     "idle": {
         "title": "Du warst {duration} inaktiv",
-        "stop": "Timer stoppen und {duration} entfernen",
-        "continue": "Weiter messen und {duration} entfernen",
-        "newEntry": "{duration} als neuen Eintrag hinzufügen",
-        "ignore": "Ignorieren"
+        "stop": "{duration} entfernen und Timer stoppen",
+        "continue": "{duration} entfernen und weiter messen",
+        "newEntry": "{duration} als neuen Eintrag hinzufügen und Timer stoppen",
+        "keep": "Ignorieren und weiter messen",
+        "range": "{from} bis {to}",
+        "absences": "{count} Abwesenheiten zwischen {from} und {to}",
+        "later": "Später entscheiden",
+        "changed": "Die Abwesenheit hat sich geändert oder wurde schon beantwortet. Es wurde nichts gespeichert."
     },
     "form": {
         "editTitle": "Eintrag bearbeiten",

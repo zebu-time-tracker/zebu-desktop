@@ -85,7 +85,9 @@ publishes `latest.json` for the in-app updater. See `docs/release.md`.
 - The idle prompt is its own always-on-top window (`show_idle_prompt`, label
   `idle`, `src/IdlePrompt.vue`) so it is never clipped by the timer list's
   frame; it only presents the question — App.vue still owns what the answers
-  do, via the `idle-choice` event.
+  do, via the `idle-choice` event. Its x and Escape send `later`, which is not
+  an answer: the row and the tray pill stay amber, and the question is back
+  when the popover is next opened or its total grows.
 - Insights is its own window too (`toggle_insights`, label `insights`,
   `src/Insights.vue`), placed beside the popover and sized to what its content
   measures, so the stats and charts are not squeezed into the timer's frame.

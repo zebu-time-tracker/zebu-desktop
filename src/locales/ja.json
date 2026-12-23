@@ -75,10 +75,14 @@
     },
     "idle": {
         "title": "{duration} 操作がありませんでした",
-        "stop": "タイマーを停止して {duration} を削除",
-        "continue": "計測を続けて {duration} を削除",
-        "newEntry": "{duration} を新規エントリとして追加",
-        "ignore": "無視"
+        "stop": "{duration} を削除してタイマーを停止",
+        "continue": "{duration} を削除して計測を続ける",
+        "newEntry": "{duration} を新規エントリとして追加し、タイマーを停止",
+        "keep": "無視して計測を続ける",
+        "range": "{from} から {to} まで",
+        "absences": "{from} から {to} までに離席 {count} 回",
+        "later": "後で決める",
+        "changed": "離席時間が変わったか、すでに回答済みです。何も保存されていません。"
     },
     "form": {
         "editTitle": "エントリを編集",

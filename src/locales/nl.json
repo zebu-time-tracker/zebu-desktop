@@ -75,10 +75,14 @@
     },
     "idle": {
         "title": "Je was {duration} inactief",
-        "stop": "Timer stoppen en {duration} verwijderen",
-        "continue": "Doorgaan en {duration} verwijderen",
-        "newEntry": "{duration} toevoegen als nieuwe registratie",
-        "ignore": "Negeren"
+        "stop": "{duration} verwijderen en timer stoppen",
+        "continue": "{duration} verwijderen en doorgaan",
+        "newEntry": "{duration} toevoegen als nieuwe registratie en timer stoppen",
+        "keep": "Negeren en doorgaan",
+        "range": "{from} tot {to}",
+        "absences": "{count} keer afwezig tussen {from} en {to}",
+        "later": "Later beslissen",
+        "changed": "De afwezigheid is veranderd of al beantwoord. Er is niets opgeslagen."
     },
     "form": {
         "editTitle": "Registratie bewerken",

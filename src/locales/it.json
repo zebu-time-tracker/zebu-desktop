@@ -75,10 +75,14 @@
     },
     "idle": {
         "title": "Sei stato inattivo per {duration}",
-        "stop": "Ferma il timer e rimuovi {duration}",
-        "continue": "Continua e rimuovi {duration}",
-        "newEntry": "Aggiungi {duration} come nuova voce",
-        "ignore": "Ignora"
+        "stop": "Rimuovi {duration} e ferma il timer",
+        "continue": "Rimuovi {duration} e continua",
+        "newEntry": "Aggiungi {duration} come nuova voce e ferma il timer",
+        "keep": "Ignora e continua",
+        "range": "Da {from} a {to}",
+        "absences": "{count} assenze tra {from} e {to}",
+        "later": "Decidi più tardi",
+        "changed": "Il tempo di assenza è cambiato o ha già avuto una risposta. Non è stato salvato nulla."
     },
     "form": {
         "editTitle": "Modifica voce",
