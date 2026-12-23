@@ -75,10 +75,14 @@
     },
     "idle": {
         "title": "Você ficou inativo por {duration}",
-        "stop": "Parar o timer e remover {duration}",
-        "continue": "Continuar e remover {duration}",
-        "newEntry": "Adicionar {duration} como nova entrada",
-        "ignore": "Ignorar"
+        "stop": "Remover {duration} e parar o timer",
+        "continue": "Remover {duration} e continuar",
+        "newEntry": "Adicionar {duration} como nova entrada e parar o timer",
+        "keep": "Ignorar e continuar",
+        "range": "De {from} a {to}",
+        "absences": "{count} ausências entre {from} e {to}",
+        "later": "Decidir depois",
+        "changed": "O tempo de ausência mudou ou já foi respondido. Nada foi salvo."
     },
     "form": {
         "editTitle": "Editar entrada",

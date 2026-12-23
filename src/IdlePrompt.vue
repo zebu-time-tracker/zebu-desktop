@@ -17,28 +17,35 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { formatDurationHuman } from './api';
+import { formatSpan } from './api';
 import { contentHeight, onWidthChange } from './fitWindow';
-import { setLocalePreference } from './i18n';
-import type { IdleChoice } from './idle';
+import { intlLocale, setLocalePreference } from './i18n';
+import { awayEnds, IDLE_LATER, type IdleChoice, type IdleDetail } from './idle';
 
 const { t } = useI18n();
 
 const minutes = ref(1);
+const detail = ref<IdleDetail | null>(null);
 /**
  * The absence as "12h 43m" rather than "763 minutes" — a raw minute count is
- * hard to read once an absence runs past an hour. Same formatter (and locale
- * unit labels) as the totals in the main window.
+ * hard to read once an absence runs past an hour.
  */
-const duration = computed(() => formatDurationHuman(minutes.value));
+const duration = computed(() => formatSpan(minutes.value));
 const heading = computed(() => t('idle.title', { duration: duration.value }));
+/** When the person was away: "12:40 to 13:24", or how many absences between two times. */
+const when = computed(() => {
+    const d = detail.value;
+    const ends = d && awayEnds(d.since, d.until, intlLocale.value);
+    if (!d || !ends) return '';
+    return d.absences > 1 ? t('idle.absences', { count: d.absences, ...ends }) : t('idle.range', ends);
+});
 
-/** Harvest's four answers. "Continue timing and remove" is the default (focused, so Enter picks it), as before. */
+/** The four answers, in the order every Zebu app shows them. The first is the default (focused, so Enter picks it). */
 const choices = computed<{ choice: IdleChoice; label: string }[]>(() => [
-    { choice: 'stop', label: t('idle.stop', { duration: duration.value }) },
     { choice: 'continue', label: t('idle.continue', { duration: duration.value }) },
+    { choice: 'stop', label: t('idle.stop', { duration: duration.value }) },
     { choice: 'new_entry', label: t('idle.newEntry', { duration: duration.value }) },
-    { choice: 'ignore', label: t('idle.ignore') },
+    { choice: 'ignore', label: t('idle.keep') },
 ]);
 
 /** Theme and language are the main window's preferences; both windows share localStorage. */
@@ -59,8 +66,11 @@ const fit = () => invoke('fit_idle_prompt', { height: contentHeight() }).catch((
 /** Load the absence Rust is asking about, then let it size and reveal the window. */
 const load = async () => {
     applyPrefs();
-    const away = await invoke<number | null>('idle_prompt_data').catch(() => null);
-    if (typeof away === 'number') minutes.value = away;
+    const asked = await invoke<{ minutes: number; detail: IdleDetail | null } | null>('idle_prompt_data').catch(() => null);
+    if (asked) {
+        minutes.value = asked.minutes;
+        detail.value = asked.detail;
+    }
     await nextTick();
     document.querySelector<HTMLButtonElement>('.idle-choice.primary')?.focus();
     fit();
@@ -68,25 +78,42 @@ const load = async () => {
 
 // With the total this window is showing: the main window may already hold a
 // newer one, and the answer is to the one that was read.
-const answer = (choice: IdleChoice) => invoke('resolve_idle_prompt', { choice, minutes: minutes.value }).catch(() => {});
+const answer = (choice: IdleChoice | typeof IDLE_LATER) => invoke('resolve_idle_prompt', { choice, minutes: minutes.value }).catch(() => {});
+
+/** Where the card points at its timer: along its top or bottom edge, as Rust placed the window. */
+const pointer = ref<{ x: number; bottom: boolean } | null>(null);
 
 let unlisten: (() => void) | null = null;
+let unpoint: (() => void) | null = null;
 let unfit: (() => void) | null = null;
+const onKeydown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') answer(IDLE_LATER);
+};
 onMounted(() => {
+    window.addEventListener('keydown', onKeydown);
+    listen<{ x: number; bottom: boolean } | null>('idle-prompt-pointer', (e) => (pointer.value = e.payload)).then((off) => (unpoint = off));
     load();
     unfit = onWidthChange(fit);
     // the window is reused for the next absence, so re-read on every show
     listen('idle-prompt-show', load).then((off) => (unlisten = off));
 });
 onUnmounted(() => {
+    window.removeEventListener('keydown', onKeydown);
     unlisten?.();
+    unpoint?.();
     unfit?.();
 });
 </script>
 
 <template>
     <div class="idle" role="dialog" :aria-label="heading">
-        <p class="idle-heading">{{ heading }}</p>
+        <span v-if="pointer" :class="['idle-pointer', { bottom: pointer.bottom }]" :style="{ left: `${pointer.x}px` }" aria-hidden="true"></span>
+        <button class="idle-later" :title="t('idle.later')" :aria-label="t('idle.later')" @click="answer(IDLE_LATER)">×</button>
+        <!-- no project: the prompt hangs from the amber row that names it -->
+        <div class="idle-head">
+            <p class="idle-heading">{{ heading }}</p>
+            <p v-if="when" class="idle-when">{{ when }}</p>
+        </div>
         <div class="idle-choices">
             <button v-for="c in choices" :key="c.choice" :class="['idle-choice', { primary: c.choice === 'continue', quiet: c.choice === 'ignore' }]" @click="answer(c.choice)">
                 {{ c.label }}
@@ -103,38 +130,100 @@ html[data-window='idle'] body,
 html[data-window='idle'] #app {
     height: auto;
 }
+/* The window is see-through and larger than the card, with room for the
+   pointer and the shadow: IDLE_PAD and IDLE_PAD_TOP in src-tauri/src/lib.rs.
+   <body> is measured without this margin, so it is the card's own height. */
+html[data-window='idle'],
 html[data-window='idle'] body {
-    background: var(--bg-raised);
-    border: 1px solid var(--border);
-    border-radius: 12px;
+    background: transparent;
+    overflow: visible;
+}
+html[data-window='idle'] {
     overflow: hidden;
+}
+html[data-window='idle'] body {
+    margin: 8px 14px 14px;
 }
 </style>
 
 <style scoped>
 .idle {
+    position: relative;
     display: flex;
     flex-direction: column;
     padding: 14px;
+    border: 1px solid var(--warn);
+    border-radius: 6px;
+    background: var(--bg-raised);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+}
+.idle-pointer {
+    position: absolute;
+    top: -5px;
+    width: 8px;
+    height: 8px;
+    /* `left` is measured from the card's outer edge */
+    margin-left: -5px;
+    border: 1px solid var(--warn);
+    border-right: 0;
+    border-bottom: 0;
+    background: var(--bg-raised);
+    transform: rotate(45deg);
+}
+.idle-pointer.bottom {
+    top: auto;
+    bottom: -5px;
+    transform: rotate(225deg);
+}
+.idle-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1px 10px;
+    padding-right: 24px;
 }
 .idle-heading {
-    margin: 0 0 12px;
+    margin: 0;
     font-size: 14px;
     font-weight: 700;
     line-height: 1.3;
     color: var(--text);
-    text-align: center;
+}
+.idle-when {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--text);
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+/* puts the question away without answering it */
+.idle-later {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    font-size: 18px;
+    line-height: 1;
+    color: var(--text);
+}
+.idle-later:hover {
+    background: var(--warn-soft);
 }
 .idle-choices {
     display: flex;
     flex-direction: column;
     gap: 6px;
+    margin-top: 12px;
 }
 .idle-choice {
     width: 100%;
     padding: 8px 12px;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 4px;
     background: var(--bg-input);
     color: var(--text);
     font-weight: 500;
@@ -149,6 +238,6 @@ html[data-window='idle'] body {
 .idle-choice.quiet {
     border-color: transparent;
     background: transparent;
-    color: var(--muted);
+    color: var(--text);
 }
 </style>

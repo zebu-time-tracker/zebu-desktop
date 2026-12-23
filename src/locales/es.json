@@ -75,10 +75,14 @@
     },
     "idle": {
         "title": "Estuviste inactivo {duration}",
-        "stop": "Detener el temporizador y quitar {duration}",
-        "continue": "Seguir contando y quitar {duration}",
-        "newEntry": "Añadir {duration} como nueva entrada",
-        "ignore": "Ignorar"
+        "stop": "Quitar {duration} y detener el temporizador",
+        "continue": "Quitar {duration} y seguir contando",
+        "newEntry": "Añadir {duration} como nueva entrada y detener el temporizador",
+        "keep": "Ignorar y seguir contando",
+        "range": "De {from} a {to}",
+        "absences": "{count} ausencias entre {from} y {to}",
+        "later": "Decidir más tarde",
+        "changed": "El tiempo de ausencia ha cambiado o ya se respondió. No se ha guardado nada."
     },
     "form": {
         "editTitle": "Editar entrada",

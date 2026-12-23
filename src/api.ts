@@ -5,9 +5,9 @@
 // app.zebu.work site. So there is no fixed server: every request goes to the
 // workspace the user connected on the connect screen.
 
-import { formatDurationHuman as formatDuration } from './duration';
+import { formatDurationHuman as formatDuration, formatSpan as spanText } from './duration';
 import { i18n } from './i18n';
-import type { IdleAction, IdleAnswer, IdleReply } from './idle';
+import type { IdleAction, IdleAnswer, IdleAsk, IdleReply } from './idle';
 import { readWindow, retryAfterSeconds, type Pulse } from './pulse';
 import { CENTRAL_URL, DEFAULT_DOMAIN, migrateWorkspaceOrigin, resolveWorkspace, type WorkspaceResolution } from './workspace';
 
@@ -204,6 +204,9 @@ export function timeZoneHeader(): Record<string, string> {
     }
 }
 
+/** The server refused because things changed since they were shown (409). */
+class Conflict extends Error {}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
     if (!store.workspace || !store.token) throw new Error('unauthenticated');
 
@@ -229,7 +232,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     }
     if (!response.ok) {
         const data = await response.json().catch(() => null);
-        throw new Error(data?.message ?? t('errors.requestFailed', { status: response.status }));
+        const message = data?.message ?? t('errors.requestFailed', { status: response.status });
+        throw response.status === 409 ? new Conflict(message) : new Error(message);
     }
     if (response.status === 204) return undefined as T;
 
@@ -337,6 +341,19 @@ export const api = {
         request<{ entry: Entry }>('PUT', `/time/${id}`, payload),
     addEntry: (payload: { project_id: string; task_id?: string | null; date: string; minutes: number; notes?: string | null }) =>
         request<{ entry: Entry }>('POST', '/time', payload),
+    /**
+     * A new entry that takes its time off the running timer: both are saved, or neither.
+     * `entry` is null when the question changed or was already answered (409).
+     */
+    addIdleEntry: async (payload: { project_id: string; task_id?: string | null; date: string; minutes: number; notes?: string | null }, ask: IdleAsk): Promise<{ entry: Entry | null }> => {
+        const idle = { entry_id: ask.entryId, idle_started_at: ask.idleSince, idle_seconds: ask.seconds, threshold_seconds: ask.thresholdSeconds };
+        try {
+            return await request<{ entry: Entry }>('POST', '/time', { ...payload, idle });
+        } catch (e) {
+            if (e instanceof Conflict) return { entry: null };
+            throw e;
+        }
+    },
     deleteEntry: (id: string) => request<{ ok: boolean }>('DELETE', `/time/${id}`),
 };
 
@@ -346,6 +363,11 @@ export const api = {
  */
 export function formatDurationHuman(minutes: number): string {
     return formatDuration(minutes, { hour: t('units.hour'), minute: t('units.minute'), day: t('units.day'), week: t('units.week') });
+}
+
+/** The idle question's length of time: "44m", "63h 20m" (never in days). */
+export function formatSpan(minutes: number): string {
+    return spanText(minutes, { hour: t('units.hour'), minute: t('units.minute'), day: t('units.day'), week: t('units.week') });
 }
 
 export function toDateString(d: Date): string {

@@ -13,13 +13,13 @@ import SearchSelect from './SearchSelect.vue';
 import { vFullText } from './fullText';
 import { readActive, runningOf, supersedes, type ActiveAnswer } from './active';
 import { editDurationToSave, fieldAfterTask, isStartKey, newTimerPrefill, isApplePlatform, isNewEntryShortcut, isSaveShortcut, newEntryShortcutKeys, saveShortcutKeys, taskForProject } from './entryForm';
-import { api, auth, CENTRAL_URL, DEFAULT_DOMAIN, DEV_WORKSPACE, elapsedMinutes, formatDurationHuman, formatMinutes, parseDuration, resolveWorkspaceInput, session, toDateString, Unavailable, type Entry, type ProjectStats, type Summary, type Timesheet } from './api';
+import { api, auth, CENTRAL_URL, DEFAULT_DOMAIN, DEV_WORKSPACE, elapsedMinutes, formatMinutes, formatSpan, parseDuration, resolveWorkspaceInput, session, toDateString, Unavailable, type Entry, type ProjectStats, type Summary, type Timesheet } from './api';
 import { dayLabel } from './dayLabel';
 import { followToday } from './today';
 import { intlLocale, LOCALE_NAMES, setLocalePreference, SUPPORTED_LOCALES } from './i18n';
 import { DEFAULT_EXCLUDED, parseExcludeList } from './focus';
 import { loadRules, putRule, removeRule, RULES_KEY, rulesFor, sortedRules, storeRules, type FocusRule } from './focusRules';
-import { activityDue, answeredAsk, askMatchesRunning, askOutdated, askStillOpen, idleAction, idleQuestion, newEntryFrom, thresholdSeconds, type IdleAsk } from './idle';
+import { activityDue, answeredAsk, askMatchesRunning, askOutdated, askStillOpen, IDLE_LATER, idleAction, idleQuestion, newEntryFrom, thresholdSeconds, type IdleAsk, type IdleDetail } from './idle';
 import { draftTouched, planReopen, takeDraft, type EntryDraft, type SheetKind, type StashedDraft } from './popover';
 import { liveSource, readBroadcast } from './live';
 import { initialPulseState, onPulse, onPushed, onUnavailable, PULSE, refetched } from './pulse';
@@ -228,6 +228,8 @@ const disconnect = (message = '') => {
     view.value = 'connect';
     connectState.value = message ? 'error' : 'idle';
     connectError.value = message;
+    idleToMove = null; // closing its sheet below is not a cancel: there is nobody to ask
+    closeIdlePrompt();
     settingsOpen.value = false;
     formOpen.value = false;
     // the presets themselves are kept: they are filed by workspace and come
@@ -491,8 +493,11 @@ const toggleHint = computed(() => {
     const accel = prefs.value.shortcuts.toggleTimer;
     return appleKeys && accel ? `${t('settings.shortcutToggleTimer')} (${formatAccelerator(accel)})` : '';
 });
+// Idle time waiting for an answer shows on the pill too, for when the prompt
+// was put away: an amber pill, and the question at the top of its tooltip.
+const idleQuestionTitle = () => (idleAsk.value && askMatchesRunning(idleAsk.value, running.value) ? t('idle.title', { duration: formatSpan(idleAsk.value.minutes) }) : '');
 const updateTray = () => {
-    invoke('set_tray_state', { entry: describeTray(trayEntry.value, t, clockSkewMs(), toggleHint.value) }).catch(() => {});
+    invoke('set_tray_state', { entry: describeTray(trayEntry.value, t, clockSkewMs(), toggleHint.value, idleQuestionTitle()) }).catch(() => {});
 };
 
 onMounted(() => {
@@ -746,6 +751,8 @@ const shortDate = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString(in
 const idleAsk = shallowRef<IdleAsk | null>(null);
 /** Every total handed to the prompt since it opened: an answer may be to an earlier one (answeredAsk). */
 let shownAsks: IdleAsk[] = [];
+/** The prompt was put away with its x: the question stands, and comes back when the popover is next opened or its total grows. */
+let idleLater = false;
 let idleUnlisten: UnlistenFn | null = null;
 let idleChoiceUnlisten: UnlistenFn | null = null;
 let inputUnlisten: UnlistenFn | null = null;
@@ -843,8 +850,10 @@ const onReturn = (why = 'return') => {
     reportActivity(Date.now());
 };
 
-const presentIdlePrompt = async (ask: IdleAsk) => {
+/** `again`: a question put away earlier, shown because the popover opened. The person is at work, so what they have open stays. */
+const presentIdlePrompt = async (ask: IdleAsk, again = false) => {
     idleAsk.value = ask;
+    idleLater = false;
     shownAsks = [...shownAsks, ask].slice(-8);
     if (view.value !== 'main') view.value = 'main';
     // open the list first: the prompt hangs from the running row, which only
@@ -854,7 +863,7 @@ const presentIdlePrompt = async (ask: IdleAsk) => {
     // timesheet is still what they are doing — and an open sheet would cover
     // the ■ the prompt is about to be anchored to. Rust's `popover-visible`
     // covers the popover having been hidden; this covers it having been up.
-    settleAfterAbsence(Number.POSITIVE_INFINITY);
+    if (!again) settleAfterAbsence(Number.POSITIVE_INFINITY);
     // the prompt hangs from the running entry, so show the day it lives on
     // (a timer left running overnight sits on yesterday) and bring it into view
     if (running.value && running.value.date !== selectedDate.value) goDate(running.value.date);
@@ -866,7 +875,8 @@ const presentIdlePrompt = async (ask: IdleAsk) => {
     // against it, or under the menubar icon when there is nothing to point at.
     const rect = button?.getBoundingClientRect();
     const anchor = rect ? { x: rect.left, y: rect.top, width: rect.width, height: rect.height } : null;
-    invoke('show_idle_prompt', { minutes: ask.minutes, anchor }).catch(() => {});
+    const detail: IdleDetail = { since: ask.idleSince, until: ask.until, absences: ask.absences };
+    invoke('show_idle_prompt', { minutes: ask.minutes, anchor, detail }).catch(() => {});
 };
 
 /** Answered somewhere else, stopped, or switched: the question no longer stands. */
@@ -877,6 +887,9 @@ const closeIdlePrompt = () => {
     idleSeq++;
     invoke('close_idle_prompt').catch(() => {});
 };
+
+// the pill is amber exactly while a question waits
+watch(idleAsk, () => updateTray());
 
 /** After the timer changed (pulse, live update): ask again whether the open prompt still stands. */
 const recheckIdlePrompt = async () => {
@@ -910,10 +923,45 @@ watch(
     },
 );
 
-/** One of the prompt's four buttons. Every answer goes to the server, "Ignore" included. */
+/** The question whose time the open sheet will move into a new entry; null for any other sheet. */
+let idleToMove: IdleAsk | null = null;
+
+/** Saving that sheet: stop the timer and take the time off it. False when the question no longer stands as shown. */
+const takeIdleTime = async (ask: IdleAsk): Promise<boolean> => {
+    const reply = await api.answerIdle({
+        idle_started_at: ask.idleSince,
+        action: 'discard_new_entry',
+        entry_id: ask.entryId,
+        threshold_seconds: ask.thresholdSeconds,
+        idle_seconds: ask.seconds,
+    });
+    if (!reply.applied) return false;
+    idleToMove = null; // taken: another try at saving only adds the entry
+    closeIdlePrompt();
+    return true;
+};
+
+/** One of the prompt's four buttons, or its x. Every answer goes to the server, "Ignore and continue timing" included. */
 const applyIdleChoice = async (choice: string, shownMinutes?: number | null) => {
+    // put away, not answered: nothing is sent, and the pill and the row stay amber
+    if (choice === IDLE_LATER) {
+        idleLater = true;
+        invoke('hide_popover').catch(() => {});
+        return;
+    }
     // the question the button was pressed on, which a newer total may already have replaced here
     const latest = idleAsk.value;
+    // The sheet for a new entry only opens here: the question stays open, and
+    // is answered when that entry is saved (submitForm). Cancel changes nothing.
+    if (idleAction(choice) === 'discard_new_entry') {
+        if (!latest) return void invoke('hide_popover').catch(() => {});
+        const add = newEntryFrom(latest);
+        openForm({ date: add.date, duration: formatMinutes(add.minutes) });
+        idleToMove = latest;
+        loggingIdle.value = true;
+        idleLater = true;
+        return;
+    }
     const ask = answeredAsk(shownAsks, latest, shownMinutes);
     idleAsk.value = null;
     shownAsks = [];
@@ -921,8 +969,7 @@ const applyIdleChoice = async (choice: string, shownMinutes?: number | null) => 
     const action = idleAction(choice);
     // the popover only opened for this question: tuck it away again — through
     // Rust, so it is one hide like any other and the window says it went away.
-    // Not for "add as a new entry", which opens the sheet in it.
-    if (action !== 'discard_new_entry') invoke('hide_popover').catch(() => {});
+    invoke('hide_popover').catch(() => {});
     if (!ask) return;
     try {
         const reply = await api.answerIdle({
@@ -946,12 +993,8 @@ const applyIdleChoice = async (choice: string, shownMinutes?: number | null) => 
         }
         await refresh();
         updateTray();
-        const add = newEntryFrom(action, reply);
-        if (add) openForm({ date: add.date, duration: formatMinutes(add.minutes) });
-        else if (action === 'discard_new_entry') invoke('hide_popover').catch(() => {});
     } catch {
         // the next refresh will show the true state either way
-        if (action === 'discard_new_entry') invoke('hide_popover').catch(() => {});
     }
 };
 
@@ -1024,6 +1067,8 @@ const onNotesKeydown = (e: KeyboardEvent) => {
 let openedDuration = ''; // the prefill — only a changed duration rebases a live timer
 /** Said inside the sheet, where the person is looking, rather than on the list behind it. */
 const formError = ref('');
+/** The sheet holds idle time (`idleToMove`): it logs an entry and never starts a timer. */
+const loggingIdle = ref(false);
 // ⌘↵ / Ctrl+↵ saves the sheet from any field (board #398); the keycap in the button says so.
 /** A bound hotkey as this platform writes it: ⇧⌘S on a Mac, Ctrl+Shift+S on Windows. */
 const shortcutText = (accel: string): string => formatAccelerator(accel, appleKeys ? undefined : { ctrl: t('form.ctrlKey'), super: superKeyName(platformName) });
@@ -1042,13 +1087,22 @@ const stashedDraft = ref<StashedDraft | null>(null);
 /** Whether the sheet on screen is that draft, so it can say where it came from. */
 const draftRestored = ref(false);
 watch(formOpen, (open) => {
-    if (!open) draftRestored.value = false;
+    if (!open) {
+        draftRestored.value = false;
+        loggingIdle.value = false;
+        // cancelled: nothing was moved, so the question is asked again
+        const ask = idleToMove;
+        idleToMove = null;
+        if (ask && idleAsk.value === ask && view.value === 'main') presentIdlePrompt(ask);
+    }
     formError.value = '';
 });
 
-/** The new-entry sheet; `prefill` is what the app already knows (the idle prompt's "add as a new entry"). */
+/** The new-entry sheet; `prefill` is what the app already knows (the idle prompt's "add as new entry"). */
 const openForm = (prefill?: Partial<Pick<EntryDraft, 'date' | 'duration'>>) => {
     editingEntry.value = null;
+    idleToMove = null;
+    loggingIdle.value = false;
     openedDuration = '';
     openedForm = { ...newTimerPrefill(sheet.value?.projects ?? [], lastTimer.value), notes: '', duration: '', date: selectedDate.value, ...prefill };
     // work typed before the popover was put away comes back rather than being
@@ -1073,6 +1127,7 @@ const openForm = (prefill?: Partial<Pick<EntryDraft, 'date' | 'duration'>>) => {
 const openEdit = (entry: Entry, focus?: 'duration') => {
     if (entry.locked || sheet.value?.week_locked) return;
     editingEntry.value = entry;
+    idleToMove = null;
     openedDuration = formatMinutes(elapsed(entry));
     openedForm = {
         project_id: entry.project_id,
@@ -1097,6 +1152,16 @@ const saveForm = async () => {
         task_id: form.value.task_id || null,
         notes: form.value.notes || null,
     };
+    // the time away needs an entry to go to: without a duration this would start a timer instead
+    if (idleToMove && !(minutes !== null && minutes > 0)) {
+        formError.value = t('form.durationError');
+        return;
+    }
+    const moving = idleToMove;
+    if (moving && !moving.entryTakesIdle && !(await takeIdleTime(moving))) {
+        formError.value = t('idle.changed');
+        return;
+    }
     if (editingEntry.value) {
         // an untouched duration means "leave the clock alone"; a running
         // timer's 0:00 is its clock, not a duration to refuse (board #398)
@@ -1118,7 +1183,16 @@ const saveForm = async () => {
             flashEntry(entry.id);
         }
     } else if (minutes !== null && minutes > 0) {
-        const { entry } = await api.addEntry({ ...payload, date: form.value.date || selectedDate.value, minutes });
+        const fields = { ...payload, date: form.value.date || selectedDate.value, minutes };
+        const { entry } = await (moving?.entryTakesIdle ? api.addIdleEntry(fields, moving) : api.addEntry(fields));
+        if (!entry) {
+            formError.value = t('idle.changed');
+            return;
+        }
+        if (moving?.entryTakesIdle) {
+            idleToMove = null;
+            closeIdlePrompt();
+        }
         if (entry.date !== selectedDate.value) {
             selectedDate.value = entry.date;
             await refresh();
@@ -1468,6 +1542,7 @@ const openFocusSuggestion = (d: { project_id: string; task_id: string | null; mi
     closePresets();
     const draft: EntryDraft = { project_id: d.project_id, task_id: d.task_id ?? '', notes: d.notes, duration: formatMinutes(d.minutes), date: toDateString(new Date()) };
     editingEntry.value = null;
+    idleToMove = null;
     openedDuration = '';
     openedForm = { ...draft };
     draftRestored.value = false;
@@ -1837,8 +1912,18 @@ const clearOverlays = (stash: boolean) => {
 
 /** Decide what an absence of `awayMs` does to what is on screen. `Infinity` = the user was away from the machine. */
 const settleAfterAbsence = (awayMs: number) => {
+    const moving = !!idleToMove;
+    // The sheet for idle time waits as it was: the server checks its question
+    // again on saving. It is never kept as a draft, which would forget the
+    // question and count the same time twice.
+    if (moving && Number.isFinite(awayMs)) return;
     const plan = planReopen({ awayMs, sheet: sheetKind(), dirty: draftTouched(form.value, openedForm) });
-    if (plan.clear) clearOverlays(plan.stash);
+    if (plan.clear) clearOverlays(plan.stash && !moving);
+};
+
+const askPutAway = () => {
+    if (hiddenAt || !idleLater || formOpen.value || settingsOpen.value || presetsOpen.value) return;
+    if (idleAsk.value && askMatchesRunning(idleAsk.value, running.value)) presentIdlePrompt(idleAsk.value, true);
 };
 
 const onPopoverVisible = (visible: boolean) => {
@@ -1852,6 +1937,10 @@ const onPopoverVisible = (visible: boolean) => {
     const away = hiddenAt ? Date.now() - hiddenAt : 0;
     hiddenAt = 0;
     settleAfterAbsence(away);
+    // a question put away earlier is asked again when the timers are looked at
+    // — unless it opened for something else (a shortcut, a Focus suggestion),
+    // which arrives just after this event
+    setTimeout(askPutAway, 250);
     // A safety net under the watcher (board #513): opening the popover after a
     // while asks about any absence still unanswered, so a return the watcher
     // missed is caught the moment the timesheet is looked at.
@@ -2035,7 +2124,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                 <button class="btn-outline" @click="openForm()">{{ isToday ? t('timer.startTimer') : t('timer.addEntry') }}</button>
             </div>
 
-            <div v-for="entry in dayEntries" :key="entry.id" class="entry" :class="{ running: entry.timer_started_at, flash: entry.id === flashId }" :data-entry="entry.id">
+            <div v-for="entry in dayEntries" :key="entry.id" class="entry" :class="{ running: entry.timer_started_at, asking: entry.timer_started_at && idleAsk?.entryId === entry.id, flash: entry.id === flashId }" :data-entry="entry.id">
                 <div
                     class="entry-text"
                     :class="{ editable: !entry.locked && !sheet?.week_locked }"
@@ -2227,7 +2316,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                     </button>
                     <button class="btn-outline" @click="formOpen = false">{{ t('common.cancel') }}</button>
                     <button class="btn-primary" :disabled="!form.project_id" :aria-keyshortcuts="appleKeys ? 'Meta+Enter' : 'Control+Enter'" @click="submitForm">
-                        {{ editingEntry ? t('form.save') : !form.duration ? t('form.start') : typedMinutes !== null ? t('form.logTime', { time: formatMinutes(typedMinutes) }) : t('form.log') }}<span class="kbd-keys" aria-hidden="true"><kbd v-for="key in saveKeys" :key="key" class="kbd-hint">{{ key }}</kbd></span>
+                        {{ editingEntry ? t('form.save') : !form.duration && !loggingIdle ? t('form.start') : typedMinutes !== null ? t('form.logTime', { time: formatMinutes(typedMinutes) }) : t('form.log') }}<span class="kbd-keys" aria-hidden="true"><kbd v-for="key in saveKeys" :key="key" class="kbd-hint">{{ key }}</kbd></span>
                     </button>
                 </div>
             </div>
@@ -2639,6 +2728,15 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 }
 .entry.running {
     background: var(--accent-soft);
+}
+/* idle time waits for an answer: amber until it has one, as in the extension */
+.entry.asking {
+    background: var(--warn-soft);
+    box-shadow: inset 3px 0 0 var(--warn);
+}
+.entry.running.asking .entry-time {
+    color: var(--warn-text);
+    animation: none;
 }
 .entry.flash {
     animation: entry-flash 2s ease-out;

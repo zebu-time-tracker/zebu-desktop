@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { activityDue, answeredAsk, askMatchesRunning, askOutdated, askStillOpen, idleAction, idleMinutes, idleQuestion, newEntryFrom, thresholdSeconds, type IdleAnswer } from '../src/idle.ts';
+import { activityDue, answeredAsk, askMatchesRunning, askOutdated, askStillOpen, awayEnds, idleAction, idleMinutes, idleQuestion, newEntryFrom, thresholdSeconds, type IdleAnswer } from '../src/idle.ts';
 
 const running = { id: 'E1', timer_started_at: '2026-09-22T09:00:00+00:00' };
 
@@ -28,6 +28,10 @@ test('asks about an absence at or past the user threshold, in the server minutes
         // what the prompt showed and what it was asked with go back with the answer
         seconds: 7200,
         thresholdSeconds: 600,
+        // still away for the server: until it was asked, and that does not move later
+        until: '2026-09-22T11:03:00+00:00',
+        absences: 1,
+        entryTakesIdle: false,
     });
     assert.equal(idleQuestion(answer({ idle_seconds: 600 }), running, 10)?.minutes, 10);
     // a pending gap is asked about the same way
@@ -125,16 +129,9 @@ test('each button is its Harvest action; anything else keeps the time', () => {
     assert.equal(idleAction(''), 'keep');
 });
 
-test('"add as a new entry" opens the sheet only for the device whose answer applied', () => {
-    const idle = { started_at: '2026-09-22T09:03:00', ended_at: '2026-09-22T11:03:00', minutes: 120 };
-    assert.deepEqual(newEntryFrom('discard_new_entry', { applied: true, idle }), { date: '2026-09-22', minutes: 120 });
-    // a second answer (another device got there first) opens nothing
-    assert.equal(newEntryFrom('discard_new_entry', { applied: false, idle: null }), null);
-    assert.equal(newEntryFrom('discard_new_entry', null), null);
-    // the other actions never open it
-    assert.equal(newEntryFrom('discard_stop', { applied: true, idle }), null);
-    assert.equal(newEntryFrom('keep', { applied: true, idle }), null);
-    assert.equal(newEntryFrom('discard_new_entry', { applied: true, idle: { ...idle, minutes: 0 } }), null);
+test('"add as new entry" opens the sheet with the local day the absence began and its minutes', () => {
+    const ask = idleQuestion(answer({ idle_since: '2026-09-22T09:03:00' }), running, 10)!;
+    assert.deepEqual(newEntryFrom(ask), { date: '2026-09-22', minutes: ask.minutes });
 });
 
 test('activity is reported at most once a minute', () => {
@@ -149,4 +146,12 @@ test('the prompt rounds to whole minutes and never says zero', () => {
     assert.equal(idleMinutes(13 * 60 + 31), 14);
     assert.equal(idleMinutes(20), 1);
     assert.equal(idleMinutes(0), 1);
+});
+
+test('says when the person was away: times alone today, with the day otherwise', () => {
+    const now = new Date(2026, 8, 23, 9, 10).getTime();
+    const at = (d: number, h: number, m: number) => new Date(2026, 8, d, h, m).toISOString();
+    assert.deepEqual(awayEnds(at(23, 8, 5), at(23, 8, 50), 'en-GB', now), { from: '8:05', to: '8:50' });
+    assert.deepEqual(awayEnds(at(22, 18, 20), null, 'en-GB', now), { from: 'Tue 18:20', to: 'Wed 9:10' });
+    assert.equal(awayEnds('?', null, 'en-GB', now), null);
 });
