@@ -1,23 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <!-- Source of every desktop app icon size (board #422, #523): regenerate with
+  <!-- Source of the desktop app icon (board #422, #523, #622): regenerate with
        `npx tauri icon src-tauri/icons/app-icon.svg`, then put back the iOS and
        Android sets (git checkout src-tauri/icons/ios src-tauri/icons/android):
-       those platforms mask the icon themselves and want it full-bleed.
-       The Zebu mark exactly as in the web app's favicon (board #495: bolder
-       diagonal, larger Z) on the app's green, laid out on Apple's macOS grid:
-       an 824px rounded body centred in the 1024px canvas, with room for the
-       soft shadow below. Never full-bleed: the Dock shows a square tile as a
-       bigger, sharper icon than every other app (board #523). -->
+       those platforms mask the icon themselves and want it full-bleed. Sizes of
+       32px and under come from app-icon-32.svg and app-icon-16.svg, where the
+       back line is wider: put 32x32.png and Square30x30Logo.png back too, and
+       the small entries of icon.ico and icon.icns.
+       The Zebu mark exactly as the web app's resources/brand/icon.svg, laid out
+       on Apple's macOS grid: an 824px rounded body centred in the 1024px canvas,
+       with room for the soft shadow below. Never full-bleed: the Dock shows a
+       square tile as a bigger, sharper icon than every other app (board #523). -->
   <defs>
     <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
       <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.28"/>
     </filter>
+    <linearGradient id="ground" gradientUnits="userSpaceOnUse" x1="0" y1="100" x2="0" y2="924"><stop offset="0" stop-color="#20b354"/><stop offset="0.5" stop-color="#16a34a"/><stop offset="1" stop-color="#108d3f"/></linearGradient>
+    <linearGradient id="ink" gradientUnits="userSpaceOnUse" x1="0" y1="227" x2="0" y2="802"><stop offset="0" stop-color="#e2ffda"/><stop offset="1" stop-color="#b9f5ab"/></linearGradient>
+    <linearGradient id="rear" gradientUnits="userSpaceOnUse" x1="0" y1="295" x2="0" y2="735"><stop offset="0" stop-color="#d8fbcf" stop-opacity="0.68"/><stop offset="0.38" stop-color="#d8fbcf" stop-opacity="0.46"/><stop offset="0.62" stop-color="#d8fbcf" stop-opacity="0.46"/><stop offset="1" stop-color="#d8fbcf" stop-opacity="0.68"/></linearGradient>
+    <clipPath id="rear-only"><path d="M310 295H388V297L720 733V735H642V733L310 297Z"/></clipPath>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="13"/></filter>
   </defs>
-  <rect x="100" y="100" width="824" height="824" rx="185" fill="#16a34a" filter="url(#shadow)"/>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#ground)" filter="url(#shadow)"/>
   <g transform="translate(100 100) scale(0.80626)">
     <g transform="translate(511 511) scale(1.22) translate(-511 -514.6)">
-      <line x1="700.463" y1="748.512" x2="330.463" y2="282.512" stroke-width="70" stroke="#fff" opacity="0.7"/>
-      <path fill="#fff" d="M300.309 802V741.33L631.599 259.962L657.144 296.683H309.889V227.232H713.823V287.902L384.13 767.674L359.383 732.549H720.209V802H300.309Z"/>
+      <path fill="url(#rear)" d="M310 295H388V297L720 733V735H642V733L310 297Z"/>
+      <g clip-path="url(#rear-only)"><path fill="#07592a" opacity="0.55" filter="url(#soft)" d="M585 356H671L443 688H357Z"/></g>
+      <path fill="url(#ink)" d="M314.31 802.00A14 14 0 0 1 300.31 788.00L300.31 745.68A14 14 0 0 1 302.78 737.74L606.327 296.683L309.889 296.683L309.89 241.23A14 14 0 0 1 323.89 227.23L699.82 227.23A14 14 0 0 1 713.82 241.23L713.82 283.56A14 14 0 0 1 711.36 291.48L408.267 732.549L720.209 732.549L720.21 788.00A14 14 0 0 1 706.21 802.00Z"/>
     </g>
   </g>
 </svg>

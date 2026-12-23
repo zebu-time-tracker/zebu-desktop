@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- The Zebu mark for 16px (board #622): the full drawing's back line washes out this small,
+       so it is wider and stronger here, and the Z's bars sit on whole pixels. -->
+  <defs>
+    <linearGradient id="ground" gradientUnits="userSpaceOnUse" x1="0" y1="1.5625" x2="0" y2="14.4375"><stop offset="0" stop-color="#20b354"/><stop offset="0.5" stop-color="#16a34a"/><stop offset="1" stop-color="#108d3f"/></linearGradient>
+    <linearGradient id="ink" gradientUnits="userSpaceOnUse" x1="0" y1="3" x2="0" y2="13"><stop offset="0" stop-color="#e2ffda"/><stop offset="1" stop-color="#b9f5ab"/></linearGradient>
+  </defs>
+  <rect x="1.5625" y="1.5625" width="12.875" height="12.875" rx="2.89" fill="url(#ground)"/>
+  <path fill="#d8fbcf" opacity="0.62" d="M4 5H6L12 11H10Z"/>
+  <path fill="url(#ink)" d="M4 13V11.24L9.8 5H4V3H12V4.76L6.2 11H12V13Z"/>
+</svg>
