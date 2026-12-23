@@ -10,7 +10,10 @@ import {
     offerChanges,
     readShortcuts,
     shortcutOffer,
+    shortcutCommand,
+    shortcutDefaultsVersion,
     SHORTCUT_ACTIONS,
+    superKeyName,
 } from '../src/shortcuts.ts';
 
 /** A keydown as the recorder sees it; only the fields accelerator() reads. */
@@ -112,21 +115,23 @@ test('stored preferences are read back defensively', () => {
 });
 
 // The bindings a Mac is offered on first run (board #569).
-test('a Mac is offered the timer, a new timer and the popover, on Harvest\'s keys; other platforms nothing', () => {
+test('a Mac is offered the timer, a new timer and the popover, on Harvest\'s keys; other platforms the same letters', () => {
     const mac = defaultShortcuts(true);
     assert.deepEqual(mac, { toggleTimer: 'Alt+Super+KeyP', newTimer: 'Alt+Super+KeyN', togglePopover: 'Alt+Super+KeyT' });
-    assert.deepEqual(Object.values(mac).map(formatAccelerator), ['⌥⌘P', '⌥⌘N', '⌥⌘T']);
-    assert.deepEqual(defaultShortcuts(false), {});
+    assert.deepEqual(Object.values(mac).map((a) => formatAccelerator(a)), ['⌥⌘P', '⌥⌘N', '⌥⌘T']);
+    // never Ctrl+Alt alone (AltGr, which types letters) nor the Windows key (the system's)
+    assert.deepEqual(defaultShortcuts(false), { toggleTimer: 'Control+Alt+Shift+KeyP', newTimer: 'Control+Alt+Shift+KeyN', togglePopover: 'Control+Alt+Shift+KeyT' });
 });
 
 test('every default is a combination the recorder itself could have produced, and no two are the same', () => {
-    const accels = Object.values(defaultShortcuts(true));
-    for (const accel of accels) {
+    for (const accels of [true, false].map((apple) => Object.values(defaultShortcuts(apple)))) {
+      for (const accel of accels) {
         const keys = accel.split('+');
         const event = press(keys[keys.length - 1], { ctrl: keys.includes('Control'), alt: keys.includes('Alt'), shift: keys.includes('Shift'), meta: keys.includes('Super') });
         assert.equal(accelerator(event), accel);
+      }
+      assert.equal(new Set(accels).size, accels.length);
     }
-    assert.equal(new Set(accels).size, accels.length);
 });
 
 test('with nothing bound, every default is on the card, in row order', () => {
@@ -155,7 +160,7 @@ test('a default combination the person gave to another row is not taken from it'
 });
 
 test('nothing to offer means no card: no defaults here, or every row already bound', () => {
-    assert.equal(shortcutOffer(noShortcuts(), defaultShortcuts(false)), null);
+    assert.equal(shortcutOffer(noShortcuts(), {}), null);
     const all = { ...noShortcuts(), toggleTimer: 'Alt+KeyA', newTimer: 'Alt+KeyB', togglePopover: 'Alt+KeyC' };
     assert.equal(shortcutOffer(all, defaultShortcuts(true)), null);
 });
@@ -175,4 +180,33 @@ test('"Turn on" binds only the rows where the card differs from what is live', (
         ['newTimer', 'Alt+Super+KeyN'],
     ]);
     assert.deepEqual(offerChanges(live, live), []);
+});
+
+test('off a Mac an accelerator is written in words, Ctrl first, as Windows writes it', () => {
+    const win = { ctrl: 'Ctrl', super: 'Win' };
+    assert.equal(formatAccelerator('Shift+Super+KeyS', win), 'Shift+Win+S');
+    assert.equal(formatAccelerator('Super+Shift+Control+Alt+Slash', win), 'Ctrl+Alt+Shift+Win+/');
+    assert.equal(formatAccelerator('Control+Alt+KeyT', { ctrl: 'Strg', super: 'Win' }), 'Strg+Alt+T');
+    assert.equal(formatAccelerator('Control+Space', win), 'Ctrl+Space');
+    assert.equal(formatAccelerator('Alt+PageDown', win), 'Alt+PgDn');
+    assert.equal(formatAccelerator('Control+Numpad7', win), 'Ctrl+Num 7');
+    assert.equal(formatAccelerator('Alt+F5', win), 'Alt+F5');
+    assert.equal(formatAccelerator('Control+ArrowUp', win), 'Ctrl+↑');
+    assert.equal(formatAccelerator('', win), '');
+});
+
+test('the Super key is Win on Windows and Super on Linux', () => {
+    assert.equal(superKeyName('Win32'), 'Win');
+    assert.equal(superKeyName('Windows'), 'Win');
+    assert.equal(superKeyName('Linux x86_64'), 'Super');
+});
+
+test('Windows and Linux are asked again now there is something to offer; a Mac\'s answer stands', () => {
+    assert.equal(shortcutDefaultsVersion(true), 1);
+    assert.equal(shortcutDefaultsVersion(false), 2);
+});
+
+test('where the desktop gives apps no hotkeys, each action has a command to bind', () => {
+    assert.equal(shortcutCommand('zebu-desktop', 'toggleTimer'), 'zebu-desktop toggle-timer');
+    assert.equal(new Set(SHORTCUT_ACTIONS.map((action) => shortcutCommand('x', action))).size, SHORTCUT_ACTIONS.length);
 });

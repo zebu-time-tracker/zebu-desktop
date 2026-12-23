@@ -1,20 +1,23 @@
 mod focus;
+#[cfg(target_os = "linux")]
+mod linux;
 mod live;
 mod tray_icon;
 
+use std::collections::HashMap;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::PathBuf;
 use std::str::FromStr;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Mutex;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent},
     Emitter, LogicalSize, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 #[cfg(target_os = "linux")]
-use tauri::menu::{Menu, MenuItem};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use tauri_plugin_positioner::{Position, WindowExt};
 
@@ -27,20 +30,43 @@ static HIDE_ON_BLUR: AtomicBool = AtomicBool::new(true);
 /// knowing the pill's own width is what lets the click be placed on it.
 static PILL_WIDTH: AtomicU32 = AtomicU32::new(0);
 
-/// Linux only: our per-pixel pill icon can't render as a normal (square)
-/// tray icon there, and the tray tooltip API is a documented no-op on that
-/// platform — the running project/elapsed time goes in this disabled menu
-/// line instead. See the tray setup in `run()` for why Linux gets a menu at
-/// all: Tauri's own docs say the click event is "Unsupported" on Linux (never
-/// emitted even though the icon shows), so a menu is the only way the icon
-/// can be interacted with there.
+/// Linux only: the tray menu, by item id. A click on the icon is never reported
+/// there (Tauri: "Unsupported"), so everything a click does elsewhere is a line
+/// in this menu, and "status" is a disabled one carrying what the tooltip says
+/// elsewhere. The rest are named after the actions in `ShortcutAction`.
 #[cfg(target_os = "linux")]
-static TRAY_STATUS_ITEM: std::sync::OnceLock<MenuItem<tauri::Wry>> = std::sync::OnceLock::new();
+static TRAY_MENU: std::sync::OnceLock<Vec<(&'static str, MenuItem<tauri::Wry>)>> = std::sync::OnceLock::new();
+
+/// What the frontend, which owns the locale catalogs, calls each action (and
+/// "quit"): the lines of the Linux tray menu, and the names the desktop shows
+/// when it asks about a hotkey.
+static LABELS: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+
+#[cfg(target_os = "linux")]
+fn label(action: &str, fallback: &str) -> String {
+    LABELS.lock().ok().and_then(|l| l.as_ref()?.get(action).cloned()).unwrap_or_else(|| fallback.to_string())
+}
+
+#[tauri::command]
+fn set_labels(labels: HashMap<String, String>) {
+    #[cfg(target_os = "linux")]
+    for (id, item) in TRAY_MENU.get().into_iter().flatten() {
+        if let Some(text) = labels.get(*id) {
+            let _ = item.set_text(text);
+        }
+    }
+    if let Ok(mut l) = LABELS.lock() {
+        *l = Some(labels);
+    }
+}
 
 /// Seconds since the last keyboard/mouse input, for Harvest-style idle
 /// detection. 0 when the platform can't tell (detection simply stays off).
 #[tauri::command]
 fn idle_seconds() -> u64 {
+    #[cfg(target_os = "linux")]
+    return linux::idle::seconds();
+    #[cfg(not(target_os = "linux"))]
     user_idle::UserIdle::get_time()
         .map(|t| t.as_seconds())
         .unwrap_or(0)
@@ -51,7 +77,20 @@ fn idle_seconds() -> u64 {
 /// seen; straight after launch (or when the idle watcher fires before any
 /// click) it errors, so fall back to asking the tray for its rect directly.
 /// Never lets the window land in the middle of the screen.
+///
+/// Windows (and anything else that reports where its tray icon is) places the
+/// popover itself, from the icon and the display's work area: the taskbar can
+/// sit on any edge, and the positioner's own arithmetic neither keeps the
+/// window off the screen's right edge nor knows about the taskbar, which is
+/// where the notification area lives. See `popover_position`.
 fn anchor_popover(app: &tauri::AppHandle, window: &tauri::WebviewWindow) {
+    #[cfg(not(target_os = "macos"))]
+    if let (Some(tray), Ok(size)) = (tray_anchor(app), window.outer_size()) {
+        let work = work_area(app, tray.x + tray.width / 2.0, tray.y + tray.height / 2.0);
+        let (x, y) = popover_position(tray, (size.width as f64, size.height as f64), work);
+        let _ = window.set_position(PhysicalPosition::new(x, y));
+        return;
+    }
     if window.move_window(Position::TrayCenter).is_err() {
         if let (Some(Ok(Some(rect))), Ok(win)) = (app.tray_by_id("main").map(|t| t.rect()), window.outer_size()) {
             // tray-icon reports physical pixels already (same assumption as the positioner)
@@ -65,6 +104,25 @@ fn anchor_popover(app: &tauri::AppHandle, window: &tauri::WebviewWindow) {
             let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
         }
     }
+}
+
+/// Where the popover goes for a tray icon at `tray`, on a display whose work
+/// area is `work` (all physical pixels): centred on the icon, opening away from
+/// the edge the icon sits on — up from a taskbar at the bottom, the Windows
+/// default, and down from one at the top — then kept inside the work area, so
+/// an icon near the clock does not push the window off the right edge and a
+/// side taskbar does not put it under the taskbar.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+fn popover_position(tray: ScreenRect, size: (f64, f64), work: ScreenRect) -> (f64, f64) {
+    let (width, height) = size;
+    let bottom = work.y + work.height;
+    let opens_up = tray.y + tray.height / 2.0 > work.y + work.height / 2.0;
+    let y = if opens_up { tray.y.min(bottom) - height } else { (tray.y + tray.height).max(work.y) };
+    let x = tray.x + tray.width / 2.0 - width / 2.0;
+    (
+        x.clamp(work.x, (work.x + work.width - width).max(work.x)),
+        y.clamp(work.y, (bottom - height).max(work.y)),
+    )
 }
 
 /// Show or hide the popover, and tell the webview which it was.
@@ -89,6 +147,10 @@ fn show_popover(app: &tauri::AppHandle) {
         return;
     };
     anchor_popover(app, &window);
+    // Without a tray icon to click (GNOME as it comes), the popover is all
+    // there is of the app: it goes in the dash and the window switcher.
+    #[cfg(target_os = "linux")]
+    let _ = window.set_skip_taskbar(linux::has_tray());
     set_popover_visible(app, &window, true);
     let _ = window.set_focus();
 }
@@ -198,9 +260,30 @@ fn toggle_popover(app: &tauri::AppHandle) {
     if window.is_visible().unwrap_or(false) {
         set_popover_visible(app, &window, false);
         hide_insights(app); // the panel belongs to the popover
-    } else {
+    } else if click_reopens(since_blur_hide()) {
         show_popover(app);
     }
+}
+
+/// When focus leaving the app last put the popover away.
+static BLUR_HIDDEN_AT: Mutex<Option<Instant>> = Mutex::new(None);
+
+fn since_blur_hide() -> Option<Duration> {
+    BLUR_HIDDEN_AT.lock().ok().and_then(|at| at.map(|at| at.elapsed()))
+}
+
+/// Whether the taskbar takes focus from the popover when its tray icon is
+/// pressed. On Windows it does, on the press, so "hide when changing focus"
+/// puts the popover away just before the click that was meant to close it
+/// arrives — and that click, finding it hidden, would open it straight back.
+const TRAY_PRESS_BLURS: bool = cfg!(target_os = "windows");
+/// How soon after such a hide a tray click is taken to be the one that caused it.
+const CLICK_THROUGH_BLUR: Duration = Duration::from_millis(400);
+
+/// Whether a tray click on a hidden popover should open it, given how long
+/// ago focus leaving the app hid it (None: it was not hidden that way).
+fn click_reopens(since_blur_hide: Option<Duration>) -> bool {
+    !(TRAY_PRESS_BLURS && since_blur_hide.is_some_and(|d| d < CLICK_THROUGH_BLUR))
 }
 
 // ---- idle trail -------------------------------------------------------------
@@ -425,12 +508,40 @@ fn anchor_on_screen(app: &tauri::AppHandle, anchor: AnchorRect) -> Option<Screen
 }
 
 /// Fallback anchor: the menubar icon, the same place the popover hangs from.
+///
+/// Linux never says where its icon is; the end of the panel is where the icons
+/// are on every desktop that has them.
 fn tray_anchor(app: &tauri::AppHandle) -> Option<ScreenRect> {
-    let rect = app.tray_by_id("main")?.rect().ok()??;
-    // tray-icon reports physical pixels already (same assumption as show_popover)
-    let position = rect.position.to_physical::<f64>(1.0);
-    let size = rect.size.to_physical::<f64>(1.0);
-    Some(ScreenRect { x: position.x, y: position.y, width: size.width, height: size.height })
+    #[cfg(target_os = "linux")]
+    {
+        let monitor = app.primary_monitor().ok().flatten().or_else(|| app.available_monitors().ok()?.into_iter().next())?;
+        let full = ScreenRect {
+            x: monitor.position().x as f64,
+            y: monitor.position().y as f64,
+            width: monitor.size().width as f64,
+            height: monitor.size().height as f64,
+        };
+        let work = work_area(app, full.x + full.width / 2.0, full.y + full.height / 2.0);
+        Some(panel_end(full, work))
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let rect = app.tray_by_id("main")?.rect().ok()??;
+        // tray-icon reports physical pixels already (same assumption as show_popover)
+        let position = rect.position.to_physical::<f64>(1.0);
+        let size = rect.size.to_physical::<f64>(1.0);
+        Some(ScreenRect { x: position.x, y: position.y, width: size.width, height: size.height })
+    }
+}
+
+/// The right-hand end of the panel, given a display and the part of it that
+/// panels leave free: the bottom one when that is the taller, else the top.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn panel_end(full: ScreenRect, work: ScreenRect) -> ScreenRect {
+    let above = work.y - full.y;
+    let below = (full.y + full.height) - (work.y + work.height);
+    let y = if below > above { work.y + work.height } else { work.y };
+    ScreenRect { x: work.x + work.width, y, width: 0.0, height: 0.0 }
 }
 
 /// Size the prompt to its content, put it where it fits, and show it.
@@ -773,8 +884,19 @@ fn hide_popovers_when_focus_left(app: tauri::AppHandle) {
         if ours_focused {
             return;
         }
+        // nothing to click to bring it back: then it behaves as a window
+        #[cfg(target_os = "linux")]
+        if !linux::has_tray() {
+            return;
+        }
+        let was_up = app.get_webview_window("main").and_then(|w| w.is_visible().ok()).unwrap_or(false);
         hide_popover_window(&app);
         hide_insights(&app);
+        if was_up {
+            if let Ok(mut at) = BLUR_HIDDEN_AT.lock() {
+                *at = Some(Instant::now());
+            }
+        }
     });
 }
 
@@ -919,18 +1041,31 @@ fn paint_tray(app: &tauri::AppHandle, frame: &TrayFrame) {
     };
     let elapsed = (!frame.title.is_empty()).then_some(frame.title.as_str());
 
-    #[cfg(not(target_os = "linux"))]
     apply_icon(&tray, tray_icon::render(elapsed, frame.running));
-    #[cfg(target_os = "linux")]
-    let _ = elapsed;
     #[cfg(target_os = "macos")]
     let _ = tray.set_title(None::<String>);
 
+    // The icon is the button alone (see `tray_icon::SQUARE`); GNOME and the
+    // desktops descended from it draw this text beside it, which makes it the
+    // pill again. Plasma does not, and has the time in the menu's first line.
     #[cfg(target_os = "linux")]
-    if let Some(item) = TRAY_STATUS_ITEM.get() {
-        let _ = item.set_text(&frame.tooltip);
+    let _ = tray.set_title(Some(&frame.title));
+    #[cfg(target_os = "linux")]
+    if let Some((_, item)) = TRAY_MENU.get().and_then(|menu| menu.iter().find(|(id, _)| *id == "status")) {
+        let _ = item.set_text(tray_tooltip(frame));
     }
-    let _ = tray.set_tooltip(Some(frame.tooltip.clone()));
+    let _ = tray.set_tooltip(Some(tray_tooltip(frame)));
+}
+
+/// The hover text. Where the icon is only the button (Windows and Linux, see
+/// `tray_icon::SQUARE`) the tooltip is the one place the clock is shown, so
+/// it also carries the ⏳ the pill would have drawn beside it.
+fn tray_tooltip(frame: &TrayFrame) -> String {
+    if tray_icon::SQUARE && frame.title.ends_with('⏳') && !frame.tooltip.ends_with('⏳') {
+        format!("{} ⏳", frame.tooltip)
+    } else {
+        frame.tooltip.clone()
+    }
 }
 
 /// Repaint the pill if what it should show has changed since the last paint.
@@ -1029,9 +1164,18 @@ fn show_presets(app: &tauri::AppHandle) {
 /// press is placed: on the play/pause artwork it plays or pauses the entry
 /// the pill shows, on the clock it opens or closes the popover — so the week,
 /// insights and settings stay reachable without touching the timer.
+///
+/// Windows has no clock to press (its icon is the button alone, see
+/// `tray_icon::SQUARE`), and a left click on a notification-area icon is how
+/// every Windows app is opened, so there the whole icon opens or closes the
+/// popover; play/pause is a click inside it, or the hotkey.
 fn on_pill_click(app: &tauri::AppHandle, position: tauri::PhysicalPosition<f64>, rect: tauri::Rect) {
     if !tray_has_entry() {
         toggle_timer(app);
+        return;
+    }
+    if tray_icon::SQUARE {
+        toggle_popover(app);
         return;
     }
     let scale = app
@@ -1138,6 +1282,32 @@ impl ShortcutAction {
         }
     }
 
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    fn name(self) -> &'static str {
+        match self {
+            Self::ToggleTimer => "toggleTimer",
+            Self::NewTimer => "newTimer",
+            Self::TogglePopover => "togglePopover",
+            Self::ToggleInsights => "toggleInsights",
+            Self::ShowPresets => "showPresets",
+        }
+    }
+
+    /// The action as a word on the command line. A second launch hands its
+    /// arguments to the copy that is running, so `zebu-desktop toggle-timer`
+    /// is a hotkey on any desktop that can bind a key to a command.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
+    fn from_args(args: &[String]) -> Option<Self> {
+        match args.get(1)?.as_str() {
+            "toggle-timer" => Some(Self::ToggleTimer),
+            "new-timer" => Some(Self::NewTimer),
+            "toggle" => Some(Self::TogglePopover),
+            "insights" => Some(Self::ToggleInsights),
+            "presets" => Some(Self::ShowPresets),
+            _ => None,
+        }
+    }
+
     /// This action's place in SHORTCUTS.
     fn slot(self) -> usize {
         self as usize
@@ -1190,6 +1360,15 @@ fn set_shortcut(app: tauri::AppHandle, action: String, accelerator: Option<Strin
     let Some(action) = ShortcutAction::parse(&action) else {
         return Err("invalid".into());
     };
+    #[cfg(target_os = "linux")]
+    if linux::hotkeys::needed() {
+        if !linux::hotkeys::available() {
+            return Err("unsupported".into());
+        }
+        let name = action.name();
+        let keys = accelerator.as_deref().map(str::trim).filter(|a| !a.is_empty());
+        return linux::hotkeys::set(&app, name, keys, label(name, name)).map_err(|_| "invalid".into());
+    }
     let wanted = match accelerator.as_deref().map(str::trim).filter(|a| !a.is_empty()) {
         Some(accelerator) => Some(Shortcut::from_str(accelerator).map_err(|_| "invalid".to_string())?),
         None => None,
@@ -1217,6 +1396,25 @@ fn set_shortcut(app: tauri::AppHandle, action: String, accelerator: Option<Strin
     Err("taken".into())
 }
 
+/// Whether this desktop lets an app have system-wide hotkeys, and how to start
+/// this copy from a command, which is the way round it where it does not.
+#[derive(serde::Serialize)]
+struct ShortcutSupport {
+    supported: bool,
+    command: String,
+}
+
+#[tauri::command]
+fn shortcut_support() -> ShortcutSupport {
+    #[cfg(target_os = "linux")]
+    return ShortcutSupport {
+        supported: !linux::hotkeys::needed() || linux::hotkeys::available(),
+        command: linux::launch_command(),
+    };
+    #[cfg(not(target_os = "linux"))]
+    ShortcutSupport { supported: true, command: String::new() }
+}
+
 /// The webview learned (from GET /api/me) where the workspace pushes timer
 /// changes, or that it does not; None on disconnect. See src/live.rs.
 #[tauri::command]
@@ -1226,12 +1424,26 @@ fn set_live_source(app: tauri::AppHandle, source: Option<live::LiveSource>) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    linux::prepare();
+
     // One TLS stack for the socket and the channel auth: rustls needs to be
     // told which provider is the process default before either builds a
     // client, and the updater plugin picks ring too.
     let _ = rustls::crypto::ring::default_provider().install_default();
 
-    let builder = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // One copy at a time. macOS sees to that itself; on Windows and Linux,
+    // opening Zebu again from the Start menu or a launcher started a second
+    // process with a second tray icon. The second launch now just shows the
+    // first one's popover, as a Dock click does on macOS. Registered first,
+    // as the plugin asks, so the second copy exits before setting anything up.
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| match ShortcutAction::from_args(&args) {
+        Some(action) => action.perform(app),
+        None => show_popover(app),
+    }));
+    let builder = builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_positioner::init())
         // the plugin only provides the manager here; the bindings themselves
@@ -1249,6 +1461,7 @@ pub fn run() {
     builder
         .invoke_handler(tauri::generate_handler![
             set_tray_state,
+            set_labels,
             set_live_source,
             quit,
             idle_seconds,
@@ -1268,12 +1481,12 @@ pub fn run() {
             close_insights,
             fit_insights,
             set_shortcut,
+            shortcut_support,
             focus::set_focus_tracking,
             focus::focus_spans,
-            focus::focus_titles_allowed,
             focus::focus_request_titles,
             focus::focus_clear,
-            focus::focus_supported,
+            focus::focus_access,
             focus::open_focus_suggestion,
             focus::open_focus_settings
         ])
@@ -1334,26 +1547,45 @@ pub fn run() {
             // carries the live status line the (also unsupported) tooltip can't.
             #[cfg(target_os = "linux")]
             {
-                let status = MenuItem::with_id(app, "status", "Zebu", false, None::<&str>)?;
-                let open = MenuItem::with_id(app, "open", "Open Zebu", true, None::<&str>)?;
-                let quit = MenuItem::with_id(app, "quit", "Quit Zebu", true, None::<&str>)?;
-                let menu = Menu::with_items(app, &[&status, &open, &quit])?;
-                let _ = TRAY_STATUS_ITEM.set(status);
+                // in English until the frontend has read its locale (`set_labels`)
+                let line = |id: &'static str, text: &str| MenuItem::with_id(app, id, text, id != "status", None::<&str>).map(|item| (id, item));
+                let lines = vec![
+                    line("status", "Zebu")?,
+                    line("toggleTimer", "Start or stop the timer")?,
+                    line("newTimer", "Start a new timer")?,
+                    line("togglePopover", "Show or hide Zebu")?,
+                    line("toggleInsights", "Show or hide Insights")?,
+                    line("quit", "Quit Zebu")?,
+                ];
+                let menu = Menu::new(app)?;
+                for (id, item) in &lines {
+                    if *id == "toggleTimer" || *id == "quit" {
+                        menu.append(&PredefinedMenuItem::separator(app)?)?;
+                    }
+                    menu.append(item)?;
+                }
+                let _ = TRAY_MENU.set(lines);
                 tray_builder = tray_builder.menu(&menu).on_menu_event(|app, event| match event.id().as_ref() {
-                    "open" => show_popover(app),
                     "quit" => app.exit(0),
-                    _ => {}
+                    id => {
+                        if let Some(action) = ShortcutAction::parse(id) {
+                            action.perform(app);
+                        }
+                    }
                 });
             }
 
             let tray = tray_builder.build(app)?;
 
-            // start on the idle pill (Linux keeps the plain app icon set above —
-            // our custom pill can't render as a normal square tray icon there)
-            #[cfg(not(target_os = "linux"))]
+            // start on the idle pill
             apply_icon(&tray, tray_icon::render(None, false));
+
+            // An app that lives in the tray, on a desktop without one, would
+            // start and show nothing: show the popover instead.
             #[cfg(target_os = "linux")]
-            let _ = &tray;
+            if !linux::has_tray() {
+                show_popover(app.handle());
+            }
 
             if let Ok(dir) = app.path().app_log_dir() {
                 let _ = fs::create_dir_all(&dir);
@@ -1494,9 +1726,93 @@ mod tray_tests {
 }
 
 #[cfg(test)]
+mod popover_place_tests {
+    use super::{click_reopens, panel_end, popover_position, ScreenRect, CLICK_THROUGH_BLUR, TRAY_PRESS_BLURS};
+    use std::time::Duration;
+
+    const POPOVER: (f64, f64) = (475.0, 540.0);
+    // a 1920x1080 display with a 48px taskbar along the bottom (Windows' default)
+    const WORK: ScreenRect = ScreenRect { x: 0.0, y: 0.0, width: 1920.0, height: 1032.0 };
+
+    #[test]
+    fn from_a_taskbar_at_the_bottom_it_opens_upwards_and_stays_on_screen() {
+        // an icon in the middle of the notification area: centred on it, its foot on the taskbar
+        let tray = ScreenRect { x: 1500.0, y: 1040.0, width: 32.0, height: 32.0 };
+        assert_eq!(popover_position(tray, POPOVER, WORK), (1516.0 - 237.5, 1032.0 - 540.0));
+        // one next to the clock would push it off the right edge: kept inside
+        let corner = ScreenRect { x: 1860.0, y: 1040.0, width: 32.0, height: 32.0 };
+        assert_eq!(popover_position(corner, POPOVER, WORK), (1920.0 - 475.0, 492.0));
+    }
+
+    #[test]
+    fn from_an_icon_in_the_overflow_flyout_it_opens_above_the_icon() {
+        let tray = ScreenRect { x: 1700.0, y: 960.0, width: 32.0, height: 32.0 };
+        assert_eq!(popover_position(tray, POPOVER, WORK).1, 960.0 - 540.0);
+    }
+
+    #[test]
+    fn from_a_taskbar_at_the_top_it_hangs_down() {
+        let work = ScreenRect { x: 0.0, y: 48.0, width: 1920.0, height: 1032.0 };
+        let tray = ScreenRect { x: 1500.0, y: 8.0, width: 32.0, height: 32.0 };
+        assert_eq!(popover_position(tray, POPOVER, work).1, 48.0);
+    }
+
+    #[test]
+    fn from_a_taskbar_on_the_left_it_clears_the_taskbar() {
+        let work = ScreenRect { x: 62.0, y: 0.0, width: 1858.0, height: 1080.0 };
+        let tray = ScreenRect { x: 15.0, y: 980.0, width: 32.0, height: 32.0 };
+        assert_eq!(popover_position(tray, POPOVER, work), (62.0, 980.0 - 540.0));
+    }
+
+    #[test]
+    fn a_screen_too_short_for_it_pins_it_to_the_top() {
+        let work = ScreenRect { x: 0.0, y: 0.0, width: 1280.0, height: 500.0 };
+        let tray = ScreenRect { x: 1000.0, y: 510.0, width: 32.0, height: 32.0 };
+        assert_eq!(popover_position(tray, POPOVER, work).1, 0.0);
+    }
+
+    #[test]
+    fn where_the_icon_is_not_known_it_hangs_from_the_end_of_the_panel() {
+        let full = ScreenRect { x: 0.0, y: 0.0, width: 1920.0, height: 1080.0 };
+        // GNOME: a bar along the top
+        let work = ScreenRect { x: 0.0, y: 32.0, width: 1920.0, height: 1048.0 };
+        assert_eq!(popover_position(panel_end(full, work), POPOVER, work), (1920.0 - 475.0, 32.0));
+        // Plasma: one along the bottom
+        let work = ScreenRect { x: 0.0, y: 0.0, width: 1920.0, height: 1036.0 };
+        assert_eq!(popover_position(panel_end(full, work), POPOVER, work), (1920.0 - 475.0, 1036.0 - 540.0));
+        // a second display to the left of the main one, no panel at all
+        let full = ScreenRect { x: 1280.0, y: 0.0, width: 1920.0, height: 1080.0 };
+        assert_eq!(popover_position(panel_end(full, full), POPOVER, full), (3200.0 - 475.0, 0.0));
+    }
+
+    #[test]
+    fn the_click_that_blurred_the_popover_does_not_reopen_it() {
+        // not put away by focus leaving: a click opens it
+        assert!(click_reopens(None));
+        // put away by focus leaving long enough ago that this is a new click
+        assert!(click_reopens(Some(CLICK_THROUGH_BLUR + Duration::from_millis(1))));
+        // put away a moment ago: on Windows that was this very click's press
+        assert_eq!(click_reopens(Some(Duration::from_millis(150))), !TRAY_PRESS_BLURS);
+    }
+}
+
+#[cfg(test)]
 mod shortcut_tests {
     use super::{Shortcut, ShortcutAction, SHORTCUTS};
     use std::str::FromStr;
+
+    #[test]
+    fn a_second_launch_can_name_an_action() {
+        let args = |word: &str| vec!["zebu-desktop".to_string(), word.to_string()];
+        assert_eq!(ShortcutAction::from_args(&args("toggle-timer")), Some(ShortcutAction::ToggleTimer));
+        assert_eq!(ShortcutAction::from_args(&args("presets")), Some(ShortcutAction::ShowPresets));
+        // an ordinary second launch, or a word we do not know, just shows the app
+        assert_eq!(ShortcutAction::from_args(&args("")[..1]), None);
+        assert_eq!(ShortcutAction::from_args(&args("--help")), None);
+        for name in ["toggleTimer", "newTimer", "togglePopover", "toggleInsights", "showPresets"] {
+            assert_eq!(ShortcutAction::parse(name).unwrap().name(), name);
+        }
+    }
 
     #[test]
     fn the_action_names_are_the_ones_the_frontend_sends() {

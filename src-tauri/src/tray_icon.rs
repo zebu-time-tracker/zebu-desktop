@@ -1,8 +1,9 @@
 //! Renders the menubar widget as an image: a small grey pill containing a
 //! play glyph + "zzzz" when idle, or pause bars + the elapsed time while a
-//! timer runs. Text is set in SF Rounded (loaded from the system on macOS;
-//! bundled Varela Round elsewhere) — menubar titles can't do custom fonts
-//! or pill backgrounds, so the whole widget is drawn as the tray icon.
+//! timer runs (on Windows and Linux only the button, see SQUARE). Text is set in SF
+//! Rounded (loaded from the system on macOS; bundled Varela Round elsewhere) —
+//! menubar titles can't do custom fonts or pill backgrounds, so the whole
+//! widget is drawn as the tray icon.
 //!
 //! Every character is laid out in a fixed-width cell (the widest digit), so
 //! ticking time and the idle "zzzz"→"zebu" hover roll never shift around.
@@ -23,6 +24,17 @@ const GLYPH_END: f32 = 15.0; // play/pause artwork lives left of this
 /// pill's left edge: midway between the artwork (ends at 15) and the text
 /// (starts at 22). The click handler in lib.rs splits the pill here.
 pub const BUTTON_END: f32 = 18.0;
+
+/// Windows draws every notification-area icon in a fixed square (16 px at
+/// 100 % scaling, 32 at 200 %) and stretches whatever it is handed to fit, so
+/// the wide pill would arrive squashed past reading. There the icon is the
+/// pill's button alone, on the same grey, and the clock lives in the tooltip,
+/// which Windows does show on hover (see `paint_tray` in lib.rs). Linux panels
+/// are square too, and draw the clock beside the icon as text instead. The whole
+/// icon is then one control: see `on_pill_click`.
+pub const SQUARE: bool = cfg!(any(target_os = "windows", target_os = "linux"));
+/// The square icon's side, in points.
+const SQUARE_SIZE: f32 = 16.0;
 
 pub enum Glyph {
     Play,
@@ -58,6 +70,9 @@ fn font() -> &'static FontVec {
 /// renders as exactly the design's #d9d9d9 on a light menubar. Other
 /// platforms get the literal grey pill.
 pub fn render(elapsed: Option<&str>, running: bool) -> Option<(tauri::image::Image<'static>, bool)> {
+    if SQUARE {
+        return to_image(render_square(elapsed, running)?, false);
+    }
     match (elapsed, running) {
         // running is drawn in colour (green pause bars), so no template mode
         (Some(t), true) => render_custom(Glyph::Pause, t, false, false),
@@ -69,8 +84,10 @@ pub fn render(elapsed: Option<&str>, running: bool) -> Option<(tauri::image::Ima
 }
 
 fn render_custom(glyph: Glyph, text: &str, centered: bool, template: bool) -> Option<(tauri::image::Image<'static>, bool)> {
-    let pixmap = render_pixmap(glyph, text, centered, template)?;
+    to_image(render_pixmap(glyph, text, centered, template)?, template)
+}
 
+fn to_image(pixmap: Pixmap, template: bool) -> Option<(tauri::image::Image<'static>, bool)> {
     // premultiplied tiny-skia pixels -> straight RGBA for the tray
     let (width, height) = (pixmap.width(), pixmap.height());
     let rgba: Vec<u8> = pixmap
@@ -117,24 +134,7 @@ fn render_pixmap(glyph: Glyph, text: &str, centered: bool, template: bool) -> Op
     let mut ink = Paint::default();
     ink.set_color(Color::BLACK);
     ink.anti_alias = true;
-    match glyph {
-        Glyph::Pause => {
-            // branding green — the reason the running pill skips template mode
-            ink.set_color(Color::from_rgba8(0x16, 0xa3, 0x4a, 0xff));
-            for x in [5.0f32, 9.0] {
-                let bar = rounded_rect(x, 5.0, 3.0, 8.0, 1.0)?;
-                pixmap.fill_path(&bar, &ink, FillRule::Winding, scale, None);
-            }
-        }
-        Glyph::Play => {
-            let mut pb = PathBuilder::new();
-            pb.move_to(5.5, 4.5);
-            pb.line_to(13.5, 9.0);
-            pb.line_to(5.5, 13.5);
-            pb.close();
-            pixmap.fill_path(&pb.finish()?, &ink, FillRule::Winding, scale, None);
-        }
-    }
+    draw_glyph(&mut pixmap, glyph, ink, scale)?;
 
     let text_x = if centered {
         GLYPH_END + ((width - 4.0 - GLYPH_END) - text_width) / 2.0
@@ -143,6 +143,61 @@ fn render_pixmap(glyph: Glyph, text: &str, centered: bool, template: bool) -> Op
     };
     draw_text(&mut pixmap, &raster, text, text_x * SCALE, cell * SCALE);
 
+    Some(pixmap)
+}
+
+/// The play/pause artwork, laid out for the pill (centred on 9.5, 9 in points);
+/// `at` places and scales it.
+fn draw_glyph(pixmap: &mut Pixmap, glyph: Glyph, mut ink: Paint, at: Transform) -> Option<()> {
+    match glyph {
+        Glyph::Pause => {
+            // branding green — the reason the running pill skips template mode
+            ink.set_color(Color::from_rgba8(0x16, 0xa3, 0x4a, 0xff));
+            for x in [5.0f32, 9.0] {
+                let bar = rounded_rect(x, 5.0, 3.0, 8.0, 1.0)?;
+                pixmap.fill_path(&bar, &ink, FillRule::Winding, at, None);
+            }
+        }
+        Glyph::Play => {
+            let mut pb = PathBuilder::new();
+            pb.move_to(5.5, 4.5);
+            pb.line_to(13.5, 9.0);
+            pb.line_to(5.5, 13.5);
+            pb.close();
+            pixmap.fill_path(&pb.finish()?, &ink, FillRule::Winding, at, None);
+        }
+    }
+    Some(())
+}
+
+/// The Windows icon (see SQUARE): the pill's grey with its button on it —
+/// green pause bars while running, a black play glyph when the day has time
+/// on the clock, and a faded one when nothing is tracked today ("zzzz").
+fn render_square(elapsed: Option<&str>, running: bool) -> Option<Pixmap> {
+    let side = (SQUARE_SIZE * SCALE) as u32;
+    let mut pixmap = Pixmap::new(side, side)?;
+    let scale = Transform::from_scale(SCALE, SCALE);
+
+    let mut paint = Paint::default();
+    paint.set_color(Color::from_rgba8(0xd9, 0xd9, 0xd9, 0xff));
+    paint.anti_alias = true;
+    let tile = rounded_rect(0.0, 0.0, SQUARE_SIZE, SQUARE_SIZE, 3.0)?;
+    pixmap.fill_path(&tile, &paint, FillRule::Winding, scale, None);
+
+    let mut ink = Paint::default();
+    ink.anti_alias = true;
+    let (glyph, nudge) = match (elapsed, running) {
+        (Some(_), true) => (Glyph::Pause, -0.5),
+        // a triangle's visual centre sits left of its box's: nudge it right
+        _ => (Glyph::Play, -1.0),
+    };
+    ink.set_color(if elapsed.is_some() {
+        Color::BLACK
+    } else {
+        Color::from_rgba8(0x00, 0x00, 0x00, 0x80)
+    });
+    // the pill's artwork is centred on (9.5, 9); the square's centre is (8, 8)
+    draw_glyph(&mut pixmap, glyph, ink, scale.pre_translate(nudge, -1.0))?;
     Some(pixmap)
 }
 
@@ -242,5 +297,23 @@ mod tests {
             .unwrap()
             .save_png(dir.join("long.png"))
             .unwrap();
+    }
+
+    #[test]
+    fn the_windows_icon_is_square_in_every_state() {
+        let dir = std::env::temp_dir().join("zebu-tray-preview");
+        std::fs::create_dir_all(&dir).unwrap();
+        let side = (SQUARE_SIZE * SCALE) as u32;
+        for (name, elapsed, running) in [("win-idle", None, false), ("win-stopped", Some("0:20"), false), ("win-running", Some("1:20"), true)] {
+            let icon = render_square(elapsed, running).unwrap();
+            assert_eq!((icon.width(), icon.height()), (side, side));
+            icon.save_png(dir.join(format!("{name}.png"))).unwrap();
+        }
+        // the three states are told apart by the icon alone
+        let idle = render_square(None, false).unwrap();
+        let stopped = render_square(Some("0:20"), false).unwrap();
+        let running = render_square(Some("0:20"), true).unwrap();
+        assert_ne!(idle.data(), stopped.data());
+        assert_ne!(stopped.data(), running.data());
     }
 }

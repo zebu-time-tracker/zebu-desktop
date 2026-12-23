@@ -1,0 +1,107 @@
+# Tests every pull request on the three platforms the app ships to.
+#
+# Most of the Rust is platform-gated (`#[cfg(target_os = ...)]`): the tray
+# icon, the popover's placement, focus sampling, single-instance. Before this
+# workflow the Windows and macOS branches were only ever compiled by the
+# Release workflow, on a tag — so a change that broke one of them was found
+# while cutting a release, not while reviewing the change. This builds and
+# tests each platform's own code on that platform. Nothing is signed,
+# bundled or published here; no secrets are read.
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: Test ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            platform: blacksmith-6vcpu-macos-15
+          - name: Windows
+            platform: blacksmith-4vcpu-windows-2025
+          - name: Linux
+            platform: blacksmith-4vcpu-ubuntu-2204
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file \
+            libxdo-dev libxss-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Frontend tests and lint
+        run: |
+          npm test
+          npm run lint
+
+      # tauri::generate_context! embeds the built frontend, so the Rust crate
+      # does not compile without dist/.
+      - name: Build the frontend
+        run: npm run build
+
+      - name: Rust tests
+        working-directory: src-tauri
+        run: cargo test --locked
+
+      - name: Clippy (errors only)
+        working-directory: src-tauri
+        run: cargo clippy --locked --all-targets -- -D clippy::correctness -D clippy::suspicious
+
+      # The one check here that starts the app: it has to still be running
+      # after ten seconds with a window, and a second launch has to hand over
+      # to the first and leave.
+      - name: Start the app (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: src-tauri
+        run: |
+          cargo build --locked --features tauri/custom-protocol
+          if ($LASTEXITCODE) { exit 1 }
+          $app = Start-Process target/debug/zebu-desktop.exe -PassThru -RedirectStandardError err.log
+          Start-Sleep 10
+          Get-Content err.log
+          if ($app.HasExited) { throw "the app left with code $($app.ExitCode)" }
+          $second = Start-Process target/debug/zebu-desktop.exe -PassThru
+          if (-not $second.WaitForExit(10000)) { throw 'a second copy kept running' }
+          Start-Sleep 2
+          $app.Refresh()
+          if ($app.HasExited) { throw 'the first copy left when the second started' }
+          if ($app.MainWindowHandle -eq 0) { throw 'the second launch did not show the window' }
+          if (-not (Get-Process msedgewebview2 -ErrorAction SilentlyContinue)) { throw 'no web view started' }
+          Stop-Process -Id $app.Id

@@ -56,8 +56,8 @@ BASE_URL=$PUBLIC/desktop/$VERSION
 make_bundles() {
     local dir=$1 omit=${2:-}
     rm -rf "$dir"; mkdir -p "$dir"
-    local artifacts="Zebu_universal.app.tar.gz Zebu_${VERSION}_x64-setup.exe Zebu_${VERSION}_x64_en-US.msi Zebu_${VERSION}_amd64.AppImage"
-    local plain="Zebu_${VERSION}_universal.dmg Zebu_${VERSION}_amd64.deb Zebu-${VERSION}-1.x86_64.rpm"
+    local artifacts="Zebu_universal.app.tar.gz Zebu_${VERSION}_x64-setup.exe Zebu_${VERSION}_x64_en-US.msi Zebu_${VERSION}_amd64.AppImage Zebu_${VERSION}_amd64.deb Zebu-${VERSION}-1.x86_64.rpm"
+    local plain="Zebu_${VERSION}_universal.dmg"
     local f
     for f in $artifacts; do
         printf 'payload of %s\n' "$f" > "$dir/$f"
@@ -102,10 +102,10 @@ check "top-level keys are the ones the updater reads" \
 check "names the version being released" "$(json "$MANIFEST" 'm.version')" "$VERSION"
 check "every platform is a {signature,url} pair, nothing else" \
     "$(json "$MANIFEST" 'Object.values(m.platforms).map((p) => Object.keys(p).sort().join("+")).join(",")')" \
-    "signature+url,signature+url,signature+url,signature+url"
-check "covers the four targets the app is built for" \
+    "signature+url,signature+url,signature+url,signature+url,signature+url,signature+url"
+check "covers every target the app is built for, and the two package installs" \
     "$(json "$MANIFEST" 'Object.keys(m.platforms).sort().join(",")')" \
-    "darwin-aarch64,darwin-x86_64,linux-x86_64,windows-x86_64"
+    "darwin-aarch64,darwin-x86_64,linux-x86_64,linux-x86_64-deb,linux-x86_64-rpm,windows-x86_64"
 # --releases: the published versions, for the app's "N versions behind".
 # The updater ignores the extra key; without the option it is not written.
 run_manifest --version "$VERSION" --dir "$BUNDLES" --base-url "$BASE_URL" --releases "v0.1.9,v0.1.10,0.1.10,v0.1.2,v0.2.1"
@@ -136,6 +136,12 @@ check "windows updates through the NSIS installer, not the MSI" \
 check "linux updates through the AppImage" \
     "$(json "$MANIFEST" 'm.platforms["linux-x86_64"].url.split("/").pop()')" \
     "Zebu_${VERSION}_amd64.AppImage"
+check "a .deb install updates from the .deb" \
+    "$(json "$MANIFEST" 'm.platforms["linux-x86_64-deb"].url.split("/").pop()')" \
+    "Zebu_${VERSION}_amd64.deb"
+check "a .rpm install updates from the .rpm" \
+    "$(json "$MANIFEST" 'm.platforms["linux-x86_64-rpm"].url.split("/").pop()')" \
+    "Zebu-${VERSION}-1.x86_64.rpm"
 check "both mac arches take the one universal bundle" \
     "$(json "$MANIFEST" 'm.platforms["darwin-aarch64"].url === m.platforms["darwin-x86_64"].url ? m.platforms["darwin-aarch64"].url.split("/").pop() : "differ"')" \
     "Zebu_universal.app.tar.gz"
@@ -198,7 +204,7 @@ refuses_manifest "refuses to guess between two candidate downloads" "cannot tell
 
 check "alias plan names the installers, not the updater artifacts" \
     "$(tr '\t' '=' < "$TMP/aliases.tsv" | tr '\n' ' ')" \
-    "mac.dmg=Zebu_${VERSION}_universal.dmg windows.exe=Zebu_${VERSION}_x64-setup.exe linux.AppImage=Zebu_${VERSION}_amd64.AppImage "
+    "mac.dmg=Zebu_${VERSION}_universal.dmg windows.exe=Zebu_${VERSION}_x64-setup.exe linux.AppImage=Zebu_${VERSION}_amd64.AppImage linux.deb=Zebu_${VERSION}_amd64.deb linux.rpm=Zebu-${VERSION}-1.x86_64.rpm "
 
 # ---------------------------------------------------------------------------
 # publish-r2.sh: the plan, and the order it is written in
@@ -224,9 +230,9 @@ check "every artifact is kept under its own version" \
 check "all nine built files are published" \
     "$(printf '%s\n' "$REAL_PLAN" | awk -F'\t' '$1 == "versioned"' | wc -l | tr -d ' ')" \
     "$(find "$BUNDLES" -type f | wc -l | tr -d ' ')"
-check "the three aliases are written from the versioned originals" \
+check "the aliases are written from the versioned originals" \
     "$(printf '%s\n' "$REAL_PLAN" | awk -F'\t' '$1 == "alias"' | cut -f2 | tr '\n' ' ')" \
-    "desktop/latest/mac.dmg desktop/latest/windows.exe desktop/latest/linux.AppImage "
+    "desktop/latest/mac.dmg desktop/latest/windows.exe desktop/latest/linux.AppImage desktop/latest/linux.deb desktop/latest/linux.rpm "
 
 # ---------------------------------------------------------------------------
 # publish-r2.sh: a dry run cannot reach anything real
@@ -362,7 +368,7 @@ check "every uploaded object is read back afterwards" \
 check "the published manifest is fetched over the public hostname" \
     "$(grep -c 'app-downloads.zebu.work/desktop/_dryrun/4242/latest.json' "$TMP/curl.log")" "1"
 check "every URL in the manifest is HEADed" \
-    "$(grep -c -- '-I' "$TMP/curl.log")" "4"
+    "$(grep -c -- '-I' "$TMP/curl.log")" "6"
 
 # ---------------------------------------------------------------------------
 # The aliases download under their versioned name
@@ -389,7 +395,7 @@ check "the linux alias downloads under its version" \
 # The manifest is fetched and parsed by the updater, not saved by a person, and
 # a versioned file is already named for its version.
 check "nothing but the aliases is turned into a download" \
-    "$(grep -c -- '--content-disposition' "$TMP/aws.log")" "3"
+    "$(grep -c -- '--content-disposition' "$TMP/aws.log")" "5"
 
 # A publish whose aliases lost the header must fail rather than ship a bucket
 # full of files called mac.dmg. Same run, with the stub dropping it.

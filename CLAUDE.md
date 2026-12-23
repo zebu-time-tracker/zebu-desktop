@@ -99,6 +99,37 @@ publishes `latest.json` for the in-app updater. See `docs/release.md`.
   `PILL_WIDTH`, the button's edge at `tray_icon::BUTTON_END`) and branches on
   `TRAY_STATE`; App.vue owns what the two events do, the same split as
   `idle-choice`.
+- **Windows and Linux draw tray icons square**, so there (`tray_icon::SQUARE`) the
+  icon is the pill's button alone — green ❚❚ running, ▶ stopped, faded ▶
+  on "zzzz". On Windows the clock goes in the tooltip, and a left-click
+  opens/closes the popover (no clock to split the click on). The popover is placed by
+  `popover_position` from the tray rect and the work area, so it opens up
+  from a bottom taskbar; `click_reopens` stops the click whose press blurred
+  the popover from opening it again. `tauri-plugin-single-instance` makes a
+  second launch show the first copy's popover (Windows and Linux; macOS does
+  that itself). macOS-only settings (Show in Dock) are hidden elsewhere, and
+  hotkeys read Ctrl+Alt+Shift+Win+S off a Mac (`formatAccelerator`).
+  `.github/workflows/ci.yml` runs the Rust tests on all three platforms.
+- **The three platforms stay level: a feature that ships on one ships on all,
+  or the app says why not.** What Linux needs is in `src-tauri/src/linux/`,
+  and each part asks the desktop what it offers rather than guessing by name:
+  - `mod.rs` `prepare()` runs before GTK. It picks X11 (through Xwayland) so
+    the popover can be placed, and restarts an AppImage with the system's
+    `libwayland-client`: the bundled one leaves the window blank with the
+    system's graphics driver.
+  - The tray is a menu, because a click is not reported. The clock is the label
+    beside the icon. The menu's words come from the frontend (`set_labels`).
+    Without a tray (plain GNOME), the popover opens at launch and does not hide
+    when it loses focus.
+  - Idle comes from GNOME's idle monitor, `ext_idle_notify_v1`, or the X11
+    screen saver extension.
+  - Focus comes from X11, `wlr_foreign_toplevel_management`, a KWin script or a
+    GNOME Shell extension (`focus@zebu.work`), which the person installs
+    from the Focus tab. `focus_access` says which step is left.
+  - Hotkeys go through the desktop portal on Wayland. The desktop asks once,
+    and rows it refuses are cleared (`shortcuts-refused`). A desktop without
+    that portal shows a command for each action instead (`zebu-desktop
+    toggle-timer`), to bind in its own settings.
 - The window's height is `fit_popover`'s decision, from the frontend's
   measurements: the chrome, the day's rows, and a *floor* an open popout sets
   so the settings panel is not made to scroll inside a window sized for the
@@ -119,15 +150,17 @@ publishes `latest.json` for the in-app updater. See `docs/release.md`.
 - Global hotkeys are registered in Rust (`set_shortcut`, `ShortcutAction`) and
   each one ends in the call a click already makes; the frontend only owns the
   bindings (`src/shortcuts.ts`). Adding an action means a name in both lists
-  and a slot in `SHORTCUTS`. On a Mac three are offered once, on a card the
+  and a slot in `SHORTCUTS`. Three are offered once, on a card the
   first time the popover opens (board #569: `defaultShortcuts`, `offer` in
   App.vue): ⌥⌘N and ⌥⌘T as in Harvest for Mac, ⌥⌘P for start/stop, which
-  Harvest has no key for. The card is the whole onboarding — the Settings
+  Harvest has no key for. Windows and Linux are offered Ctrl+Alt+Shift+N, T
+  and P (board #574), because Ctrl+Alt alone types characters on many layouts.
+  The card is the whole onboarding — the Settings
   tab's own recorder rows and one "Turn on" — so keep it to that: no steps,
   no second screen. Nothing is registered before "Turn on", a default never
   replaces a row the person bound, and either answer is final
   (`prefs.shortcutDefaults`); changing the offer means bumping
-  `SHORTCUT_DEFAULTS_VERSION`. A press that
+  `shortcutDefaultsVersion`, for the platforms it changes on. A press that
   cannot start anything (locked week, invoiced entry, a failed request)
   shows the popover rather than doing nothing: the hotkey is pressed with
   another app in front, where silence reads as broken.

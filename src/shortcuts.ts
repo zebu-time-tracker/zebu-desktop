@@ -56,15 +56,33 @@ export const readShortcuts = (stored: unknown): Shortcuts => {
 // and presets are not the timer, and those combinations are Save All and
 // Replace in an editor. Their rows stay empty for whoever wants them.
 //
-// Only on a Mac. Harvest for Windows uses Ctrl+Alt, which is AltGr: with N it
-// is how Polish types ń. Those platforms keep the empty rows until a set is
-// chosen for them (board #574).
+// Windows and Linux get the same letters on Ctrl+Alt+Shift (board #574).
+// Harvest for Windows uses Ctrl+Alt alone, which is AltGr: with N it is how
+// Polish types ń. With Shift as well, what is left is the capital Ń. The Windows
+// key is the system's own on both, and Ctrl+Alt+T is Ubuntu's terminal.
 
-/** Bumped when the offer changes, so a new one reaches people who answered the old. */
-export const SHORTCUT_DEFAULTS_VERSION = 1;
+/**
+ * Bumped when the offer changes, so a new one reaches people who answered the
+ * old. By platform: Windows and Linux "answered" version 1 by having nothing
+ * to be offered, and a Mac's answer to it still stands.
+ */
+export const shortcutDefaultsVersion = (apple: boolean): number => (apple ? 1 : 2);
 
 export const defaultShortcuts = (apple: boolean): Partial<Shortcuts> =>
-    apple ? { toggleTimer: 'Alt+Super+KeyP', newTimer: 'Alt+Super+KeyN', togglePopover: 'Alt+Super+KeyT' } : {};
+    apple
+        ? { toggleTimer: 'Alt+Super+KeyP', newTimer: 'Alt+Super+KeyN', togglePopover: 'Alt+Super+KeyT' }
+        : { toggleTimer: 'Control+Alt+Shift+KeyP', newTimer: 'Control+Alt+Shift+KeyN', togglePopover: 'Control+Alt+Shift+KeyT' };
+
+const COMMAND_WORDS: Record<ShortcutAction, string> = {
+    toggleTimer: 'toggle-timer',
+    newTimer: 'new-timer',
+    togglePopover: 'toggle',
+    toggleInsights: 'insights',
+    showPresets: 'presets',
+};
+
+/** What to bind a key to in the desktop's own settings, where it gives apps no hotkeys (src-tauri: `from_args`). */
+export const shortcutCommand = (command: string, action: ShortcutAction): string => `${command} ${COMMAND_WORDS[action]}`;
 
 /**
  * The defaults still to hand out, in row order. A row the person bound is
@@ -210,16 +228,46 @@ export const accelerator = (e: KeyboardEvent): string | null => {
     return [...parts, key].join('+');
 };
 
-/** How macOS writes an accelerator: ⌃⌥⇧⌘ in that order, then the key. */
-export const formatAccelerator = (accel: string): string => {
+/**
+ * How the platform writes an accelerator. macOS: ⌃⌥⇧⌘ in that order, then the
+ * key, all run together. Elsewhere the modifiers are words joined by "+", in
+ * the order Windows writes them — Ctrl+Alt+Shift+Win+S — with `names` holding
+ * the localized Ctrl (German keyboards say Strg) and what the Super key is
+ * called: Win on Windows, Super on Linux.
+ */
+export const formatAccelerator = (accel: string, names?: { ctrl: string; super: string }): string => {
     if (!accel) return '';
     const parts = accel.split('+');
     const key = parts[parts.length - 1] ?? '';
     const modifiers = new Set(parts.slice(0, -1));
-    const symbols = MODIFIER_SYMBOLS.filter(([name]) => modifiers.has(name))
-        .map(([, symbol]) => symbol)
-        .join('');
-    return symbols + keyLabel(key);
+    const held = MODIFIER_SYMBOLS.filter(([name]) => modifiers.has(name));
+    if (!names) return held.map(([, symbol]) => symbol).join('') + keyLabel(key);
+    const words: Record<string, string> = { Control: names.ctrl, Alt: 'Alt', Shift: 'Shift', Super: names.super };
+    return [...held.map(([name]) => words[name]), keyWord(key)].join('+');
+};
+
+/** What the Super key is called on a platform that is not Apple's. */
+export const superKeyName = (platform: string): string => (/^win/i.test(platform) ? 'Win' : 'Super');
+
+/** Keys as Windows and Linux menus name them: words, not macOS's glyphs. */
+const KEY_WORDS: Record<string, string> = {
+    Backspace: 'Backspace',
+    Delete: 'Del',
+    End: 'End',
+    Enter: 'Enter',
+    Home: 'Home',
+    Insert: 'Ins',
+    PageDown: 'PgDn',
+    PageUp: 'PgUp',
+    Space: 'Space',
+    Tab: 'Tab',
+    NumpadEnter: 'Num Enter',
+};
+
+const keyWord = (key: string): string => {
+    if (KEY_WORDS[key]) return KEY_WORDS[key];
+    if (key.startsWith('Numpad') && /\d$/.test(key)) return `Num ${key.slice(6)}`;
+    return keyLabel(key);
 };
 
 const keyLabel = (key: string): string => {
