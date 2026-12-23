@@ -224,12 +224,13 @@ tauri-action names assets from `productName` (`Zebu`) and the version:
 | --- | --- | --- |
 | macOS (universal) | `Zebu_0.2.0_universal.dmg` | `Zebu_universal.app.tar.gz` + `.sig` |
 | Windows x64 | `Zebu_0.2.0_x64-setup.exe` (NSIS), `Zebu_0.2.0_x64_en-US.msi` | the same files + `.sig` |
-| Linux x86_64 | `Zebu_0.2.0_amd64.AppImage`, `Zebu_0.2.0_amd64.deb`, `Zebu-0.2.0-1.x86_64.rpm` | `Zebu_0.2.0_amd64.AppImage` + `.sig` |
+| Linux x86_64 | `Zebu_0.2.0_amd64.AppImage`, `Zebu_0.2.0_amd64.deb`, `Zebu-0.2.0-1.x86_64.rpm` | the same files + `.sig` |
 | all | `latest.json` | — |
 
 `latest.json` lists one entry per updater target (`darwin-aarch64`,
-`darwin-x86_64`, `windows-x86_64`, `linux-x86_64`) with the download URL
-and signature; Windows installs update through the NSIS installer rather
+`darwin-x86_64`, `windows-x86_64`, `linux-x86_64`, `linux-x86_64-deb`,
+`linux-x86_64-rpm`) with the download URL and signature. The last two are for
+apps installed from a package, which can only update from the same kind; Windows installs update through the NSIS installer rather
 than the MSI.
 
 ## Where builds land
@@ -245,11 +246,11 @@ desktop/
     Zebu_0.2.0_x64-setup.exe      Zebu_0.2.0_x64-setup.exe.sig
     Zebu_0.2.0_x64_en-US.msi      Zebu_0.2.0_x64_en-US.msi.sig
     Zebu_0.2.0_amd64.AppImage     Zebu_0.2.0_amd64.AppImage.sig
-    Zebu_0.2.0_amd64.deb
-    Zebu-0.2.0-1.x86_64.rpm
+    Zebu_0.2.0_amd64.deb          Zebu_0.2.0_amd64.deb.sig
+    Zebu-0.2.0-1.x86_64.rpm       Zebu-0.2.0-1.x86_64.rpm.sig
   0.1.9/  …                       older releases, kept forever
   latest/                         stable names for a download button
-    mac.dmg  windows.exe  linux.AppImage
+    mac.dmg  windows.exe  linux.AppImage  linux.deb  linux.rpm
   latest.json                     the updater manifest, with `releases` (every
                                   published version, for "N versions behind")
   _dryrun/<run id>/…              workflow_dispatch rehearsals
@@ -366,7 +367,7 @@ parse as RFC 3339 or the whole manifest is rejected, and `platforms` keyed by
 `<os>-<arch>` with `signature` and `url`. The targets come from that crate's
 `updater_os()`/`updater_arch()` (`darwin`/`windows`/`linux` × `aarch64`/
 `x86_64`), and lookup tries `<os>-<arch>-<installer>` before falling back to
-`<os>-<arch>`, so the plain keys serve both. Confirmed by reading
+`<os>-<arch>`, so the plain keys serve macOS and Windows. Confirmed by reading
 `tauri-plugin-updater-2.11.0/src/updater.rs` — `ReleaseManifestPlatform` and
 `RemoteReleaseInner` near the top of the file, `impl Deserialize for
 RemoteRelease`, `get_urls()` and `target()` — at the version pinned in

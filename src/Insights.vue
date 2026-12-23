@@ -16,6 +16,7 @@ import { listen } from '@tauri-apps/api/event';
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { api, elapsedMinutes, formatDurationHuman, formatMinutes, toDateString, type Entry, type Summary } from './api';
+import { contentHeight, onWidthChange } from './fitWindow';
 import FocusPanel from './FocusPanel.vue';
 import { intlLocale, setLocalePreference } from './i18n';
 import { liveSummary as withRunning } from './summary';
@@ -102,13 +103,13 @@ const load = async () => {
     await Promise.all([loadSummary(), loadRunning()]);
     now.value = Date.now();
     await nextTick();
-    invoke('fit_insights', { height: document.documentElement.scrollHeight }).catch(() => {});
+    invoke('fit_insights', { height: contentHeight() }).catch(() => {});
 };
 
 /** Re-measure after the content changed height (a tab switch, the focus list loading). */
 const refit = async () => {
     await nextTick();
-    invoke('fit_insights', { height: document.documentElement.scrollHeight }).catch(() => {});
+    invoke('fit_insights', { height: contentHeight() }).catch(() => {});
 };
 const pickTab = (next: 'summary' | 'focus') => {
     tab.value = next;
@@ -125,8 +126,10 @@ let tick: ReturnType<typeof setInterval> | null = null;
 let refreshLoop: ReturnType<typeof setInterval> | null = null;
 let unlisten: (() => void) | null = null;
 
+let unfit: (() => void) | null = null;
 onMounted(() => {
     load();
+    unfit = onWidthChange(refit);
     // the window is reused, so re-read whenever it is opened again
     listen('insights-show', load).then((off) => (unlisten = off));
     tick = setInterval(() => (now.value = Date.now()), 15000);
@@ -135,6 +138,7 @@ onMounted(() => {
 });
 onUnmounted(() => {
     unlisten?.();
+    unfit?.();
     if (tick) clearInterval(tick);
     if (refreshLoop) clearInterval(refreshLoop);
     window.removeEventListener('keydown', onKey);

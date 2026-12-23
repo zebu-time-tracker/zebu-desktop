@@ -45,6 +45,11 @@ const UPDATER_ARTIFACTS = [
     { suffix: '-setup.exe', targets: ['windows-x86_64'], rank: 0 },
     { suffix: '.msi', targets: ['windows-x86_64'], rank: 1 },
     { suffix: '.AppImage', targets: ['linux-x86_64'], rank: 0 },
+    // An app installed from a package asks for `<os>-<arch>-<installer>` first
+    // and falls back to the plain target, whose AppImage it then refuses to
+    // install as a package.
+    { suffix: '.deb', targets: ['linux-x86_64-deb'], rank: 0 },
+    { suffix: '.rpm', targets: ['linux-x86_64-rpm'], rank: 0 },
 ];
 
 /** The stable `latest/` names a download page can link to, and what they copy. */
@@ -52,6 +57,8 @@ const ALIASES = [
     { name: 'mac.dmg', suffix: '.dmg' },
     { name: 'windows.exe', suffix: '-setup.exe' },
     { name: 'linux.AppImage', suffix: '.AppImage' },
+    { name: 'linux.deb', suffix: '.deb' },
+    { name: 'linux.rpm', suffix: '.rpm' },
 ];
 
 class ManifestError extends Error {}

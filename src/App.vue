@@ -49,13 +49,16 @@ import {
     readShortcuts,
     shortcutOffer,
     SHORTCUT_ACTIONS,
-    SHORTCUT_DEFAULTS_VERSION,
+    shortcutCommand,
+    shortcutDefaultsVersion,
+    superKeyName,
     type ShortcutAction,
     type ShortcutOffer,
     type Shortcuts,
 } from './shortcuts';
 import { clockSkewMs, noteServerTime, serverNow } from './clock';
 import { trayEntry as describeTray } from './tray';
+import { focusAccessNote, type FocusAccess } from './focusAccess';
 import { checkForUpdates, dismissUpdate, installUpdate, maybeCheckForUpdates, updateBehind, updateCurrentVersion, updateProgress, updatePromptOpen, updateStatus, updateVersion } from './updater';
 import { budgetLevel, formatHours } from './entryStats';
 
@@ -66,7 +69,8 @@ type View = 'connect' | 'main';
 const view = ref<View>(auth.token && auth.workspace ? 'main' : 'connect');
 
 /** A Mac, where ⌘ is the command key: which keycaps are shown, and which hotkeys come bound. */
-const appleKeys = isApplePlatform((navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform || navigator.platform);
+const platformName = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform || navigator.platform;
+const appleKeys = isApplePlatform(platformName);
 
 // ---- preferences -----------------------------------------------------------
 
@@ -1011,6 +1015,8 @@ let openedDuration = ''; // the prefill — only a changed duration rebases a li
 /** Said inside the sheet, where the person is looking, rather than on the list behind it. */
 const formError = ref('');
 // ⌘↵ / Ctrl+↵ saves the sheet from any field (board #398); the keycap in the button says so.
+/** A bound hotkey as this platform writes it: ⇧⌘S on a Mac, Ctrl+Shift+S on Windows. */
+const shortcutText = (accel: string): string => formatAccelerator(accel, appleKeys ? undefined : { ctrl: t('form.ctrlKey'), super: superKeyName(platformName) });
 const saveKeys = computed(() => saveShortcutKeys(appleKeys, t('form.ctrlKey')));
 const newEntryKeys = computed(() => newEntryShortcutKeys(appleKeys, t('form.ctrlKey')));
 const onSheetKeydown = (e: KeyboardEvent) => {
@@ -1373,19 +1379,20 @@ onUnmounted(() => insightsUnlisten?.());
 // the delete button — and the new-entry sheet a suggestion opens, prefilled
 // but not saved.
 
-/** Whether the OS lets us read window titles (macOS: Accessibility); app names need nothing. */
-const focusTitlesAllowed = ref(true);
-const focusSupported = ref(true);
+/** What the system still wants before it says which window is in front (src/focusAccess.ts). */
+const focusAccess = ref<FocusAccess>('ok');
+const focusSupported = computed(() => focusAccess.value !== 'unsupported');
+const focusAsk = computed(() => (prefs.value.focusEnabled ? focusAccessNote(focusAccess.value) : null));
 /** "Delete focus history" asks once more before it deletes. */
 const focusDelete = ref<'idle' | 'confirm' | 'done'>('idle');
 
 const checkFocusPermission = async () => {
-    focusSupported.value = await invoke<boolean>('focus_supported').catch(() => true);
-    focusTitlesAllowed.value = await invoke<boolean>('focus_titles_allowed').catch(() => true);
+    focusAccess.value = await invoke<FocusAccess>('focus_access').catch(() => 'ok' as const);
 };
 const requestFocusTitles = () => {
     invoke('focus_request_titles').catch(() => {});
-    // the answer arrives in System Settings, not here; look again when the user is back
+    // the answer arrives in System Settings (macOS) or a moment later (GNOME), not here: look again
+    setTimeout(checkFocusPermission, 1000);
     setTimeout(checkFocusPermission, 4000);
 };
 const deleteFocusHistory = () => {
@@ -1637,6 +1644,33 @@ const shortcutLabels: Record<ShortcutAction, string> = {
     showPresets: 'settings.shortcutShowPresets',
 };
 
+/** Whether this desktop lets an app have system-wide hotkeys; where it does not, the commands to bind instead. */
+const shortcutSupport = ref<{ supported: boolean; command: string }>({ supported: true, command: '' });
+
+/** Rows the desktop said no to after the fact (Wayland asks the person, in a dialog of its own). */
+const shortcutRefused = ref<Partial<Record<ShortcutAction, boolean>>>({});
+let refusedUnlisten: UnlistenFn | null = null;
+onMounted(() => {
+    listen<ShortcutAction[]>('shortcuts-refused', (e) => {
+        // a key that does nothing should not be shown as set, nor asked about again at every launch
+        const cleared = Object.fromEntries(e.payload.map((action) => [action, '']));
+        for (const action of e.payload) invoke('set_shortcut', { action, accelerator: null }).catch(() => {});
+        prefs.value.shortcuts = { ...prefs.value.shortcuts, ...cleared };
+        shortcutRefused.value = Object.fromEntries(e.payload.map((action) => [action, true]));
+    })
+        .then((off) => (refusedUnlisten = off))
+        .catch(() => {});
+});
+onUnmounted(() => refusedUnlisten?.());
+
+// The names of the actions in the app's language: the Linux tray menu, and the
+// dialog in which a Wayland desktop asks about a hotkey.
+const sendLabels = () => {
+    const labels = Object.fromEntries(SHORTCUT_ACTIONS.map((action) => [action, t(shortcutLabels[action])]));
+    return invoke('set_labels', { labels: { ...labels, quit: t('settings.quit') } }).catch(() => {});
+};
+watch(intlLocale, sendLabels);
+
 /** Hand one binding (or '' to unbind) to Rust. False when it was refused. */
 const applyShortcut = async (action: ShortcutAction, accel: string): Promise<boolean> => {
     let ok = false;
@@ -1647,6 +1681,7 @@ const applyShortcut = async (action: ShortcutAction, accel: string): Promise<boo
         /* the system refused the combination — or there is no Tauri to ask (plain-browser dev) */
     }
     shortcutTaken.value = { ...shortcutTaken.value, [action]: !ok };
+    shortcutRefused.value = { ...shortcutRefused.value, [action]: false };
     return ok;
 };
 
@@ -1690,7 +1725,7 @@ watch(settingsTab, () => (recording.value = null));
 
 // ---- the first-run card ----------------------------------------------------
 //
-// The first time the popover opens on a Mac, one card offers the three hotkeys
+// The first time the popover opens, one card offers the three hotkeys
 // that are the timer itself (src/shortcuts.ts has the keys and why). It is the
 // whole onboarding: the rows are the Settings tab's own recorders, so the card
 // teaches the keys and is also where they are changed; "Turn on" binds them
@@ -1714,15 +1749,16 @@ const answerOffer = () => {
     shortcutTaken.value = { ...shortcutTaken.value, ...cleared };
     offer.value = null;
     recording.value = null;
-    prefs.value.shortcutDefaults = SHORTCUT_DEFAULTS_VERSION;
+    prefs.value.shortcutDefaults = shortcutDefaultsVersion(appleKeys);
 };
 
 /** Put the card up if this install has not answered it and there is something on it. */
 const considerOffer = () => {
-    if (view.value !== 'main' || offer.value || prefs.value.shortcutDefaults >= SHORTCUT_DEFAULTS_VERSION) return;
+    if (view.value !== 'main' || offer.value || prefs.value.shortcutDefaults >= shortcutDefaultsVersion(appleKeys)) return;
+    if (!shortcutSupport.value.supported) return;
     const next = shortcutOffer(prefs.value.shortcuts, defaultShortcuts(appleKeys));
-    // nothing to offer here (not a Mac, or every row already bound): that is an answer too
-    if (!next) prefs.value.shortcutDefaults = SHORTCUT_DEFAULTS_VERSION;
+    // nothing to offer here (every row already bound): that is an answer too
+    if (!next) prefs.value.shortcutDefaults = shortcutDefaultsVersion(appleKeys);
     offer.value = next;
 };
 
@@ -1748,6 +1784,9 @@ onMounted(async () => {
     // The system forgets our registrations when the app quits, so every launch
     // hands the saved bindings back; one the machine has since given to
     // another app comes back refused and says so in its row.
+    await sendLabels();
+    shortcutSupport.value = await invoke<{ supported: boolean; command: string }>('shortcut_support').catch(() => shortcutSupport.value);
+    if (!shortcutSupport.value.supported) return;
     await Promise.all(SHORTCUT_ACTIONS.filter((action) => prefs.value.shortcuts[action]).map((action) => applyShortcut(action, prefs.value.shortcuts[action])));
     considerOffer();
 });
@@ -2086,14 +2125,14 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                     <div v-for="action in offer.actions" :key="action" class="pref-shortcut">
                         <div class="pref-row">
                             <span class="pref-shortcut-label">{{ t(shortcutLabels[action]) }}</span>
-                            <span class="shortcut-field">
+                            <span class="shortcut-field" :class="{ words: !appleKeys }">
                                 <button
                                     class="shortcut-record"
                                     :class="{ recording: recording === action, set: !!offer.draft[action] }"
                                     :title="t('settings.recordShortcut')"
                                     @click="recording === action ? (recording = null) : startRecording(action)"
                                 >
-                                    {{ recording === action ? t('settings.recording') : offer.draft[action] ? formatAccelerator(offer.draft[action]) : t('settings.recordShortcut') }}
+                                    {{ recording === action ? t('settings.recording') : offer.draft[action] ? shortcutText(offer.draft[action]) : t('settings.recordShortcut') }}
                                 </button>
                                 <button class="shortcut-clear" :class="{ empty: !offer.draft[action] }" :title="t('settings.clearShortcut')" @click="setOfferRow(action, '')">✕</button>
                             </span>
@@ -2186,7 +2225,20 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                 <button v-if="!sheet?.week_locked" :title="t('footer.presets')" :class="{ active: presetsOpen }" @click="togglePresets">☆</button>
             </div>
             <div class="footer-right">
-                <button :title="t('footer.settings')" :class="{ active: settingsOpen }" @click="settingsOpen = !settingsOpen">⚙</button>
+                <button :title="t('footer.settings')" :class="{ active: settingsOpen }" @click="settingsOpen = !settingsOpen">
+                    <template v-if="appleKeys">⚙</template>
+                    <!-- drawn elsewhere: the font Linux falls back to has a ⚙ a third of the size -->
+                    <svg v-else class="icon-gear" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                        <path
+                            d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                        />
+                        <circle cx="8" cy="8" r="3.6" fill="none" stroke="currentColor" stroke-width="1.6" />
+                    </svg>
+                </button>
             </div>
         </footer>
 
@@ -2301,7 +2353,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                         <option v-for="l in SUPPORTED_LOCALES" :key="l" :value="l">{{ LOCALE_NAMES[l] ?? l }}</option>
                     </select>
                 </label>
-                <label class="pref-row">
+                <!-- the Dock is macOS's; Windows has no taskbar button for a hidden tray popover to bring back -->
+                <label v-if="appleKeys" class="pref-row">
                     <span>{{ t('settings.dock') }}</span>
                     <input v-model="prefs.dock" type="checkbox" />
                 </label>
@@ -2325,9 +2378,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                     <input v-model="prefs.focusEnabled" type="checkbox" :disabled="!focusSupported" />
                 </label>
                 <p v-if="!focusSupported" class="pref-note muted">{{ t('focus.unsupported') }}</p>
-                <p v-if="prefs.focusEnabled && focusSupported && !focusTitlesAllowed" class="pref-note focus-permission">
-                    {{ t('focus.titlesBlocked') }}
-                    <button class="link" @click="requestFocusTitles">{{ t('focus.allowTitles') }}</button>
+                <p v-if="focusAsk" class="pref-note focus-permission">
+                    {{ t(focusAsk.text) }}
+                    <button v-if="focusAsk.button" class="link" @click="requestFocusTitles">{{ t(focusAsk.button) }}</button>
                 </p>
                 <label class="pref-row">
                     <span>{{ t('focus.minSeconds') }}</span>
@@ -2368,24 +2421,31 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             <!-- system-wide hotkeys; Rust registers them (src-tauri: set_shortcut) -->
             <div v-else id="settings-panel-shortcuts" class="pref-panel pref-shortcuts" role="tabpanel" aria-labelledby="settings-tab-shortcuts">
                 <!-- what makes these different from ⌘N and ⌘↵, which only work in this window -->
-                <p class="pref-note muted shortcuts-hint">{{ t('settings.shortcutsHint') }}</p>
-                <div v-for="action in SHORTCUT_ACTIONS" :key="action" class="pref-shortcut">
+                <p class="pref-note muted shortcuts-hint">{{ t(shortcutSupport.supported ? 'settings.shortcutsHint' : 'settings.shortcutsByCommand') }}</p>
+                <template v-if="!shortcutSupport.supported">
+                    <div v-for="action in SHORTCUT_ACTIONS" :key="action" class="pref-shortcut">
+                        <span class="pref-shortcut-label">{{ t(shortcutLabels[action]) }}</span>
+                        <code class="shortcut-command">{{ shortcutCommand(shortcutSupport.command, action) }}</code>
+                    </div>
+                </template>
+                <div v-for="action in shortcutSupport.supported ? SHORTCUT_ACTIONS : []" :key="action" class="pref-shortcut">
                     <div class="pref-row">
                         <span class="pref-shortcut-label">{{ t(shortcutLabels[action]) }}</span>
-                        <span class="shortcut-field">
+                        <span class="shortcut-field" :class="{ words: !appleKeys }">
                             <button
                                 class="shortcut-record"
                                 :class="{ recording: recording === action, set: !!prefs.shortcuts[action] }"
                                 :title="t('settings.recordShortcut')"
                                 @click="recording === action ? (recording = null) : startRecording(action)"
                             >
-                                {{ recording === action ? t('settings.recording') : prefs.shortcuts[action] ? formatAccelerator(prefs.shortcuts[action]) : t('settings.recordShortcut') }}
+                                {{ recording === action ? t('settings.recording') : prefs.shortcuts[action] ? shortcutText(prefs.shortcuts[action]) : t('settings.recordShortcut') }}
                             </button>
                             <!-- always rendered so clearing a binding can't shift the row -->
                             <button class="shortcut-clear" :class="{ empty: !prefs.shortcuts[action] }" :title="t('settings.clearShortcut')" @click="clearShortcut(action)">✕</button>
                         </span>
                     </div>
                     <div v-if="shortcutTaken[action]" class="shortcut-taken">{{ t('settings.shortcutTaken') }}</div>
+                    <div v-else-if="shortcutRefused[action]" class="shortcut-taken">{{ t('settings.shortcutRefused') }}</div>
                 </div>
             </div>
 
@@ -3288,6 +3348,15 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     color: var(--accent);
     background: var(--accent-soft);
 }
+/* ⌃⌥⇧P is four signs, Ctrl+Alt+Shift+P is a line of text */
+.shortcut-field.words .shortcut-record {
+    width: 140px;
+}
+.shortcut-field.words .shortcut-record.set {
+    padding-right: 18px;
+    font-size: 11.5px;
+    letter-spacing: 0;
+}
 .shortcut-clear {
     position: absolute;
     right: 2px;
@@ -3305,11 +3374,22 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     visibility: hidden;
     pointer-events: none;
 }
+.shortcut-command {
+    display: block;
+    margin-top: 2px;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+    user-select: all;
+    -webkit-user-select: all;
+}
 .shortcut-taken {
     font-size: 10px;
     line-height: 1.3;
     color: var(--danger);
     padding: 1px 2px 0;
+}
+.icon-gear {
+    display: block;
 }
 .icon-chart {
     fill: currentColor;

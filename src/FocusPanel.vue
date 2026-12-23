@@ -33,6 +33,7 @@ import {
     type FocusSpan,
     type ProjectGroup,
 } from './focus';
+import { focusAccessNote, type FocusAccess } from './focusAccess';
 import { loadRules, putRules, ruleIndex, rulesFor, storeRules, type FocusRule } from './focusRules';
 import { intlLocale } from './i18n';
 import ProjectPicker from './ProjectPicker.vue';
@@ -75,7 +76,8 @@ const pickView = (v: 'app' | 'project') => {
 };
 
 const spans = ref<FocusSpan[]>([]);
-const titlesAllowed = ref(true);
+const access = ref<FocusAccess>('ok');
+const ask = computed(() => focusAccessNote(access.value));
 const loaded = ref(false);
 const projects = ref<ProjectOption[]>([]);
 const entries = ref<Entry[]>([]);
@@ -87,7 +89,7 @@ const now = ref(Date.now());
 const load = async () => {
     const [from, to] = dayBounds(Date.now());
     spans.value = await invoke<FocusSpan[]>('focus_spans', { from, to }).catch(() => []);
-    titlesAllowed.value = await invoke<boolean>('focus_titles_allowed').catch(() => true);
+    access.value = await invoke<FocusAccess>('focus_access').catch(() => 'ok' as const);
     rules.value = loadRules();
     try {
         const sheet = await api.timesheet(toDateString(new Date()));
@@ -239,9 +241,9 @@ onUnmounted(() => {
 
 <template>
     <div class="focus">
-        <p v-if="!titlesAllowed" class="focus-note">
-            {{ t('focus.titlesBlocked') }}
-            <button class="link" @click="allowTitles">{{ t('focus.allowTitles') }}</button>
+        <p v-if="ask" class="focus-note">
+            {{ t(ask.text) }}
+            <button v-if="ask.button" class="link" @click="allowTitles">{{ t(ask.button) }}</button>
         </p>
 
         <template v-if="apps.length">

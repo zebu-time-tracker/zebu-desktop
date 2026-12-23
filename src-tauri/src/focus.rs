@@ -327,6 +327,8 @@ pub fn set_focus_tracking(enabled: bool, exclude: Vec<String>, min_seconds: Opti
         *e = exclude;
     }
     MIN_SPAN.store(min_seconds.map(min_span_ms).unwrap_or(DEFAULT_MIN_SPAN_MS), Ordering::SeqCst);
+    #[cfg(target_os = "linux")]
+    crate::linux::focus::set_enabled(enabled);
     let was = ENABLED.swap(enabled, Ordering::SeqCst);
     if was && !enabled {
         record(None, now_ms());
@@ -348,15 +350,17 @@ pub fn focus_spans(from: u64, to: u64) -> Vec<Span> {
     spans
 }
 
-/// Whether window titles can be read, and so whether the Focus tab should
-/// ask for permission. Always true where no permission is involved.
+/// What stands between the Focus tab and the window in front, for the frontend
+/// to put into words: "ok"; "titles" (macOS: only app names until Accessibility
+/// is allowed); "extension" and "relogin" (GNOME, see src/linux/focus.rs);
+/// "unsupported".
 #[tauri::command]
-pub fn focus_titles_allowed() -> bool {
-    platform::titles_allowed()
+pub fn focus_access() -> &'static str {
+    platform::access()
 }
 
-/// Ask the OS for the permission titles need (macOS: Accessibility) and open
-/// the pane where it is granted.
+/// Ask for what `focus_access` said was missing: the Accessibility permission
+/// (macOS), or the Shell extension (GNOME).
 #[tauri::command]
 pub fn focus_request_titles(app: tauri::AppHandle) {
     platform::request_titles(&app);
@@ -428,8 +432,16 @@ mod platform {
         static kAXTrustedCheckOptionPrompt: CFStringRef;
     }
 
-    pub fn titles_allowed() -> bool {
+    fn titles_allowed() -> bool {
         unsafe { AXIsProcessTrusted() }
+    }
+
+    pub fn access() -> &'static str {
+        if titles_allowed() {
+            "ok"
+        } else {
+            "titles"
+        }
     }
 
     pub fn request_titles(app: &tauri::AppHandle) {
@@ -496,8 +508,8 @@ mod platform {
     use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
     use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId};
 
-    pub fn titles_allowed() -> bool {
-        true
+    pub fn access() -> &'static str {
+        "ok"
     }
 
     pub fn request_titles(_app: &tauri::AppHandle) {}
@@ -528,28 +540,16 @@ mod platform {
     }
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+#[cfg(target_os = "linux")]
 mod platform {
-    //! Linux and the rest: not yet. X11 and every Wayland compositor answer
-    //! "which window is in front?" differently; the Focus tab says so.
+    //! Linux: X11 and every Wayland desktop answer "which window is in front?"
+    //! differently; see src/linux/focus.rs.
 
-    use super::Sample;
+    pub use crate::linux::focus::{access, frontmost};
 
-    pub fn titles_allowed() -> bool {
-        false
+    pub fn request_titles(_app: &tauri::AppHandle) {
+        crate::linux::focus::request_access();
     }
-
-    pub fn request_titles(_app: &tauri::AppHandle) {}
-
-    pub fn frontmost() -> Option<Sample> {
-        None
-    }
-}
-
-/// Whether this platform can sample at all, for the settings row.
-#[tauri::command]
-pub fn focus_supported() -> bool {
-    cfg!(any(target_os = "macos", target_os = "windows"))
 }
 
 #[cfg(test)]

@@ -18,6 +18,7 @@ import { listen } from '@tauri-apps/api/event';
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { formatDurationHuman } from './api';
+import { contentHeight, onWidthChange } from './fitWindow';
 import { setLocalePreference } from './i18n';
 import type { IdleChoice } from './idle';
 
@@ -52,6 +53,9 @@ const applyPrefs = () => {
     }
 };
 
+/** Measured, not guessed: translated labels wrap to two lines in some locales. */
+const fit = () => invoke('fit_idle_prompt', { height: contentHeight() }).catch(() => {});
+
 /** Load the absence Rust is asking about, then let it size and reveal the window. */
 const load = async () => {
     applyPrefs();
@@ -59,11 +63,7 @@ const load = async () => {
     if (typeof away === 'number') minutes.value = away;
     await nextTick();
     document.querySelector<HTMLButtonElement>('.idle-choice.primary')?.focus();
-    // Measured, not guessed: translated labels wrap to two lines in some
-    // locales. Measure <body> — it is the card, borders included — rather than
-    // documentElement.scrollHeight, which can never report less than the
-    // window it is already in and so could only ever grow the window.
-    invoke('fit_idle_prompt', { height: Math.ceil(document.body.getBoundingClientRect().height) }).catch(() => {});
+    fit();
 };
 
 // With the total this window is showing: the main window may already hold a
@@ -71,12 +71,17 @@ const load = async () => {
 const answer = (choice: IdleChoice) => invoke('resolve_idle_prompt', { choice, minutes: minutes.value }).catch(() => {});
 
 let unlisten: (() => void) | null = null;
+let unfit: (() => void) | null = null;
 onMounted(() => {
     load();
+    unfit = onWidthChange(fit);
     // the window is reused for the next absence, so re-read on every show
     listen('idle-prompt-show', load).then((off) => (unlisten = off));
 });
-onUnmounted(() => unlisten?.());
+onUnmounted(() => {
+    unlisten?.();
+    unfit?.();
+});
 </script>
 
 <template>
