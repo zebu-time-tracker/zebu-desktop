@@ -92,3 +92,34 @@ export const newTimerPrefill = (
     if (project) return { project_id: project.id, task_id: taskForProject(project.tasks ?? [], last?.task_id ?? '') };
     return { project_id: projects[0]?.id ?? '', task_id: '' };
 };
+
+/** What the sheet holds when a task has just been chosen. */
+export interface SheetState {
+    /** Whether an existing entry is being edited. */
+    editing: boolean;
+    /** Whether the sheet's date is today: a timer can only start today. */
+    today: boolean;
+    /** What the duration field holds. */
+    duration: string;
+}
+
+/** Whether saving the sheet starts a timer, rather than logging a block or changing an entry. */
+export const startsTimer = ({ editing, today, duration }: SheetState): boolean => !editing && today && !duration.trim();
+
+/**
+ * Where Return in the task search goes. A new timer needs no date or duration,
+ * so it goes to the notes; a block on another day still lacks its duration.
+ * Tab is not asked: it goes to the next field on the sheet, the date.
+ */
+export const fieldAfterTask = (sheet: SheetState): 'date' | 'duration' | 'notes' => {
+    if (sheet.editing) return 'date';
+    return !sheet.today && !sheet.duration.trim() ? 'duration' : 'notes';
+};
+
+/**
+ * A plain Return in notes that are still empty starts the timer, so a timer is
+ * project, Return, task, Return, Return. Once something is typed, Return is a
+ * newline again. A held key does not count: it is the Return that chose the task.
+ */
+export const isStartKey = (e: KeyPress & Partial<Pick<KeyboardEvent, 'shiftKey' | 'repeat'>>, notes: string, sheet: SheetState): boolean =>
+    e.key === 'Enter' && !e.isComposing && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && notes === '' && startsTimer(sheet);

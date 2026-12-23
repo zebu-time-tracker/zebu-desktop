@@ -8,11 +8,11 @@ import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } fr
 import { useI18n } from 'vue-i18n';
 import ProjectPicker from './ProjectPicker.vue';
 import Hits from './Hits.vue';
-import { listKey, step } from './picker';
+import { listKey, step, type PickedBy } from './picker';
 import SearchSelect from './SearchSelect.vue';
 import { vFullText } from './fullText';
 import { readActive, runningOf, supersedes, type ActiveAnswer } from './active';
-import { editDurationToSave, newTimerPrefill, isApplePlatform, isNewEntryShortcut, isSaveShortcut, newEntryShortcutKeys, saveShortcutKeys, taskForProject } from './entryForm';
+import { editDurationToSave, fieldAfterTask, isStartKey, newTimerPrefill, isApplePlatform, isNewEntryShortcut, isSaveShortcut, newEntryShortcutKeys, saveShortcutKeys, taskForProject } from './entryForm';
 import { api, auth, CENTRAL_URL, DEFAULT_DOMAIN, DEV_WORKSPACE, elapsedMinutes, formatDurationHuman, formatMinutes, parseDuration, resolveWorkspaceInput, session, toDateString, Unavailable, type Entry, type ProjectStats, type Summary, type Timesheet } from './api';
 import { dayLabel } from './dayLabel';
 import { followToday } from './today';
@@ -1001,16 +1001,26 @@ const formTasks = computed(() => formProject.value?.tasks ?? []);
 // doesn't parse.
 const typedMinutes = computed(() => (form.value.duration.trim() ? parseDuration(form.value.duration) : null));
 const taskName = (task: { name: string }) => task.name;
-// The sheet reads top to bottom — project, task, date, duration, notes — and a
-// pick moves on to the next field (board #501): "＋, type, Return, type,
-// Return" starts a timer without the mouse, and Tab does what Return does
-// (board #569). A project without tasks has no task to ask for, so it goes
-// straight to the date. ⇧Tab in the task search goes back to the project's.
-const onProjectPicked = () => {
+// A pick moves on to the next field that needs an answer (board #501): project,
+// Return, task, Return, and a new timer is at its notes, where one more Return
+// starts it. Tab keeps to the order on the sheet (board #569), so the date and
+// duration are a Tab away. A project without tasks has no task to ask for.
+// ⇧Tab in the task search goes back to the project's.
+const sheetState = () => ({ editing: !!editingEntry.value, today: form.value.date === todayStr(), duration: form.value.duration });
+const onProjectPicked = (by: PickedBy) => {
     form.value.task_id = taskForProject(formTasks.value, form.value.task_id);
-    nextTick(() => (formTasks.value.length ? taskPicker.value?.open() : dateEl.value?.focus()));
+    if (!formTasks.value.length) return onTaskPicked(by);
+    nextTick(() => taskPicker.value?.open());
 };
-const onTaskPicked = () => nextTick(() => dateEl.value?.focus());
+const onTaskPicked = (by: PickedBy) => {
+    const field = by === 'tab' ? 'date' : fieldAfterTask(sheetState());
+    nextTick(() => ({ date: dateEl, duration: durationEl, notes: notesEl })[field].value?.focus());
+};
+const onNotesKeydown = (e: KeyboardEvent) => {
+    if (!isStartKey(e, form.value.notes, sheetState())) return;
+    e.preventDefault();
+    if (form.value.project_id) submitForm();
+};
 let openedDuration = ''; // the prefill — only a changed duration rebases a live timer
 /** Said inside the sheet, where the person is looking, rather than on the list behind it. */
 const formError = ref('');
@@ -1080,47 +1090,54 @@ const openEdit = (entry: Entry, focus?: 'duration') => {
     });
 };
 
-const submitForm = () =>
-    act(async () => {
-        const minutes = form.value.duration ? parseDuration(form.value.duration) : null;
-        const payload = {
-            project_id: form.value.project_id,
-            task_id: form.value.task_id || null,
-            notes: form.value.notes || null,
-        };
-        if (editingEntry.value) {
-            // an untouched duration means "leave the clock alone"; a running
-            // timer's 0:00 is its clock, not a duration to refuse (board #398)
-            const checked = editDurationToSave({ typed: form.value.duration, opened: openedDuration, running: !!editingEntry.value.timer_started_at });
-            if (!checked.ok) {
-                formError.value = t('form.durationError');
-                return;
-            }
-            formError.value = '';
-            const { entry } = await api.updateEntry(editingEntry.value.id, {
-                ...payload,
-                date: form.value.date,
-                ...(checked.minutes !== null ? { minutes: checked.minutes } : {}),
-            });
-            // moved to another day: follow it there (board #532)
-            if (entry.date !== selectedDate.value) {
-                selectedDate.value = entry.date;
-                await refresh();
-                flashEntry(entry.id);
-            }
-        } else if (minutes !== null && minutes > 0) {
-            const { entry } = await api.addEntry({ ...payload, date: form.value.date || selectedDate.value, minutes });
-            if (entry.date !== selectedDate.value) {
-                selectedDate.value = entry.date;
-                await refresh();
-                flashEntry(entry.id);
-            }
-        } else {
-            await showEntry(api.startTimer(payload));
+const saveForm = async () => {
+    const minutes = form.value.duration ? parseDuration(form.value.duration) : null;
+    const payload = {
+        project_id: form.value.project_id,
+        task_id: form.value.task_id || null,
+        notes: form.value.notes || null,
+    };
+    if (editingEntry.value) {
+        // an untouched duration means "leave the clock alone"; a running
+        // timer's 0:00 is its clock, not a duration to refuse (board #398)
+        const checked = editDurationToSave({ typed: form.value.duration, opened: openedDuration, running: !!editingEntry.value.timer_started_at });
+        if (!checked.ok) {
+            formError.value = t('form.durationError');
+            return;
         }
-        formOpen.value = false;
-        editingEntry.value = null;
-    });
+        formError.value = '';
+        const { entry } = await api.updateEntry(editingEntry.value.id, {
+            ...payload,
+            date: form.value.date,
+            ...(checked.minutes !== null ? { minutes: checked.minutes } : {}),
+        });
+        // moved to another day: follow it there (board #532)
+        if (entry.date !== selectedDate.value) {
+            selectedDate.value = entry.date;
+            await refresh();
+            flashEntry(entry.id);
+        }
+    } else if (minutes !== null && minutes > 0) {
+        const { entry } = await api.addEntry({ ...payload, date: form.value.date || selectedDate.value, minutes });
+        if (entry.date !== selectedDate.value) {
+            selectedDate.value = entry.date;
+            await refresh();
+            flashEntry(entry.id);
+        }
+    } else {
+        await showEntry(api.startTimer(payload));
+    }
+    formOpen.value = false;
+    editingEntry.value = null;
+};
+
+/** A second Return while the first is on its way must not start a second timer. */
+let submitting = false;
+const submitForm = () => {
+    if (submitting) return;
+    submitting = true;
+    return act(() => saveForm().finally(() => (submitting = false)));
+};
 
 // ---- the menubar pill as a play/pause button -------------------------------
 //
@@ -2201,6 +2218,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                     class="sheet-notes"
                     :placeholder="t('form.notes')"
                     @input="autosizeNotes"
+                    @keydown="onNotesKeydown"
                 ></textarea>
                 <p v-if="formError" class="error sheet-error">{{ formError }}</p>
                 <div class="sheet-actions">

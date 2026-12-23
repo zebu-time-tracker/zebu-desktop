@@ -47,6 +47,9 @@ export function groupBy<T>(items: T[], keyOf: (item: T) => string, start = 0): G
 // under a resting pointer reported that pointer as "entering" a new row, which
 // moved the highlight to wherever the pointer happened to be.
 
+/** How a row was chosen; a click counts as Return. */
+export type PickedBy = 'return' | 'tab';
+
 /** What a key does to an open list; null leaves the key to the input. */
 export type ListKey = 'next' | 'prev' | 'pick' | 'tab' | 'back' | 'close';
 
