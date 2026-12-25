@@ -54,7 +54,6 @@
         "runningSince": "Timer läuft seit {date}",
         "stop": "Stopp",
         "startHint": "Starten (stoppt andere Timer)",
-        "startTimer": "Starten",
         "addEntry": "Neuer Eintrag",
         "lastActive": "Letzter Timer",
         "waiting": "{time} Wartezeit auf Agenten",
@@ -70,7 +69,6 @@
     },
     "newDay": {
         "confirm": "Heute starten",
-        "question": "Den alten Timer von {when} fortsetzen oder heute einen neuen Timer starten?",
         "resumeOld": "Alten Timer fortsetzen"
     },
     "idle": {

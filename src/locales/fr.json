@@ -54,7 +54,6 @@
         "runningSince": "Minuteur en cours depuis le {date}",
         "stop": "Arrêter",
         "startHint": "Démarrer (arrête tout autre minuteur)",
-        "startTimer": "Démarrer",
         "addEntry": "Nouvelle entrée",
         "lastActive": "Dernier minuteur",
         "waiting": "{time} d’attente de l’agent",
@@ -70,7 +69,6 @@
     },
     "newDay": {
         "confirm": "Démarrer aujourd'hui",
-        "question": "Reprendre l'ancien minuteur ({when}) ou démarrer un nouveau minuteur aujourd'hui ?",
         "resumeOld": "Reprendre l'ancien"
     },
     "idle": {

@@ -54,7 +54,6 @@
         "runningSince": "{date}부터 타이머 실행 중",
         "stop": "정지",
         "startHint": "시작 (다른 타이머는 정지)",
-        "startTimer": "시작",
         "addEntry": "새 항목",
         "lastActive": "마지막 타이머",
         "waiting": "에이전트 대기 {time}",
@@ -70,7 +69,6 @@
     },
     "newDay": {
         "confirm": "오늘 시작",
-        "question": "{when}의 이전 타이머를 다시 시작할까요, 아니면 오늘 새 타이머를 시작할까요?",
         "resumeOld": "이전 타이머 다시 시작"
     },
     "idle": {

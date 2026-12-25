@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ProjectOption } from '../src/api.ts';
-import { clientOf, lastTimerIsOnlyEntry, lastTimerProject, relativeDay, resumeLabelKey, splitAround } from '../src/lastTimer.ts';
+import { clientOf, lastTimerIsOnlyEntry, lastTimerProject, relativeDay, resumeLabelKey } from '../src/lastTimer.ts';
 
 const project = (over: Partial<ProjectOption> = {}): ProjectOption => ({
     id: 'proj-1',
@@ -48,11 +48,6 @@ test('relativeDay counts calendar days across a month end', () => {
 
 test('relativeDay speaks the app locale', () => {
     assert.equal(relativeDay('2026-09-23', '2026-09-24', 'fr'), 'hier');
-});
-
-test('splitAround cuts a sentence around the placeholder value', () => {
-    assert.deepEqual(splitAround('Resume the old timer from ⁣ or start?', '⁣'), ['Resume the old timer from ', ' or start?']);
-    assert.deepEqual(splitAround('no mark', '⁣'), ['no mark', '']);
 });
 
 test('the ▶ bar is hidden when its entry is the only one on the day shown (board #450)', () => {

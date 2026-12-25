@@ -54,7 +54,6 @@
         "runningSince": "计时器自 {date} 运行中",
         "stop": "停止",
         "startHint": "开始 (将停止其他计时器)",
-        "startTimer": "开始",
         "addEntry": "新建条目",
         "lastActive": "上一个计时器",
         "waiting": "等待智能体 {time}",
@@ -70,7 +69,6 @@
     },
     "newDay": {
         "confirm": "今天开始",
-        "question": "继续{when}的旧计时，还是今天开始新的计时？",
         "resumeOld": "继续旧计时"
     },
     "idle": {

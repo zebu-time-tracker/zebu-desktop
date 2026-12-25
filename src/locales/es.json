@@ -54,7 +54,6 @@
         "runningSince": "Temporizador activo desde el {date}",
         "stop": "Detener",
         "startHint": "Iniciar (detiene otros temporizadores)",
-        "startTimer": "Iniciar",
         "addEntry": "Nueva entrada",
         "lastActive": "Último temporizador",
         "waiting": "{time} esperando al agente",
@@ -70,7 +69,6 @@
     },
     "newDay": {
         "confirm": "Iniciar hoy",
-        "question": "¿Reanudar el temporizador anterior de {when} o iniciar uno nuevo hoy?",
         "resumeOld": "Reanudar el anterior"
     },
     "idle": {

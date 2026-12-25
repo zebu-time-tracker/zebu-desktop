@@ -53,13 +53,3 @@ export const relativeDay = (date: string, today: string, locale: string): string
     if (months < 12) return rtf.format(-months, 'month');
     return rtf.format(-Math.floor(months / 12), 'year');
 };
-
-/**
- * A translated sentence split around one placeholder's value, so the value can
- * be styled on its own without rendering the translation as HTML. `mark` is a
- * value that cannot occur in the translation itself.
- */
-export const splitAround = (text: string, mark: string): [string, string] => {
-    const at = text.indexOf(mark);
-    return at < 0 ? [text, ''] : [text.slice(0, at), text.slice(at + mark.length)];
-};

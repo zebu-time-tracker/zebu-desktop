@@ -38,7 +38,7 @@ import {
     type Preset,
     type PresetRow,
 } from './presets';
-import { clientOf, lastTimerIsOnlyEntry, lastTimerProject, relativeDay, resumeLabelKey, splitAround } from './lastTimer';
+import { clientOf, lastTimerIsOnlyEntry, lastTimerProject, relativeDay, resumeLabelKey } from './lastTimer';
 import {
     accelerator,
     assignShortcut,
@@ -632,7 +632,6 @@ watch(activeEntry, (entry) => {
 watch([intlLocale, toggleHint], () => updateTray());
 
 const confirmNewDay = ref(false);
-const newDayToday = ref(''); // "today" as of when the dialog opened: what {when} is counted from
 
 // Clicking ▶ on an entry from an earlier day starts a new timer today
 // (startFreshToday), so the button says so instead of "Resume" (#361). Reading
@@ -665,20 +664,18 @@ const resumeLast = () => {
     const last = lastTimer.value;
     if (!last || running.value) return;
     if (last.date !== todayStr()) {
-        newDayToday.value = todayStr();
         confirmNewDay.value = true; // don't silently back-date onto an old entry
         return;
     }
     act(() => showEntry(api.startTimer({ project_id: last.project_id, entry_id: last.entry_id })));
 };
 
-// "Resume the old timer from **3 days ago** …": the sentence is translated
-// whole, then cut around {when} so only that part is bold, without v-html.
-const WHEN_MARK = '\u2063';
-const newDayQuestion = computed(() => {
+// "Last timer", and from which day when that is not today.
+const lastTimerHeading = computed(() => {
+    void now.value;
     const last = lastTimer.value;
-    const [before, after] = splitAround(t('newDay.question', { when: WHEN_MARK }), WHEN_MARK);
-    return { before, when: last ? relativeDay(last.date, newDayToday.value, intlLocale.value) : '', after };
+    const today = todayStr();
+    return last && last.date !== today ? `${t('timer.lastActive')} · ${relativeDay(last.date, today, intlLocale.value)}` : t('timer.lastActive');
 });
 
 // Restart the old entry itself, on its own day — what Resume does for today's.
@@ -1993,8 +1990,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
         </div>
 
         <!-- one-click resume of the last managed timer when nothing runs -->
-        <button v-if="showLastTimer && lastTimer" class="running-elsewhere resume-last" @click="resumeLast">
-            <span class="resume-label">{{ t('timer.lastActive') }}</span>
+        <button v-if="showLastTimer && lastTimer" class="running-elsewhere resume-last" :title="t(lastTimerLabelKey)" @click="resumeLast">
+            <span class="resume-label">{{ lastTimerHeading }}</span>
             <span class="re-divider resume-divider"></span>
             <span class="resume-row">
                 <!-- the work reads like an entry row: client / project, then the task set apart -->
@@ -2004,7 +2001,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                         >{{ lastTimer.project }}<span v-if="lastTimer.task" class="entry-task" :class="{ lone: !lastTimer.project }">{{ lastTimer.task }}</span></span
                     >
                 </span>
-                <span class="resume-action">▶ {{ t(lastTimerLabelKey) }}</span>
+                <span class="resume-action" role="img" :aria-label="t(lastTimerLabelKey)">▶</span>
             </span>
         </button>
 
@@ -2032,7 +2029,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             <p v-if="sheet?.week_locked" class="muted locked-note">{{ t('entry.weekLocked') }}</p>
 
             <div v-if="!dayEntries.length && !loading" class="empty" :class="{ raised: runningElsewhere || showLastTimer }">
-                <button class="btn-outline" @click="openForm()">{{ isToday ? t('timer.startTimer') : t('timer.addEntry') }}</button>
+                <button class="btn-outline" @click="openForm()">{{ isToday ? t('footer.newTimer') : t('timer.addEntry') }}</button>
             </div>
 
             <div v-for="entry in dayEntries" :key="entry.id" class="entry" :class="{ running: entry.timer_started_at, flash: entry.id === flashId }" :data-entry="entry.id">
@@ -2101,18 +2098,16 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
         <div v-if="confirmNewDay" class="sheet-overlay" @click.self="confirmNewDay = false">
             <div class="sheet new-day">
                 <button class="sheet-close" :title="t('common.close')" :aria-label="t('common.close')" @click="confirmNewDay = false">×</button>
-                <p class="new-day-question">
-                    {{ newDayQuestion.before }}<strong>{{ newDayQuestion.when }}</strong>{{ newDayQuestion.after }}
-                </p>
+                <p class="new-day-head">{{ lastTimerHeading }}</p>
                 <div v-if="lastTimer" class="entry-text new-day-work">
                     <span v-if="lastTimer.client" class="entry-client">{{ lastTimer.client }}</span>
                     <span v-full-text="lastTimerProject(lastTimer)" class="entry-project clamp2"
                         >{{ lastTimer.project }}<span v-if="lastTimer.task" class="entry-task" :class="{ lone: !lastTimer.project }">{{ lastTimer.task }}</span></span
                     >
                 </div>
-                <div class="sheet-actions">
-                    <button class="btn-outline" @click="resumeOldTimer">{{ t('newDay.resumeOld') }}</button>
-                    <button class="btn-primary" @click="startFreshToday">{{ t('newDay.confirm') }}</button>
+                <div class="new-day-actions">
+                    <button @click="resumeOldTimer">{{ t('newDay.resumeOld') }}</button>
+                    <button class="new-day-start" @click="startFreshToday">▶ {{ t('newDay.confirm') }}</button>
                 </div>
             </div>
         </div>
@@ -2204,10 +2199,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                     {{ formPresetSaved ? `★ ${t('presets.saved')}` : `☆ ${t('presets.save')}` }}
                 </button>
                 <div class="sheet-row">
-                    <input ref="dateEl" v-model="form.date" type="date" class="sheet-date" />
-                    <button type="button" class="link sheet-today" tabindex="-1" :disabled="form.date === todayStr()" @click="form.date = todayStr()">
-                        {{ t('header.today') }}
-                    </button>
+                    <div class="sheet-date-field">
+                        <input ref="dateEl" v-model="form.date" type="date" class="sheet-date" />
+                        <button v-if="form.date !== todayStr()" type="button" class="sheet-today" tabindex="-1" @click="form.date = todayStr()">{{ t('header.today') }}</button>
+                    </div>
                     <span v-if="editingEntry?.timer_started_at" class="sheet-dot" :title="t('form.timerRunning')"></span>
                     <input ref="durationEl" v-model="form.duration" class="duration" :class="{ live: editingEntry?.timer_started_at }" placeholder="0:00" />
                 </div>
@@ -2766,24 +2761,60 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     gap: 8px;
     min-width: 0;
 }
-.resume-last .resume-action {
-    color: var(--accent);
-    font-weight: 600;
-    white-space: nowrap;
-    flex-shrink: 0;
+.resume-action {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-size: 13px;
 }
 .resume-last .entry-text {
     text-align: left;
 }
-.new-day {
+/* An earlier day's timer: its details, with the two ways to go on attached below. */
+.sheet.new-day {
     position: relative;
+    padding: 0;
+    gap: 0;
+    overflow: hidden;
 }
-.new-day-question {
-    padding-right: 20px; /* clear of the × */
-    line-height: 1.4;
+.new-day-head {
+    padding: 12px 40px 0 16px;
+    color: var(--muted);
+    font-size: 11px;
 }
 .new-day-work {
-    margin-bottom: 6px;
+    padding: 6px 16px 16px;
+}
+.new-day-actions {
+    display: flex;
+    border-top: 1px solid var(--border);
+}
+.new-day-actions button {
+    flex: 1;
+    min-height: 46px;
+    padding: 8px 12px;
+    text-align: center;
+    font-weight: 600;
+}
+.new-day-actions button:hover {
+    background: var(--accent-soft);
+}
+.new-day-actions .new-day-start {
+    background: var(--accent);
+    color: #fff;
+}
+.new-day-actions .new-day-start:hover {
+    background: var(--header-from);
+}
+.new-day-actions button:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: -4px;
 }
 .sheet-close {
     position: absolute;
@@ -3042,13 +3073,39 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     flex: 1;
     font-size: 12px;
 }
-.sheet-today {
-    flex: none;
-    font-size: 12px;
+/* the date, with a way back to today inside the field, before the calendar icon */
+.sheet-date-field {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-width: 0;
 }
-.sheet-today:disabled {
-    color: var(--muted);
-    cursor: default;
+.sheet-date-field .sheet-date {
+    height: 52px;
+    min-width: 0;
+}
+.sheet-today {
+    position: absolute;
+    top: 50%;
+    right: 40px;
+    transform: translateY(-50%);
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.sheet-today:hover {
+    background: var(--accent);
+    color: #fff;
+}
+/* Safari's engine draws no calendar icon in the field */
+@supports (font: -apple-system-body) {
+    .sheet-today {
+        right: 10px;
+    }
 }
 .sheet-notes {
     resize: none;
