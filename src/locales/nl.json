@@ -50,13 +50,12 @@
     },
     "timer": {
         "resume": "Hervatten",
-        "startNew": "Nieuwe timer starten",
+        "startNew": "Nieuwe starten",
         "runningSince": "Timer loopt sinds {date}",
         "stop": "Stoppen",
         "startHint": "Starten (stopt andere timers)",
-        "startTimer": "Starten",
         "addEntry": "Nieuwe registratie",
-        "lastActive": "Laatste timer",
+        "lastActive": "Laatst gelopen timer",
         "waiting": "{time} wachten op agent",
         "waitingNow": "wacht op agent…"
     },
@@ -70,7 +69,6 @@
     },
     "newDay": {
         "confirm": "Vandaag starten",
-        "question": "De oude timer van {when} hervatten of vandaag een nieuwe timer starten?",
         "resumeOld": "Oude timer hervatten"
     },
     "idle": {

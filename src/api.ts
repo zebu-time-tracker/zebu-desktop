@@ -322,7 +322,8 @@ export const api = {
         }
     },
     summary: () => request<Summary>('GET', '/summary?banked=1'),
-    startTimer: (payload: { project_id: string; task_id?: string | null; notes?: string | null; entry_id?: string }) =>
+    /** An earlier day's entry is only resumed on its own day with `keep_date`; without it the server starts a fresh one today. */
+    startTimer: (payload: { project_id: string; task_id?: string | null; notes?: string | null; entry_id?: string; keep_date?: boolean }) =>
         request<{ entry: Entry }>('POST', '/timer/start', payload),
     stopTimer: () => request<{ ok: boolean }>('POST', '/timer/stop'),
     /** Input seen while a timer runs; the server turns a long enough silence before it into an idle gap. */

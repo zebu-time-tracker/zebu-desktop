@@ -50,13 +50,12 @@
     },
     "timer": {
         "resume": "Resume",
-        "startNew": "Start new timer",
+        "startNew": "Start new",
         "runningSince": "Timer running since {date}",
         "stop": "Stop",
         "startHint": "Start (stops any other timer)",
-        "startTimer": "Start",
         "addEntry": "Add new entry",
-        "lastActive": "Last timer",
+        "lastActive": "Last running timer",
         "waiting": "{time} waiting on agent",
         "waitingNow": "waiting for agent…"
     },
@@ -70,7 +69,6 @@
     },
     "newDay": {
         "confirm": "Start today",
-        "question": "Resume the old timer from {when} or start a new timer today?",
         "resumeOld": "Resume old timer"
     },
     "idle": {

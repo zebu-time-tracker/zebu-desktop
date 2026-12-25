@@ -50,13 +50,12 @@
     },
     "timer": {
         "resume": "Reanudar",
-        "startNew": "Iniciar nuevo temporizador",
+        "startNew": "Empezar otro",
         "runningSince": "Temporizador activo desde el {date}",
         "stop": "Detener",
         "startHint": "Iniciar (detiene otros temporizadores)",
-        "startTimer": "Iniciar",
         "addEntry": "Nueva entrada",
-        "lastActive": "Último temporizador",
+        "lastActive": "Último temporizador activo",
         "waiting": "{time} esperando al agente",
         "waitingNow": "esperando al agente…"
     },
@@ -70,7 +69,6 @@
     },
     "newDay": {
         "confirm": "Iniciar hoy",
-        "question": "¿Reanudar el temporizador anterior de {when} o iniciar uno nuevo hoy?",
         "resumeOld": "Reanudar el anterior"
     },
     "idle": {
