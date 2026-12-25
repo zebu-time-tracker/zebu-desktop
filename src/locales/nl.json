@@ -50,12 +50,12 @@
     },
     "timer": {
         "resume": "Hervatten",
-        "startNew": "Nieuwe timer starten",
+        "startNew": "Nieuwe starten",
         "runningSince": "Timer loopt sinds {date}",
         "stop": "Stoppen",
         "startHint": "Starten (stopt andere timers)",
         "addEntry": "Nieuwe registratie",
-        "lastActive": "Laatste timer",
+        "lastActive": "Laatst gelopen timer",
         "waiting": "{time} wachten op agent",
         "waitingNow": "wacht op agent…"
     },

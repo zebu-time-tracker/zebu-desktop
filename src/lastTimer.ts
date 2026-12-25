@@ -25,13 +25,6 @@ export const lastTimerIsOnlyEntry = (last: { entry_id: string; date: string }, d
 /** The line under the client: "Project, Task", leaving out whichever part is missing. */
 export const lastTimerProject = (last: Pick<LastTimerWork, 'project' | 'task'>): string => [last.project, last.task].filter(Boolean).join(', ');
 
-/**
- * The same day resumes the entry; an earlier one starts a new timer today, so
- * "Resume" would promise the wrong thing (the extension's board #361).
- */
-export const resumeLabelKey = (date: string, today: string): 'timer.resume' | 'timer.startNew' =>
-    date === today ? 'timer.resume' : 'timer.startNew';
-
 const dayNumber = (date: string): number => {
     const [y, m, d] = date.split('-').map(Number);
     return Date.UTC(y, m - 1, d) / 86_400_000;

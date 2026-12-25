@@ -50,12 +50,12 @@
     },
     "timer": {
         "resume": "Riprendi",
-        "startNew": "Avvia nuovo timer",
+        "startNew": "Avvia nuovo",
         "runningSince": "Timer attivo dal {date}",
         "stop": "Ferma",
         "startHint": "Avvia (ferma gli altri timer)",
         "addEntry": "Nuova voce",
-        "lastActive": "Ultimo timer",
+        "lastActive": "Ultimo timer attivo",
         "waiting": "{time} in attesa dell’agente",
         "waitingNow": "in attesa dell’agente…"
     },

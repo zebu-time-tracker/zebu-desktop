@@ -50,12 +50,12 @@
     },
     "timer": {
         "resume": "Reanudar",
-        "startNew": "Iniciar nuevo temporizador",
+        "startNew": "Empezar otro",
         "runningSince": "Temporizador activo desde el {date}",
         "stop": "Detener",
         "startHint": "Iniciar (detiene otros temporizadores)",
         "addEntry": "Nueva entrada",
-        "lastActive": "Último temporizador",
+        "lastActive": "Último temporizador activo",
         "waiting": "{time} esperando al agente",
         "waitingNow": "esperando al agente…"
     },

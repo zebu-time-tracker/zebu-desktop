@@ -50,12 +50,12 @@
     },
     "timer": {
         "resume": "Wznów",
-        "startNew": "Uruchom nowy stoper",
+        "startNew": "Zacznij nowy",
         "runningSince": "Stoper działa od {date}",
         "stop": "Zatrzymaj",
         "startHint": "Start (zatrzymuje inne stopery)",
         "addEntry": "Nowy wpis",
-        "lastActive": "Ostatni timer",
+        "lastActive": "Ostatnio uruchomiony timer",
         "waiting": "{time} oczekiwania na agenta",
         "waitingNow": "oczekiwanie na agenta…"
     },

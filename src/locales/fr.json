@@ -50,12 +50,12 @@
     },
     "timer": {
         "resume": "Reprendre",
-        "startNew": "Démarrer un nouveau minuteur",
+        "startNew": "Nouveau minuteur",
         "runningSince": "Minuteur en cours depuis le {date}",
         "stop": "Arrêter",
         "startHint": "Démarrer (arrête tout autre minuteur)",
         "addEntry": "Nouvelle entrée",
-        "lastActive": "Dernier minuteur",
+        "lastActive": "Dernier minuteur actif",
         "waiting": "{time} d’attente de l’agent",
         "waitingNow": "en attente de l’agent…"
     },

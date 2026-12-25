@@ -50,12 +50,12 @@
     },
     "timer": {
         "resume": "다시 시작",
-        "startNew": "새 타이머 시작",
+        "startNew": "새로 시작",
         "runningSince": "{date}부터 타이머 실행 중",
         "stop": "정지",
         "startHint": "시작 (다른 타이머는 정지)",
         "addEntry": "새 항목",
-        "lastActive": "마지막 타이머",
+        "lastActive": "마지막으로 실행한 타이머",
         "waiting": "에이전트 대기 {time}",
         "waitingNow": "에이전트 대기 중…"
     },

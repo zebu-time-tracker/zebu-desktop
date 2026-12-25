@@ -50,12 +50,12 @@
     },
     "timer": {
         "resume": "Fortsetzen",
-        "startNew": "Neuen Timer starten",
+        "startNew": "Neuen starten",
         "runningSince": "Timer läuft seit {date}",
         "stop": "Stopp",
         "startHint": "Starten (stoppt andere Timer)",
         "addEntry": "Neuer Eintrag",
-        "lastActive": "Letzter Timer",
+        "lastActive": "Zuletzt gelaufener Timer",
         "waiting": "{time} Wartezeit auf Agenten",
         "waitingNow": "wartet auf Agenten…"
     },

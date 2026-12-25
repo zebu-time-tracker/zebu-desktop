@@ -38,7 +38,7 @@ import {
     type Preset,
     type PresetRow,
 } from './presets';
-import { clientOf, lastTimerIsOnlyEntry, lastTimerProject, relativeDay, resumeLabelKey } from './lastTimer';
+import { clientOf, lastTimerIsOnlyEntry, lastTimerProject, relativeDay } from './lastTimer';
 import {
     accelerator,
     assignShortcut,
@@ -624,7 +624,7 @@ const rememberTimer = (e: Entry) => {
 // The entry the pill shows is also the one Resume offers — the same answer, so
 // the two cannot point at different work. This also flips the menubar pill as
 // soon as the first timesheet loads. (Resume still refuses to back-date onto an
-// older day: see resumeLast.)
+// older day unasked: the card offers both.)
 watch(activeEntry, (entry) => {
     if (entry) rememberTimer(entry);
     updateTray();
@@ -632,16 +632,6 @@ watch(activeEntry, (entry) => {
 
 // a language switch re-renders the tray tooltip right away, and so does rebinding the hotkey it names
 watch([intlLocale, toggleHint], () => updateTray());
-
-const confirmNewDay = ref(false);
-
-// Clicking ▶ on an entry from an earlier day starts a new timer today
-// (startFreshToday), so the button says so instead of "Resume" (#361). Reading
-// `now` re-checks the date on each tick, so an open popover relabels at midnight.
-const lastTimerLabelKey = computed(() => {
-    void now.value;
-    return lastTimer.value ? resumeLabelKey(lastTimer.value.date, todayStr()) : 'timer.resume';
-});
 
 /**
  * Starting or resuming a timer jumps to the entry's day (today, for a fresh
@@ -662,17 +652,12 @@ const flashEntry = (id: string) => {
     nextTick(() => document.querySelector(`[data-entry="${id}"]`)?.scrollIntoView({ block: 'nearest' }));
 };
 
-const resumeLast = () => {
-    const last = lastTimer.value;
-    if (!last || running.value) return;
-    if (last.date !== todayStr()) {
-        confirmNewDay.value = true; // don't silently back-date onto an old entry
-        return;
-    }
-    act(() => showEntry(api.startTimer({ project_id: last.project_id, entry_id: last.entry_id })));
-};
-
-// "Last timer", and from which day when that is not today.
+// "Last running timer", and from which day when that is not today.
+/** Today's timer offers Resume and Start new; an earlier day's, Resume old timer and Start today. */
+const lastTimerIsToday = computed(() => {
+    void now.value; // re-checked on each tick, so an open popover relabels at midnight
+    return lastTimer.value?.date === todayStr();
+});
 const lastTimerHeading = computed(() => {
     void now.value;
     const last = lastTimer.value;
@@ -681,16 +666,14 @@ const lastTimerHeading = computed(() => {
 });
 
 // Restart the old entry itself, on its own day — what Resume does for today's.
-const resumeOldTimer = () => {
+const resumeLastTimer = () => {
     const last = lastTimer.value;
-    confirmNewDay.value = false;
     if (!last) return;
-    act(() => showEntry(api.startTimer({ project_id: last.project_id, entry_id: last.entry_id })));
+    act(() => showEntry(api.startTimer({ project_id: last.project_id, entry_id: last.entry_id, keep_date: true })));
 };
 
-const startFreshToday = () => {
+const startLastTimerAgain = () => {
     const last = lastTimer.value;
-    confirmNewDay.value = false;
     if (!last) return;
     act(() => showEntry(api.startTimer({ project_id: last.project_id, task_id: last.task_id, notes: last.notes })));
 };
@@ -1755,7 +1738,7 @@ watch(settingsTab, () => (recording.value = null));
 
 const offer = ref<ShortcutOffer | null>(null);
 /** The card waits its turn behind anything else that has the window: a sheet, the update prompt. */
-const offerShown = computed(() => !!offer.value && !formOpen.value && !updatePromptOpen.value && !confirmNewDay.value);
+const offerShown = computed(() => !!offer.value && !formOpen.value && !updatePromptOpen.value);
 /** Whether "Turn on" has anything to bind. */
 const offerHasWork = computed(() => !!offer.value && offer.value.actions.some((action) => offer.value?.draft[action]));
 
@@ -1829,7 +1812,6 @@ const clearOverlays = (stash: boolean) => {
     formOpen.value = false;
     editingEntry.value = null;
     settingsOpen.value = false;
-    confirmNewDay.value = false;
     recording.value = null;
     closePresets();
 };
@@ -1991,21 +1973,25 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             <button class="week-nav" @click="shiftWeek(1)">›</button>
         </div>
 
-        <!-- one-click resume of the last managed timer when nothing runs -->
-        <button v-if="showLastTimer && lastTimer" class="running-elsewhere resume-last" :title="t(lastTimerLabelKey)" @click="resumeLast">
-            <span class="resume-label">{{ lastTimerHeading }}</span>
-            <span class="re-divider resume-divider"></span>
-            <span class="resume-row">
+        <!-- the last managed timer when nothing runs: go on with it, or start the same work afresh -->
+        <section v-if="showLastTimer && lastTimer" class="last-timer">
+            <p class="last-timer-head">{{ lastTimerHeading }}</p>
+            <div class="last-timer-work">
                 <!-- the work reads like an entry row: client / project, then the task set apart -->
-                <span class="entry-text">
+                <div class="entry-text">
                     <span v-if="lastTimer.client" class="entry-client">{{ lastTimer.client }}</span>
                     <span v-full-text="lastTimerProject(lastTimer)" class="entry-project clamp2"
                         >{{ lastTimer.project }}<span v-if="lastTimer.task" class="entry-task" :class="{ lone: !lastTimer.project }">{{ lastTimer.task }}</span></span
                     >
-                </span>
-                <span class="resume-action" role="img" :aria-label="t(lastTimerLabelKey)">▶</span>
-            </span>
-        </button>
+                </div>
+                <span v-if="lastTimer.minutes != null" class="last-timer-time">{{ formatMinutes(lastTimer.minutes) }}</span>
+            </div>
+            <div class="last-timer-actions">
+                <!-- green is the likelier one: going on with today's timer, or starting an earlier day's afresh -->
+                <button :class="{ 'last-timer-main': lastTimerIsToday }" @click="resumeLastTimer">{{ lastTimerIsToday ? `▶ ${t('timer.resume')}` : t('newDay.resumeOld') }}</button>
+                <button :class="{ 'last-timer-main': !lastTimerIsToday }" @click="startLastTimerAgain">{{ lastTimerIsToday ? t('timer.startNew') : `▶ ${t('newDay.confirm')}` }}</button>
+            </div>
+        </section>
 
         <!-- a timer running on a different day than the one shown: pinned
              above the list so it neither scrolls nor pushes content around -->
@@ -2095,27 +2081,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                 <span v-if="entry.locked" class="entry-lock" :title="t('entry.invoiced')">🔒</span>
             </div>
         </main>
-
-        <!-- an entry from an earlier day: resume it where it is, or start today -->
-        <div v-if="confirmNewDay" class="sheet-overlay" @click.self="confirmNewDay = false">
-            <div class="sheet new-day">
-                <button class="sheet-close" :title="t('common.close')" :aria-label="t('common.close')" @click="confirmNewDay = false">×</button>
-                <p class="new-day-head">{{ lastTimerHeading }}</p>
-                <div v-if="lastTimer" class="new-day-work">
-                    <div class="entry-text">
-                        <span v-if="lastTimer.client" class="entry-client">{{ lastTimer.client }}</span>
-                        <span v-full-text="lastTimerProject(lastTimer)" class="entry-project clamp2"
-                            >{{ lastTimer.project }}<span v-if="lastTimer.task" class="entry-task" :class="{ lone: !lastTimer.project }">{{ lastTimer.task }}</span></span
-                        >
-                    </div>
-                    <span v-if="lastTimer.minutes != null" class="new-day-time">{{ formatMinutes(lastTimer.minutes) }}</span>
-                </div>
-                <div class="new-day-actions">
-                    <button @click="resumeOldTimer">{{ t('newDay.resumeOld') }}</button>
-                    <button class="new-day-start" @click="startFreshToday">▶ {{ t('newDay.confirm') }}</button>
-                </div>
-            </div>
-        </div>
 
         <!-- a newer release is available -->
         <div v-if="updatePromptOpen" class="sheet-overlay" @click.self="dismissUpdate">
@@ -2742,91 +2707,58 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 .running-elsewhere:hover {
     background: rgba(22, 163, 74, 0.3);
 }
-.resume-last {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 6px;
-    padding: 8px 12px 10px;
-    background: var(--bg-raised);
-    border-color: var(--border);
-}
-.resume-label {
-    align-self: center;
-    color: var(--muted);
-    font-size: 10px;
-    line-height: 1.2;
-}
-.resume-divider {
-    border-top-color: var(--border);
-    margin: 0 -12px;
-}
-.resume-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-}
-.resume-action {
+/* The last timer, as a card: what it was and its time, with the two ways to go on attached below. */
+.last-timer {
     flex: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    background: var(--accent);
-    color: #fff;
-    font-size: 13px;
-}
-.resume-last .entry-text {
-    text-align: left;
-}
-/* An earlier day's timer: its details, with the two ways to go on attached below. */
-.sheet.new-day {
-    position: relative;
-    padding: 0;
-    gap: 0;
+    margin: 10px 10px 0;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg-raised);
     overflow: hidden;
 }
-.new-day-head {
-    padding: 12px 40px 0 16px;
+.last-timer-head {
+    padding: 8px 12px 0;
     color: var(--muted);
     font-size: 11px;
 }
-.new-day-work {
+.last-timer-work {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 6px 16px 16px;
+    padding: 4px 12px 10px;
+    font-size: 13px;
 }
-.new-day-time {
+.last-timer-time {
     flex: none;
     font-size: 15px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
 }
-.new-day-actions {
+.last-timer-actions {
     display: flex;
     border-top: 1px solid var(--border);
 }
-.new-day-actions button {
+.last-timer-actions button {
     flex: 1;
-    min-height: 46px;
-    padding: 8px 12px;
+    min-height: 38px;
+    padding: 6px 12px;
     text-align: center;
     font-weight: 600;
 }
-.new-day-actions button:hover {
+.last-timer-actions button:hover {
     background: var(--accent-soft);
 }
-.new-day-actions .new-day-start {
+.last-timer-actions .last-timer-main {
     background: var(--accent);
     color: #fff;
 }
-.new-day-actions .new-day-start:hover {
+.last-timer-actions .last-timer-main:hover {
     background: var(--header-from);
 }
-.new-day-actions button:focus-visible {
+.last-timer-actions button:disabled {
+    opacity: 0.6;
+}
+.last-timer-actions button:focus-visible {
     outline: 2px solid var(--text);
     outline-offset: -4px;
 }
@@ -2847,10 +2779,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 .sheet-close:hover {
     color: var(--text);
     background: var(--bg-hover, rgba(127, 127, 127, 0.15));
-}
-.resume-last:hover {
-    border-color: var(--accent);
-    background: var(--accent-soft);
 }
 .running-elsewhere:hover .running-elsewhere-jump {
     opacity: 0.75;
