@@ -577,6 +577,7 @@ interface LastTimer {
     task: string | null;
     client?: string | null; // absent on a timer remembered before board #411
     date: string;
+    minutes?: number; // absent on a timer remembered before the time was kept
     workspace?: string; // the timer only means something on the workspace it came from
 }
 const lastTimer = ref<LastTimer | null>(null);
@@ -611,6 +612,7 @@ const rememberTimer = (e: Entry) => {
         task: e.task,
         client: clientOf(sheet.value?.projects, e.project_id) ?? prior ?? null,
         date: e.date,
+        minutes: e.minutes,
         workspace: auth.workspace,
     };
     try {
@@ -2099,11 +2101,14 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             <div class="sheet new-day">
                 <button class="sheet-close" :title="t('common.close')" :aria-label="t('common.close')" @click="confirmNewDay = false">×</button>
                 <p class="new-day-head">{{ lastTimerHeading }}</p>
-                <div v-if="lastTimer" class="entry-text new-day-work">
-                    <span v-if="lastTimer.client" class="entry-client">{{ lastTimer.client }}</span>
-                    <span v-full-text="lastTimerProject(lastTimer)" class="entry-project clamp2"
-                        >{{ lastTimer.project }}<span v-if="lastTimer.task" class="entry-task" :class="{ lone: !lastTimer.project }">{{ lastTimer.task }}</span></span
-                    >
+                <div v-if="lastTimer" class="new-day-work">
+                    <div class="entry-text">
+                        <span v-if="lastTimer.client" class="entry-client">{{ lastTimer.client }}</span>
+                        <span v-full-text="lastTimerProject(lastTimer)" class="entry-project clamp2"
+                            >{{ lastTimer.project }}<span v-if="lastTimer.task" class="entry-task" :class="{ lone: !lastTimer.project }">{{ lastTimer.task }}</span></span
+                        >
+                    </div>
+                    <span v-if="lastTimer.minutes != null" class="new-day-time">{{ formatMinutes(lastTimer.minutes) }}</span>
                 </div>
                 <div class="new-day-actions">
                     <button @click="resumeOldTimer">{{ t('newDay.resumeOld') }}</button>
@@ -2789,7 +2794,16 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     font-size: 11px;
 }
 .new-day-work {
+    display: flex;
+    align-items: center;
+    gap: 12px;
     padding: 6px 16px 16px;
+}
+.new-day-time {
+    flex: none;
+    font-size: 15px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
 }
 .new-day-actions {
     display: flex;
