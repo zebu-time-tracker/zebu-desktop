@@ -151,6 +151,12 @@
         "openDashboard": "Dashboard openen",
         "disconnect": "Dit apparaat loskoppelen",
         "quit": "Zebu afsluiten",
+        "menuShowZebu": "Zebu tonen",
+        "menuHideZebu": "Zebu verbergen",
+        "menuShowInsights": "Insights tonen",
+        "menuHideInsights": "Insights verbergen",
+        "menuStartTimer": "Timer starten",
+        "menuStopTimer": "Timer stoppen",
         "live": "Live-updates"
     },
     "update": {

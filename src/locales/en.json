@@ -151,6 +151,12 @@
         "openDashboard": "Open dashboard",
         "disconnect": "Disconnect this device",
         "quit": "Quit Zebu",
+        "menuShowZebu": "Show Zebu",
+        "menuHideZebu": "Hide Zebu",
+        "menuShowInsights": "Show Insights",
+        "menuHideInsights": "Hide Insights",
+        "menuStartTimer": "Start the timer",
+        "menuStopTimer": "Stop the timer",
         "live": "Live updates"
     },
     "update": {

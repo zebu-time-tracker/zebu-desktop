@@ -151,6 +151,12 @@
         "openDashboard": "대시보드 열기",
         "disconnect": "이 기기 연결 해제",
         "quit": "Zebu 종료",
+        "menuShowZebu": "Zebu 표시",
+        "menuHideZebu": "Zebu 숨기기",
+        "menuShowInsights": "인사이트 표시",
+        "menuHideInsights": "인사이트 숨기기",
+        "menuStartTimer": "타이머 시작",
+        "menuStopTimer": "타이머 정지",
         "live": "실시간 업데이트"
     },
     "update": {

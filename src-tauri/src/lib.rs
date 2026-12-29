@@ -47,17 +47,52 @@ fn label(action: &str, fallback: &str) -> String {
     LABELS.lock().ok().and_then(|l| l.as_ref()?.get(action).cloned()).unwrap_or_else(|| fallback.to_string())
 }
 
+/// Whether the popover is up, for the menu line that shows or hides it.
+static POPOVER_SHOWN: AtomicBool = AtomicBool::new(false);
+
+/// What a toggle's menu line says now: the label's key, and the English for
+/// it until the frontend has read its locale.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn toggle_line(id: &str, popover: bool, insights: bool, running: bool) -> Option<(&'static str, &'static str)> {
+    let (on, off_line, on_line) = match id {
+        "togglePopover" => (popover, ("showPopover", "Show Zebu"), ("hidePopover", "Hide Zebu")),
+        "toggleInsights" => (insights, ("showInsights", "Show Insights"), ("hideInsights", "Hide Insights")),
+        "toggleTimer" => (running, ("startTimer", "Start the timer"), ("stopTimer", "Stop the timer")),
+        _ => return None,
+    };
+    Some(if on { on_line } else { off_line })
+}
+
+/// Make the toggles in the Linux tray menu say what they will do. A no-op
+/// elsewhere, where there is no menu.
+fn refresh_menu() {
+    #[cfg(target_os = "linux")]
+    {
+        let popover = POPOVER_SHOWN.load(Ordering::SeqCst);
+        let running = TRAY_FRAME.lock().map(|f| f.as_ref().is_some_and(|f| f.running)).unwrap_or(false);
+        for (id, item) in TRAY_MENU.get().into_iter().flatten() {
+            if let Some((key, fallback)) = toggle_line(id, popover, insights_wanted(), running) {
+                let text = label(key, fallback);
+                if item.text().ok().as_deref() != Some(text.as_str()) {
+                    let _ = item.set_text(text);
+                }
+            }
+        }
+    }
+}
+
 #[tauri::command]
 fn set_labels(labels: HashMap<String, String>) {
     #[cfg(target_os = "linux")]
     for (id, item) in TRAY_MENU.get().into_iter().flatten() {
-        if let Some(text) = labels.get(*id) {
+        if let Some(text) = labels.get(*id).filter(|_| toggle_line(id, false, false, false).is_none()) {
             let _ = item.set_text(text);
         }
     }
     if let Ok(mut l) = LABELS.lock() {
         *l = Some(labels);
     }
+    refresh_menu();
 }
 
 /// Who brings new versions: "app" (the updater plugin, everywhere but a Linux
@@ -94,8 +129,16 @@ fn idle_seconds() -> u64 {
 /// window off the screen's right edge nor knows about the taskbar, which is
 /// where the notification area lives. See `popover_position`.
 fn anchor_popover(app: &tauri::AppHandle, window: &tauri::WebviewWindow) {
+    // On Linux the outer size of a window that has never been shown reads as its
+    // position, so the first popover was placed as if it had no width: off the
+    // display, and whatever was then measured from it landed on the next one.
+    // The popover has no frame, so the inner size is the same thing.
+    #[cfg(target_os = "linux")]
+    let size = window.inner_size();
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    let size = window.outer_size();
     #[cfg(not(target_os = "macos"))]
-    if let (Some(tray), Ok(size)) = (tray_anchor(app), window.outer_size()) {
+    if let (Some(tray), Ok(size)) = (tray_anchor(app), size) {
         let work = work_area(app, tray.x + tray.width / 2.0, tray.y + tray.height / 2.0);
         let (x, y) = popover_position(tray, (size.width as f64, size.height as f64), work);
         let _ = window.set_position(PhysicalPosition::new(x, y));
@@ -149,6 +192,8 @@ fn set_popover_visible(app: &tauri::AppHandle, window: &tauri::WebviewWindow, vi
     if was != visible {
         let _ = app.emit_to("main", "popover-visible", visible);
     }
+    POPOVER_SHOWN.store(visible, Ordering::SeqCst);
+    refresh_menu();
 }
 
 /// Show the popover hanging from the menubar icon.
@@ -162,7 +207,35 @@ fn show_popover(app: &tauri::AppHandle) {
     #[cfg(target_os = "linux")]
     let _ = window.set_skip_taskbar(linux::has_tray());
     set_popover_visible(app, &window, true);
+    #[cfg(not(target_os = "linux"))]
     let _ = window.set_focus();
+    #[cfg(target_os = "linux")]
+    present(app, window);
+}
+
+/// Bring the Linux window forward with the focus. `set_focus` asks without
+/// saying when, and GNOME answers that with a "Zebu is ready" notification
+/// instead; a click in the tray menu brings no time of its own, so ask the
+/// X server for one.
+#[cfg(target_os = "linux")]
+fn present(app: &tauri::AppHandle, window: tauri::WebviewWindow) {
+    use gtk::prelude::*;
+    // GTK is only to be touched from the main thread
+    let _ = app.run_on_main_thread(move || {
+        let Ok(gtk_window) = window.gtk_window() else {
+            return;
+        };
+        match gtk_window.window().and_then(|w| w.downcast::<gdkx11::X11Window>().ok()) {
+            Some(x11) => {
+                // without this the server's answer never arrives
+                let plain: &gdk::Window = x11.upcast_ref();
+                plain.set_events(plain.events() | gdk::EventMask::PROPERTY_CHANGE_MASK);
+                gtk_window.present_with_time(gdkx11::functions::x11_get_server_time(&x11));
+            }
+            // not under X: there is no time to ask for
+            None => gtk_window.present(),
+        }
+    });
 }
 
 /// Put the popover away. Every path that hides it goes through here, so the
@@ -550,6 +623,14 @@ fn prompt_pointer(anchor: ScreenRect, position: (f64, f64), size: (f64, f64), in
 /// The visible area of the display holding a point — the whole virtual desktop
 /// when no monitor can be identified, so nothing gets clamped away blindly.
 fn work_area(app: &tauri::AppHandle, x: f64, y: f64) -> ScreenRect {
+    // Everything here is in physical pixels, but on Linux the lookup goes to
+    // GDK, which takes logical ones. Unconverted, a point on a scaled display
+    // reads as one far to its right, often on the next display over.
+    #[cfg(target_os = "linux")]
+    let (x, y) = {
+        let scale = app.primary_monitor().ok().flatten().map_or(1.0, |m| m.scale_factor());
+        (x / scale, y / scale)
+    };
     let monitor = app
         .monitor_from_point(x, y)
         .ok()
@@ -620,7 +701,8 @@ fn panel_end(full: ScreenRect, work: ScreenRect) -> ScreenRect {
     let above = work.y - full.y;
     let below = (full.y + full.height) - (work.y + work.height);
     let y = if below > above { work.y + work.height } else { work.y };
-    ScreenRect { x: work.x + work.width, y, width: 0.0, height: 0.0 }
+    // the last pixel, not one past it: that one is the next display's
+    ScreenRect { x: work.x + work.width - 1.0, y, width: 1.0, height: 0.0 }
 }
 
 /// Size the prompt to its content, put it where it fits, and show it.
@@ -865,6 +947,7 @@ fn hide_insights(app: &tauri::AppHandle) {
         let _ = window.hide();
     }
     let _ = app.emit_to("main", "insights-visible", false);
+    refresh_menu();
 }
 
 /// Open the panel, building its window the first time and re-showing it after
@@ -873,6 +956,7 @@ fn hide_insights(app: &tauri::AppHandle) {
 /// watchdog covers a webview that never gets that far.
 fn show_insights(app: &tauri::AppHandle) {
     INSIGHTS_OPEN.store(true, Ordering::SeqCst);
+    refresh_menu();
     if app.get_webview_window(INSIGHTS_LABEL).is_some() {
         // reused window: it is already mounted, so tell it to reload and re-fit
         let _ = app.emit_to(INSIGHTS_LABEL, "insights-show", ());
@@ -1179,6 +1263,7 @@ fn refresh_tray(app: &tauri::AppHandle) {
     });
     if changed.unwrap_or(true) {
         paint_tray(app, &frame);
+        refresh_menu();
     }
 }
 
@@ -1647,10 +1732,10 @@ pub fn run() {
                 let line = |id: &'static str, text: &str| MenuItem::with_id(app, id, text, id != "status", None::<&str>).map(|item| (id, item));
                 let lines = vec![
                     line("status", "Zebu")?,
-                    line("toggleTimer", "Start or stop the timer")?,
+                    line("toggleTimer", "Start the timer")?,
                     line("newTimer", "Start a new timer")?,
-                    line("togglePopover", "Show or hide Zebu")?,
-                    line("toggleInsights", "Show or hide Insights")?,
+                    line("togglePopover", "Show Zebu")?,
+                    line("toggleInsights", "Show Insights")?,
                     line("quit", "Quit Zebu")?,
                 ];
                 let menu = Menu::new(app)?;
@@ -1880,6 +1965,26 @@ mod popover_place_tests {
         // a second display to the left of the main one, no panel at all
         let full = ScreenRect { x: 1280.0, y: 0.0, width: 1920.0, height: 1080.0 };
         assert_eq!(popover_position(panel_end(full, full), POPOVER, full), (3200.0 - 475.0, 0.0));
+    }
+
+    #[test]
+    fn a_toggle_in_the_menu_says_what_it_will_do() {
+        use super::toggle_line;
+        assert_eq!(toggle_line("togglePopover", false, true, true), Some(("showPopover", "Show Zebu")));
+        assert_eq!(toggle_line("togglePopover", true, false, false), Some(("hidePopover", "Hide Zebu")));
+        assert_eq!(toggle_line("toggleInsights", false, true, false), Some(("hideInsights", "Hide Insights")));
+        assert_eq!(toggle_line("toggleTimer", false, false, true), Some(("stopTimer", "Stop the timer")));
+        assert_eq!(toggle_line("newTimer", true, true, true), None);
+    }
+
+    #[test]
+    fn the_end_of_the_panel_is_on_its_own_display() {
+        // another display starts at x = 1920: an anchor there would be looked
+        // up on that one, and the popover would open on it
+        let full = ScreenRect { x: 0.0, y: 0.0, width: 1920.0, height: 1080.0 };
+        let work = ScreenRect { x: 0.0, y: 32.0, width: 1920.0, height: 1048.0 };
+        let end = panel_end(full, work);
+        assert!(end.x + end.width / 2.0 < full.x + full.width);
     }
 
     #[test]

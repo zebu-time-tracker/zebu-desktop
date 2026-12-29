@@ -151,6 +151,12 @@
         "openDashboard": "Ouvrir le tableau de bord",
         "disconnect": "Déconnecter cet appareil",
         "quit": "Quitter Zebu",
+        "menuShowZebu": "Afficher Zebu",
+        "menuHideZebu": "Masquer Zebu",
+        "menuShowInsights": "Afficher Insights",
+        "menuHideInsights": "Masquer Insights",
+        "menuStartTimer": "Démarrer le minuteur",
+        "menuStopTimer": "Arrêter le minuteur",
         "live": "Mises à jour en direct"
     },
     "update": {

@@ -1749,7 +1749,16 @@ onUnmounted(() => refusedUnlisten?.());
 // dialog in which a Wayland desktop asks about a hotkey.
 const sendLabels = () => {
     const labels = Object.fromEntries(SHORTCUT_ACTIONS.map((action) => [action, t(shortcutLabels[action])]));
-    return invoke('set_labels', { labels: { ...labels, quit: t('settings.quit') } }).catch(() => {});
+    // the tray menu names what a click will do, so it takes both halves of a toggle
+    const menu = {
+        showPopover: t('settings.menuShowZebu'),
+        hidePopover: t('settings.menuHideZebu'),
+        showInsights: t('settings.menuShowInsights'),
+        hideInsights: t('settings.menuHideInsights'),
+        startTimer: t('settings.menuStartTimer'),
+        stopTimer: t('settings.menuStopTimer'),
+    };
+    return invoke('set_labels', { labels: { ...labels, ...menu, quit: t('settings.quit') } }).catch(() => {});
 };
 watch(intlLocale, sendLabels);
 
