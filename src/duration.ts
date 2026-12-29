@@ -126,3 +126,15 @@ export function parseDuration(input: string): number | null {
 
     return null;
 }
+
+/**
+ * A length of time in the idle question: "44m", "2h", "63h 20m". Hours are
+ * never folded into days there, because the question is about removing exactly
+ * this much. The web app words it the same way.
+ */
+export function formatSpan(minutes: number, units: DurationUnits = DEFAULT_UNITS): string {
+    const total = Math.max(0, Math.round(minutes));
+    const hours = Math.floor(total / 60);
+    const rest = total % 60;
+    return [hours && `${hours}${units.hour}`, (rest || !hours) && `${rest}${units.minute}`].filter(Boolean).join(' ');
+}

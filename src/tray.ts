@@ -16,6 +16,8 @@ export interface TrayEntry {
     /** Localized tooltip with a literal `{time}` where the clock goes. */
     tooltip: string | null;
     agent_waiting: boolean;
+    /** Idle time is waiting for an answer: the pill turns amber until there is one. */
+    asking: boolean;
 }
 
 export interface TrayCandidate {
@@ -45,8 +47,11 @@ export const TIME_PLACEHOLDER = '{time}';
  * `hint` is a second line for the tooltip — the hotkey that presses the pill's
  * button — so the place the mouse goes to start and stop is also where the
  * keyboard way is learned (board #569).
+ *
+ * `question` is the idle question's title while one waits for an answer: it
+ * leads the tooltip and turns the pill amber.
  */
-export function trayEntry(entry: TrayCandidate | null, t: Translate, skewMs = 0, hint = ''): TrayEntry | null {
+export function trayEntry(entry: TrayCandidate | null, t: Translate, skewMs = 0, hint = '', question = ''): TrayEntry | null {
     if (!entry) return null;
     const running = entry.timer_started_at !== null;
     const started = running ? new Date(entry.timer_started_at as string).getTime() + skewMs : NaN;
@@ -54,7 +59,8 @@ export function trayEntry(entry: TrayCandidate | null, t: Translate, skewMs = 0,
     const status = detail
         ? t(running ? 'tray.tooltipRunning' : 'tray.tooltipStopped', { detail, time: TIME_PLACEHOLDER })
         : t('tray.tooltipIdle', { time: TIME_PLACEHOLDER });
-    const tooltip = hint ? `${status}\n${hint}` : status;
+    const told = question && running ? `${question}\n${status}` : status;
+    const tooltip = hint ? `${told}\n${hint}` : told;
     return {
         minutes: entry.minutes,
         // an unparseable start reads as a stopped entry rather than a frozen clock
@@ -62,5 +68,6 @@ export function trayEntry(entry: TrayCandidate | null, t: Translate, skewMs = 0,
         detail: detail || null,
         tooltip,
         agent_waiting: running && !!entry.agent_waiting,
+        asking: running && !!question,
     };
 }
