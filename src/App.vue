@@ -735,6 +735,13 @@ const idleAsk = shallowRef<IdleAsk | null>(null);
 let shownAsks: IdleAsk[] = [];
 /** The prompt was put away with its x: the question stands, and comes back when the popover is next opened or its total grows. */
 let idleLater = false;
+/**
+ * The question points at the running row, so nothing that puts itself up (the
+ * hotkeys offer, the update prompt) may cover the list. True from the moment
+ * the question is shown until the popover is next opened with none waiting,
+ * so an answer does not uncover them while the popover goes away.
+ */
+const listHeld = ref(false);
 let idleUnlisten: UnlistenFn | null = null;
 let idleChoiceUnlisten: UnlistenFn | null = null;
 let inputUnlisten: UnlistenFn | null = null;
@@ -836,6 +843,7 @@ const onReturn = (why = 'return') => {
 const presentIdlePrompt = async (ask: IdleAsk, again = false) => {
     idleAsk.value = ask;
     idleLater = false;
+    listHeld.value = true;
     shownAsks = [...shownAsks, ask].slice(-8);
     if (view.value !== 'main') view.value = 'main';
     // open the list first: the prompt hangs from the running row, which only
@@ -1812,8 +1820,10 @@ watch(settingsTab, () => (recording.value = null));
 // there.
 
 const offer = ref<ShortcutOffer | null>(null);
-/** The card waits its turn behind anything else that has the window: a sheet, the update prompt. */
-const offerShown = computed(() => !!offer.value && !formOpen.value && !updatePromptOpen.value);
+/** The update prompt waits for an idle question too, unless it was asked for in the settings. */
+const updatePromptShown = computed(() => updatePromptOpen.value && (!listHeld.value || settingsOpen.value));
+/** The card waits its turn behind anything else that has the window: a sheet, the update prompt, an idle question. */
+const offerShown = computed(() => !!offer.value && !formOpen.value && !updatePromptOpen.value && !listHeld.value);
 /** Whether "Turn on" has anything to bind. */
 const offerHasWork = computed(() => !!offer.value && offer.value.actions.some((action) => offer.value?.draft[action]));
 
@@ -1917,6 +1927,7 @@ const onPopoverVisible = (visible: boolean) => {
     }
     const away = hiddenAt ? Date.now() - hiddenAt : 0;
     hiddenAt = 0;
+    listHeld.value = !!idleAsk.value;
     settleAfterAbsence(away);
     // a question put away earlier is asked again when the timers are looked at
     // — unless it opened for something else (a shortcut, a Focus suggestion),
@@ -2172,7 +2183,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
         </main>
 
         <!-- a newer release is available -->
-        <div v-if="updatePromptOpen" class="sheet-overlay" @click.self="dismissUpdate">
+        <div v-if="updatePromptShown" class="sheet-overlay" @click.self="dismissUpdate">
             <div class="sheet">
                 <p class="sheet-title">{{ t('update.available', { version: updateVersion }) }}</p>
                 <p class="muted">
