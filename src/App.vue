@@ -583,6 +583,14 @@ interface LastTimer {
 const lastTimer = ref<LastTimer | null>(null);
 // The ▶ bar, unless the day on show lists only that timer's own entry (board #450).
 const showLastTimer = computed(() => !running.value && !!lastTimer.value && !lastTimerIsOnlyEntry(lastTimer.value, dayEntries.value, selectedDate.value));
+// The running timer in the last timer's place, so that stopping it swaps the
+// buttons rather than making a card appear. Like that card, it is left out when
+// the day lists nothing else; a timer on another day has its own banner.
+const runningCard = computed(() => {
+    const r = running.value;
+    if (!r || r.date !== selectedDate.value) return null;
+    return lastTimerIsOnlyEntry({ entry_id: r.id, date: r.date }, dayEntries.value, selectedDate.value) ? null : r;
+});
 const forgetLastTimer = () => {
     lastTimer.value = null;
     try {
@@ -1319,7 +1327,7 @@ watch(
 // `settingsOpen` is in there because that popout sets a floor under the
 // window's height while it is up, and gives it back on the way out;
 // `settingsTab` because its two tabs are not the same height.
-watch([sheet, lastTimer, showLastTimer, errorMessage, loading, intlLocale, settingsOpen, settingsTab, formOpen, formError, draftRestored, () => form.value.notes], fitPopover, { flush: 'post' });
+watch([sheet, lastTimer, showLastTimer, runningCard, errorMessage, loading, intlLocale, settingsOpen, settingsTab, formOpen, formError, draftRestored, () => form.value.notes], fitPopover, { flush: 'post' });
 
 // who's signed in + which build — shown in the settings popout
 const me = ref<{ name: string; email: string; broadcast?: unknown } | null>(null);
@@ -1990,6 +1998,23 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                 <!-- green is the likelier one: going on with today's timer, or starting an earlier day's afresh -->
                 <button :class="{ 'last-timer-main': lastTimerIsToday }" @click="resumeLastTimer">{{ lastTimerIsToday ? `▶ ${t('timer.resume')}` : t('newDay.resumeOld') }}</button>
                 <button :class="{ 'last-timer-main': !lastTimerIsToday }" @click="startLastTimerAgain">{{ lastTimerIsToday ? t('timer.startNew') : `▶ ${t('newDay.confirm')}` }}</button>
+            </div>
+        </section>
+
+        <!-- the same card while its timer runs -->
+        <section v-if="runningCard" class="last-timer is-running">
+            <p class="last-timer-head">{{ t('form.timerRunning') }}</p>
+            <div class="last-timer-work">
+                <div class="entry-text">
+                    <span v-if="projectOf(runningCard)?.client" class="entry-client">{{ projectOf(runningCard)!.client }}</span>
+                    <span v-full-text="lastTimerProject(runningCard)" class="entry-project clamp2"
+                        >{{ runningCard.project }}<span v-if="runningCard.task" class="entry-task" :class="{ lone: !runningCard.project }">{{ runningCard.task }}</span></span
+                    >
+                </div>
+                <span class="last-timer-time">{{ formatMinutes(elapsed(runningCard)) }}</span>
+            </div>
+            <div class="last-timer-actions">
+                <button @click="stopTimer">■ {{ t('timer.stop') }}</button>
             </div>
         </section>
 
@@ -2715,6 +2740,20 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     border-radius: 10px;
     background: var(--bg-raised);
     overflow: hidden;
+}
+/* The same card while its timer runs: nothing moves when it stops. */
+.last-timer.is-running {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+}
+.last-timer.is-running .last-timer-time {
+    color: var(--accent);
+}
+.last-timer.is-running .last-timer-actions {
+    border-top-color: rgba(22, 163, 74, 0.4);
+}
+.last-timer.is-running .last-timer-actions button:hover {
+    background: rgba(22, 163, 74, 0.3);
 }
 .last-timer-head {
     padding: 8px 12px 0;
