@@ -1,6 +1,6 @@
 [package]
 name = "zebu-desktop"
-version = "0.2.13"
+version = "0.2.14"
 description = "Zebu menubar time tracker"
 homepage = "https://zebu.work"
 authors = ["Alan Woo"]
