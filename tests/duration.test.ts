@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { formatDurationHuman, formatMinutes, parseDuration } from '../src/duration.ts';
+import { formatDurationHuman, formatMinutes, formatSpan, parseDuration } from '../src/duration.ts';
 
 test('under a day, totals are hours and minutes', () => {
     assert.equal(formatDurationHuman(4 * 60 + 5), '4h 5m');
@@ -134,4 +134,11 @@ test('parseDuration still reads a bare number as hours, and refuses junk', () =>
     assert.equal(parseDuration('30m1h'), null);
     assert.equal(parseDuration('-1'), null);
     assert.equal(parseDuration('1 30'), null);
+});
+
+test('the idle question says hours and minutes, never days', () => {
+    assert.equal(formatSpan(44), '44m');
+    assert.equal(formatSpan(120), '2h');
+    assert.equal(formatSpan(63 * 60 + 20), '63h 20m');
+    assert.equal(formatSpan(0), '0m');
 });

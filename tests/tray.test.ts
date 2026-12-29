@@ -20,6 +20,7 @@ test('a running entry carries its start so Rust can tick without the webview', (
         detail: 'Acme, Design',
         tooltip: `tray.tooltipRunning|Acme, Design|${TIME_PLACEHOLDER}`,
         agent_waiting: false,
+        asking: false,
     });
 });
 
@@ -50,4 +51,11 @@ test('a hint is a second line under the status, and no hint leaves the tooltip a
     const stopped = { minutes: 125, timer_started_at: null, project: 'Acme', task: null };
     assert.equal(trayEntry(stopped, t, 0, 'Start or stop the timer (⌃⌥⌘S)')?.tooltip, `tray.tooltipStopped|Acme|${TIME_PLACEHOLDER}\nStart or stop the timer (⌃⌥⌘S)`);
     assert.equal(trayEntry(stopped, t, 0, '')?.tooltip, `tray.tooltipStopped|Acme|${TIME_PLACEHOLDER}`);
+});
+
+test('a waiting idle question marks the running pill and leads its tooltip', () => {
+    const asked = trayEntry({ minutes: 0, timer_started_at: '2026-09-09T10:00:00Z', project: 'A', task: null }, t, 0, '', 'You were idle for 44m');
+    assert.equal(asked?.asking, true);
+    assert.match(asked?.tooltip ?? '', /^You were idle for 44m\n/);
+    assert.equal(trayEntry({ minutes: 5, timer_started_at: null, project: 'A', task: null }, t, 0, '', 'You were idle for 44m')?.asking, false);
 });

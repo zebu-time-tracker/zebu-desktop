@@ -28,6 +28,8 @@ export interface IdleAnswer {
     pending: boolean;
     /** How many absences `idle_seconds` adds up; absent on a workspace not upgraded yet. */
     absences?: number;
+    /** The workspace takes the answer together with the new entry (`idle` on `POST /api/time`); absent on one not upgraded yet. */
+    entry_takes_idle?: boolean;
     server_time?: string;
 }
 
@@ -48,10 +50,29 @@ export interface IdleAsk {
     seconds: number;
     /** The threshold the question was asked with; the answer must cover the same absences. */
     thresholdSeconds: number;
+    /**
+     * Where the last absence ended. While the server still counts the person
+     * as away, that is when it was asked, since this app asks as they come
+     * back; kept, so a question shown again later does not stretch to now.
+     */
+    until: string | null;
+    /** How many absences the total adds up. */
+    absences: number;
+    /** Whether the new entry and this answer can be saved in one request. */
+    entryTakesIdle: boolean;
+}
+
+/** What the prompt window shows beside the total: when the person was away. */
+export interface IdleDetail {
+    since: string;
+    until: string | null;
+    absences: number;
 }
 
 export const IDLE_CHOICES = ['stop', 'continue', 'new_entry', 'ignore'] as const;
 export type IdleChoice = (typeof IDLE_CHOICES)[number];
+/** The prompt's x: put it away without answering. The question stays open and nothing is sent. */
+export const IDLE_LATER = 'later';
 export type IdleAction = 'keep' | 'discard_keep' | 'discard_stop' | 'discard_new_entry';
 
 /** `POST /api/timer/idle`. */
@@ -101,7 +122,25 @@ export const idleQuestion = (answer: IdleAnswer, running: RunningTimer | null, t
         minutes: idleMinutes(answer.idle_seconds),
         seconds: answer.idle_seconds,
         thresholdSeconds: thresholdSeconds(thresholdMinutes),
+        until: answer.idle_until ?? answer.server_time ?? new Date().toISOString(),
+        absences: Math.max(1, answer.absences ?? 1),
+        entryTakesIdle: answer.entry_takes_idle === true,
     };
+};
+
+/**
+ * The two ends of the time away as people read them: "12:40", or "Tue 18:20"
+ * when it did not start and end today. A stretch with no end yet ends now.
+ */
+export const awayEnds = (since: string, until: string | null, locale: string, nowMs = Date.now()): { from: string; to: string } | null => {
+    const from = new Date(since);
+    const to = until ? new Date(until) : new Date(nowMs);
+    if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return null;
+    const today = new Date(nowMs).toDateString();
+    const near = nowMs - from.getTime() < 6 * 86_400_000;
+    const day: Intl.DateTimeFormatOptions | null = from.toDateString() === today && to.toDateString() === today ? null : near ? { weekday: 'short' } : { day: 'numeric', month: 'short' };
+    const text = (d: Date) => `${day ? `${d.toLocaleDateString(locale, day)} ` : ''}${d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })}`;
+    return { from: text(from), to: text(to) };
 };
 
 /**
@@ -152,16 +191,11 @@ const localDate = (ms: number): string => {
 };
 
 /**
- * "Add X minutes as a new entry": what the new-entry sheet opens with, or null
- * when there is nothing to add. A reply that was not applied means another
- * device answered first — and only that device opens the sheet.
+ * "Add X as new entry and stop timer": what the sheet opens with. Nothing is
+ * sent yet. The timer stops and the time moves when that entry is saved, so
+ * cancelling the sheet leaves both as they were.
  */
-export const newEntryFrom = (action: IdleAction, reply: IdleReply | null): { date: string; minutes: number } | null => {
-    if (action !== 'discard_new_entry' || !reply?.applied || !reply.idle || !(reply.idle.minutes > 0)) return null;
-    const started = Date.parse(reply.idle.started_at);
-    if (Number.isNaN(started)) return null;
-    return { date: localDate(started), minutes: reply.idle.minutes };
-};
+export const newEntryFrom = (ask: IdleAsk): { date: string; minutes: number } => ({ date: localDate(Date.parse(ask.idleSince)), minutes: ask.minutes });
 
 /** Whether input seen now should be reported: at most once a minute. */
 export const activityDue = (lastSentMs: number | null, nowMs: number): boolean => lastSentMs === null || nowMs - lastSentMs >= ACTIVITY_EVERY_MS;

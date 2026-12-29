@@ -469,8 +469,17 @@ const IDLE_LABEL: &str = "idle";
 /// measured height follows.
 const IDLE_WIDTH: f64 = 330.0;
 const IDLE_HEIGHT: f64 = 240.0;
-/// Breathing room between the anchor and the prompt, in logical pixels.
-const IDLE_GAP: f64 = 6.0;
+/// Between the anchor and the prompt, in logical pixels: the pointer's height
+/// and a little air.
+const IDLE_GAP: f64 = 8.0;
+/// The window is see-through and larger than the card it shows, so the card can
+/// have a pointer and draw its own shadow. Logical pixels, the same as
+/// the body's margin in src/IdlePrompt.vue. The top is no more than the gap, so
+/// the clear part never lies over the button the card points at.
+const IDLE_PAD: f64 = 14.0;
+const IDLE_PAD_TOP: f64 = 8.0;
+/// The pointer keeps clear of the card's rounded corners.
+const IDLE_POINTER_INSET: f64 = 14.0;
 
 /// A rectangle in physical screen pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -494,6 +503,9 @@ struct AnchorRect {
 /// The absence currently being asked about. `None` once it has been answered.
 struct IdlePrompt {
     minutes: u64,
+    /// Which timer and when, as the frontend described it: passed through to
+    /// the prompt window unread (`IdleDetail` in src/idle.ts).
+    detail: serde_json::Value,
     anchor: Option<ScreenRect>,
 }
 static IDLE_PROMPT: Mutex<Option<IdlePrompt>> = Mutex::new(None);
@@ -518,6 +530,21 @@ fn prompt_position(anchor: ScreenRect, size: (f64, f64), work: ScreenRect, gap: 
         x.clamp(work.x, (work.x + work.width - width).max(work.x)),
         y.clamp(work.y, (bottom - height).max(work.y)),
     )
+}
+
+/// Where the card's pointer goes, so it points at `anchor` from a card at
+/// `position`: how far along the card's edge, and whether that is its bottom
+/// edge (the card sits above the anchor). None when the card had to be put over
+/// the anchor, or away to its side: there is nothing to point at then.
+fn prompt_pointer(anchor: ScreenRect, position: (f64, f64), size: (f64, f64), inset: f64) -> Option<(f64, bool)> {
+    let (x, y) = position;
+    let (width, height) = size;
+    let bottom = y + height <= anchor.y;
+    if !bottom && y < anchor.y + anchor.height {
+        return None;
+    }
+    let along = anchor.x + anchor.width / 2.0 - x;
+    (0.0..=width).contains(&along).then(|| (along.clamp(inset, width - inset), bottom))
 }
 
 /// The visible area of the display holding a point — the whole virtual desktop
@@ -601,8 +628,9 @@ fn place_idle_prompt(app: &tauri::AppHandle, height: f64) {
     let Some(window) = app.get_webview_window(IDLE_LABEL) else {
         return;
     };
-    resize(&window, IDLE_WIDTH, height);
+    resize(&window, IDLE_WIDTH + 2.0 * IDLE_PAD, height + IDLE_PAD_TOP + IDLE_PAD);
     let scale = window.scale_factor().unwrap_or(1.0);
+    let mut pointer = None;
     let anchor = IDLE_PROMPT
         .lock()
         .ok()
@@ -610,9 +638,16 @@ fn place_idle_prompt(app: &tauri::AppHandle, height: f64) {
         .or_else(|| tray_anchor(app));
     if let Some(anchor) = anchor {
         let area = work_area(app, anchor.x + anchor.width / 2.0, anchor.y);
-        let (x, y) = prompt_position(anchor, (IDLE_WIDTH * scale, height * scale), area, IDLE_GAP * scale);
-        let _ = window.set_position(PhysicalPosition::new(x, y));
+        let size = (IDLE_WIDTH * scale, height * scale);
+        let (x, y) = prompt_position(anchor, size, area, IDLE_GAP * scale);
+        let _ = window.set_position(PhysicalPosition::new(x - IDLE_PAD * scale, y - IDLE_PAD_TOP * scale));
+        // the end of a Linux panel is a guess at where the icon is: not pointed at
+        if anchor.width > 0.0 {
+            pointer = prompt_pointer(anchor, (x, y), size, IDLE_POINTER_INSET * scale);
+        }
     }
+    let pointer = pointer.map(|(x, bottom)| serde_json::json!({ "x": x / scale, "bottom": bottom }));
+    let _ = app.emit_to(IDLE_LABEL, "idle-prompt-pointer", pointer);
     let _ = window.show();
     let _ = window.set_focus();
 }
@@ -625,11 +660,11 @@ fn place_idle_prompt(app: &tauri::AppHandle, height: f64) {
 /// once its text is laid out, so it never flashes at the wrong size. The
 /// watchdog covers a webview that never gets that far.
 #[tauri::command]
-fn show_idle_prompt(app: tauri::AppHandle, minutes: u64, anchor: Option<AnchorRect>) {
+fn show_idle_prompt(app: tauri::AppHandle, minutes: u64, anchor: Option<AnchorRect>, detail: Option<serde_json::Value>) {
     idle_trail_line(&format!("rs show_idle_prompt minutes={minutes} anchor={}", anchor.is_some()));
     let anchor = anchor.and_then(|a| anchor_on_screen(&app, a));
     if let Ok(mut prompt) = IDLE_PROMPT.lock() {
-        *prompt = Some(IdlePrompt { minutes, anchor });
+        *prompt = Some(IdlePrompt { minutes, detail: detail.unwrap_or_default(), anchor });
     }
     if app.get_webview_window(IDLE_LABEL).is_some() {
         // reused window: it is already mounted, so tell it to re-read and re-fit
@@ -637,12 +672,14 @@ fn show_idle_prompt(app: tauri::AppHandle, minutes: u64, anchor: Option<AnchorRe
     } else {
         let window = WebviewWindowBuilder::new(&app, IDLE_LABEL, WebviewUrl::App("index.html#idle".into()))
             .title("Zebu")
-            .inner_size(IDLE_WIDTH, IDLE_HEIGHT)
+            .inner_size(IDLE_WIDTH + 2.0 * IDLE_PAD, IDLE_HEIGHT + IDLE_PAD_TOP + IDLE_PAD)
             .resizable(false)
             .decorations(false)
             .always_on_top(true)
             .skip_taskbar(true)
-            .shadow(true)
+            // the card inside draws its own, around its pointer too
+            .transparent(true)
+            .shadow(false)
             .visible(false)
             .focused(false);
         let _ = beside_popover(&app, window).and_then(|window| window.build());
@@ -664,10 +701,12 @@ fn show_idle_prompt(app: tauri::AppHandle, minutes: u64, anchor: Option<AnchorRe
     });
 }
 
-/// The absence the prompt window should ask about, in whole minutes.
+/// What the prompt window should ask about: the whole minutes away, and the
+/// frontend's own description of the timer and the times.
 #[tauri::command]
-fn idle_prompt_data() -> Option<u64> {
-    IDLE_PROMPT.lock().ok().and_then(|p| p.as_ref().map(|p| p.minutes))
+fn idle_prompt_data() -> Option<serde_json::Value> {
+    let prompt = IDLE_PROMPT.lock().ok()?;
+    prompt.as_ref().map(|p| serde_json::json!({ "minutes": p.minutes, "detail": p.detail }))
 }
 
 /// The prompt reporting the height its content needs; also what reveals it.
@@ -1003,6 +1042,9 @@ struct TrayEntry {
     tooltip: Option<String>,
     /// Agentic work: an agent is being waited on right now.
     agent_waiting: bool,
+    /// Idle time is waiting for an answer: the pill is amber until there is one.
+    #[serde(default)]
+    asking: bool,
 }
 
 /// One rendered state of the pill; equal frames are not repainted.
@@ -1011,6 +1053,7 @@ struct TrayFrame {
     /// The clock text, "" when nothing is on the clock today.
     title: String,
     running: bool,
+    asking: bool,
     tooltip: String,
 }
 
@@ -1067,7 +1110,7 @@ fn elapsed_minutes(entry: &TrayEntry, now_ms: u64) -> f64 {
 /// What the pill should show for `entry` at `now_ms`.
 fn tray_frame(entry: Option<&TrayEntry>, now_ms: u64) -> TrayFrame {
     let Some(entry) = entry else {
-        return TrayFrame { title: String::new(), running: false, tooltip: "Zebu".to_string() };
+        return TrayFrame { title: String::new(), running: false, asking: false, tooltip: "Zebu".to_string() };
     };
     let running = entry.started_at_ms.is_some();
     let clock = format_clock(elapsed_minutes(entry, now_ms));
@@ -1081,7 +1124,7 @@ fn tray_frame(entry: Option<&TrayEntry>, now_ms: u64) -> TrayFrame {
         },
     };
     let title = if running && entry.agent_waiting { format!("{clock} ⏳") } else { clock };
-    TrayFrame { title, running, tooltip }
+    TrayFrame { title, running, asking: running && entry.asking, tooltip }
 }
 
 /// Paint a frame onto the tray: the rendered pill (green pause bars + elapsed
@@ -1093,7 +1136,7 @@ fn paint_tray(app: &tauri::AppHandle, frame: &TrayFrame) {
     };
     let elapsed = (!frame.title.is_empty()).then_some(frame.title.as_str());
 
-    apply_icon(&tray, tray_icon::render(elapsed, frame.running));
+    apply_icon(&tray, tray_icon::render(elapsed, frame.running, frame.asking));
     #[cfg(target_os = "macos")]
     let _ = tray.set_title(None::<String>);
 
@@ -1104,7 +1147,7 @@ fn paint_tray(app: &tauri::AppHandle, frame: &TrayFrame) {
     let _ = tray.set_title(Some(&frame.title));
     #[cfg(target_os = "linux")]
     if let Some((_, item)) = TRAY_MENU.get().and_then(|menu| menu.iter().find(|(id, _)| *id == "status")) {
-        let _ = item.set_text(tray_tooltip(frame));
+        let _ = item.set_text(tray_tooltip(frame).replace('\n', ", "));
     }
     let _ = tray.set_tooltip(Some(tray_tooltip(frame)));
 }
@@ -1631,7 +1674,7 @@ pub fn run() {
             let tray = tray_builder.build(app)?;
 
             // start on the idle pill
-            apply_icon(&tray, tray_icon::render(None, false));
+            apply_icon(&tray, tray_icon::render(None, false, false));
 
             // An app that lives in the tray, on a desktop without one, would
             // start and show nothing: show the popover instead.
@@ -1687,6 +1730,7 @@ mod tray_tests {
             detail: Some("Acme, Design".into()),
             tooltip: Some("Acme, Design, {time}".into()),
             agent_waiting: false,
+            asking: false,
         }
     }
 
@@ -1708,7 +1752,7 @@ mod tray_tests {
     fn a_running_entry_counts_from_its_start_without_the_webview() {
         // 20 banked minutes, started 30 minutes ago: the pill says 0:50
         let frame = tray_frame(Some(&running(20.0, 30 * 60)), T0);
-        assert_eq!(frame, TrayFrame { title: "0:50".into(), running: true, tooltip: "Acme, Design, 0:50".into() });
+        assert_eq!(frame, TrayFrame { title: "0:50".into(), running: true, asking: false, tooltip: "Acme, Design, 0:50".into() });
         // …and a minute later, 0:51 — without anyone sending a new state
         assert_eq!(tray_frame(Some(&running(20.0, 30 * 60)), T0 + 60_000).title, "0:51");
     }
@@ -1726,7 +1770,7 @@ mod tray_tests {
 
     #[test]
     fn a_stopped_entry_shows_its_banked_minutes_as_a_paused_pill() {
-        let entry = TrayEntry { minutes: 125.0, started_at_ms: None, detail: Some("Acme".into()), tooltip: None, agent_waiting: false };
+        let entry = TrayEntry { minutes: 125.0, started_at_ms: None, detail: Some("Acme".into()), tooltip: None, agent_waiting: false, asking: false };
         let frame = tray_frame(Some(&entry), T0);
         assert_eq!(frame.title, "2:05");
         assert!(!frame.running);
@@ -1737,7 +1781,7 @@ mod tray_tests {
 
     #[test]
     fn nothing_today_is_the_idle_pill() {
-        assert_eq!(tray_frame(None, T0), TrayFrame { title: String::new(), running: false, tooltip: "Zebu".into() });
+        assert_eq!(tray_frame(None, T0), TrayFrame { title: String::new(), running: false, asking: false, tooltip: "Zebu".into() });
     }
 
     #[test]
@@ -1952,7 +1996,7 @@ mod idle_tests {
 
 #[cfg(test)]
 mod prompt_position_tests {
-    use super::{prompt_position, ScreenRect};
+    use super::{prompt_pointer, prompt_position, ScreenRect};
 
     /// A 1440x900 display with a 25px menubar, as physical pixels.
     const WORK: ScreenRect = ScreenRect { x: 0.0, y: 25.0, width: 1440.0, height: 875.0 };
@@ -1992,6 +2036,24 @@ mod prompt_position_tests {
     fn a_second_display_is_placed_in_its_own_coordinates() {
         let right = ScreenRect { x: 1440.0, y: 0.0, width: 1920.0, height: 1080.0 };
         assert_eq!(prompt_position(anchor(1450.0, 100.0), SIZE, right, 6.0), (1440.0, 130.0));
+    }
+
+    #[test]
+    fn the_pointer_is_on_the_button_wherever_the_card_ends_up() {
+        let place = |a: ScreenRect| prompt_pointer(a, prompt_position(a, SIZE, WORK, 8.0), SIZE, 14.0);
+        let centre = |a: ScreenRect, x: f64| a.x + a.width / 2.0 - prompt_position(a, SIZE, WORK, 8.0).0 == x;
+        // centred under the button, and above it when there is no room below
+        assert_eq!(place(anchor(700.0, 200.0)), Some((SIZE.0 / 2.0, false)));
+        assert_eq!(place(anchor(700.0, 800.0)), Some((SIZE.0 / 2.0, true)));
+        // pushed back onto the screen: the pointer moves along the card instead
+        let edge = anchor(1390.0, 200.0);
+        let (x, bottom) = place(edge).unwrap();
+        assert!(centre(edge, x) && x > SIZE.0 / 2.0 && !bottom);
+        // never into the rounded corner
+        assert_eq!(place(anchor(1420.0, 200.0)).unwrap().0, SIZE.0 - 14.0);
+        // laid over the button: nothing to point at
+        let button = anchor(700.0, 200.0);
+        assert_eq!(prompt_pointer(button, (600.0, 150.0), SIZE, 14.0), None);
     }
 }
 
