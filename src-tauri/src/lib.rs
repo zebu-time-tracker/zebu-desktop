@@ -207,7 +207,35 @@ fn show_popover(app: &tauri::AppHandle) {
     #[cfg(target_os = "linux")]
     let _ = window.set_skip_taskbar(linux::has_tray());
     set_popover_visible(app, &window, true);
+    #[cfg(not(target_os = "linux"))]
     let _ = window.set_focus();
+    #[cfg(target_os = "linux")]
+    present(app, window);
+}
+
+/// Bring the Linux window forward with the focus. `set_focus` asks without
+/// saying when, and GNOME answers that with a "Zebu is ready" notification
+/// instead; a click in the tray menu brings no time of its own, so ask the
+/// X server for one.
+#[cfg(target_os = "linux")]
+fn present(app: &tauri::AppHandle, window: tauri::WebviewWindow) {
+    use gtk::prelude::*;
+    // GTK is only to be touched from the main thread
+    let _ = app.run_on_main_thread(move || {
+        let Ok(gtk_window) = window.gtk_window() else {
+            return;
+        };
+        match gtk_window.window().and_then(|w| w.downcast::<gdkx11::X11Window>().ok()) {
+            Some(x11) => {
+                // without this the server's answer never arrives
+                let plain: &gdk::Window = x11.upcast_ref();
+                plain.set_events(plain.events() | gdk::EventMask::PROPERTY_CHANGE_MASK);
+                gtk_window.present_with_time(gdkx11::functions::x11_get_server_time(&x11));
+            }
+            // not under X: there is no time to ask for
+            None => gtk_window.present(),
+        }
+    });
 }
 
 /// Put the popover away. Every path that hides it goes through here, so the
