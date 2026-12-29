@@ -86,7 +86,7 @@
         "addProject": "Select project…",
         "addTask": "Select task…",
         "notes": "Notes (optional)",
-        "timerRunning": "Timer running",
+        "timerRunning": "Active timer",
         "delete": "Delete",
         "save": "Save",
         "ctrlKey": "Ctrl",

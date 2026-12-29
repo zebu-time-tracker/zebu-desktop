@@ -86,7 +86,7 @@
         "addProject": "选择项目…",
         "addTask": "选择任务…",
         "notes": "备注 (可选)",
-        "timerRunning": "计时进行中",
+        "timerRunning": "当前计时器",
         "delete": "删除",
         "save": "保存",
         "ctrlKey": "Ctrl",

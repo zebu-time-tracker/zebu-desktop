@@ -2725,6 +2725,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 }
 .last-timer-head {
     padding: 8px 12px 0;
+    text-align: center;
     color: var(--muted);
     font-size: 11px;
 }
