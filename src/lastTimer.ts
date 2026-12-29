@@ -1,29 +1,20 @@
-// What the one-click ▶ bar says about the last managed timer (board #411):
-// the work reads like an entry row — client small above, "project, task"
-// below — with the action beside it.
+// The card above the list: the running timer, or the last managed one.
 import type { ProjectOption } from './api';
-
-interface LastTimerWork {
-    project: string | null;
-    task: string | null;
-    /** Absent on a timer remembered before #411; the bar then shows the project alone. */
-    client?: string | null;
-}
 
 /** The project's client from the timesheet's projects, if the project is there and has one. */
 export const clientOf = (projects: ProjectOption[] | undefined, projectId: string): string | null =>
     projects?.find((p) => p.id === projectId)?.client ?? null;
 
 /**
- * Whether the day on show lists nothing but the last timer's own entry: the
- * ▶ bar would then repeat the one row right under it (board #450). A day with
- * other entries keeps the bar, since the last timer is not the obvious one.
+ * What the card above the list does about a timer that is also in the day on
+ * show. The card stands for the row, which leaves the list, so nothing is
+ * there twice (board #450). A locked one keeps its row, and has no card.
  */
-export const lastTimerIsOnlyEntry = (last: { entry_id: string; date: string }, dayEntries: { id: string }[], shownDate: string): boolean =>
-    last.date === shownDate && dayEntries.length === 1 && dayEntries[0].id === last.entry_id;
-
-/** The line under the client: "Project, Task", leaving out whichever part is missing. */
-export const lastTimerProject = (last: Pick<LastTimerWork, 'project' | 'task'>): string => [last.project, last.task].filter(Boolean).join(', ');
+export const cardFor = <E extends { id: string; locked: boolean }>(entryId: string | undefined, dayEntries: E[], weekLocked: boolean): { row: E | null; card: boolean } => {
+    const row = dayEntries.find((e) => e.id === entryId) ?? null;
+    if (!row) return { row: null, card: true };
+    return row.locked || weekLocked ? { row: null, card: false } : { row, card: true };
+};
 
 const dayNumber = (date: string): number => {
     const [y, m, d] = date.split('-').map(Number);

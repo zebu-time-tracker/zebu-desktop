@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ProjectOption } from '../src/api.ts';
-import { clientOf, lastTimerIsOnlyEntry, lastTimerProject, relativeDay } from '../src/lastTimer.ts';
+import { cardFor, clientOf, relativeDay } from '../src/lastTimer.ts';
 
 const project = (over: Partial<ProjectOption> = {}): ProjectOption => ({
     id: 'proj-1',
@@ -10,12 +10,6 @@ const project = (over: Partial<ProjectOption> = {}): ProjectOption => ({
     client: 'Acme',
     tasks: [],
     ...over,
-});
-
-test('the project line reads project, task', () => {
-    assert.equal(lastTimerProject({ project: 'Website', task: 'Design' }), 'Website, Design');
-    assert.equal(lastTimerProject({ project: 'Website', task: null }), 'Website');
-    assert.equal(lastTimerProject({ project: null, task: 'Design' }), 'Design');
 });
 
 test('clientOf finds the client in the timesheet projects', () => {
@@ -45,12 +39,15 @@ test('relativeDay speaks the app locale', () => {
     assert.equal(relativeDay('2026-09-23', '2026-09-24', 'fr'), 'hier');
 });
 
-test('the ▶ bar is hidden when its entry is the only one on the day shown (board #450)', () => {
-    const last = { entry_id: 'e1', date: '2026-09-28' };
-    assert.equal(lastTimerIsOnlyEntry(last, [{ id: 'e1' }], '2026-09-28'), true);
-    // other entries that day, a different entry, another day, or an empty day keep it
-    assert.equal(lastTimerIsOnlyEntry(last, [{ id: 'e1' }, { id: 'e2' }], '2026-09-28'), false);
-    assert.equal(lastTimerIsOnlyEntry(last, [{ id: 'e2' }], '2026-09-28'), false);
-    assert.equal(lastTimerIsOnlyEntry(last, [{ id: 'e1' }], '2026-09-29'), false);
-    assert.equal(lastTimerIsOnlyEntry(last, [], '2026-09-28'), false);
+test('the card takes its entry out of the list, so nothing is there twice (board #450)', () => {
+    const e1 = { id: 'e1', locked: false };
+    const e2 = { id: 'e2', locked: false };
+    assert.deepEqual(cardFor('e1', [e1, e2], false), { row: e1, card: true });
+    assert.deepEqual(cardFor('e1', [e1], false), { row: e1, card: true });
+    // on another day, or an empty one, the card stands by itself
+    assert.deepEqual(cardFor('e1', [e2], false), { row: null, card: true });
+    assert.deepEqual(cardFor('e1', [], false), { row: null, card: true });
+    // a locked entry keeps its row, and has no card
+    assert.deepEqual(cardFor('e1', [{ ...e1, locked: true }, e2], false), { row: null, card: false });
+    assert.deepEqual(cardFor('e1', [e1], true), { row: null, card: false });
 });

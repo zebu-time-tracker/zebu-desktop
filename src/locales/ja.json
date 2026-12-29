@@ -90,7 +90,7 @@
         "addProject": "プロジェクトを選択…",
         "addTask": "タスクを選択…",
         "notes": "メモ (任意)",
-        "timerRunning": "タイマー実行中",
+        "timerRunning": "実行中のタイマー",
         "delete": "削除",
         "save": "保存",
         "ctrlKey": "Ctrl",

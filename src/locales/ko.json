@@ -90,7 +90,7 @@
         "addProject": "프로젝트 선택…",
         "addTask": "작업 선택…",
         "notes": "메모 (선택)",
-        "timerRunning": "타이머 실행 중",
+        "timerRunning": "실행 중인 타이머",
         "delete": "삭제",
         "save": "저장",
         "ctrlKey": "Ctrl",

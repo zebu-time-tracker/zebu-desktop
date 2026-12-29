@@ -38,7 +38,7 @@ import {
     type Preset,
     type PresetRow,
 } from './presets';
-import { clientOf, lastTimerIsOnlyEntry, lastTimerProject, relativeDay } from './lastTimer';
+import { cardFor, clientOf, relativeDay } from './lastTimer';
 import {
     accelerator,
     assignShortcut,
@@ -60,7 +60,7 @@ import { clockSkewMs, noteServerTime, serverNow } from './clock';
 import { trayEntry as describeTray } from './tray';
 import { focusAccessNote, type FocusAccess } from './focusAccess';
 import { checkForUpdates, dismissUpdate, installUpdate, maybeCheckForUpdates, restartToUpdate, updateBehind, updateCurrentVersion, updateProgress, updatePromptOpen, updateStatus, updateVersion } from './updater';
-import { budgetLevel, formatHours } from './entryStats';
+import EntryText from './EntryText.vue';
 
 const { t } = useI18n();
 
@@ -586,8 +586,14 @@ interface LastTimer {
     workspace?: string; // the timer only means something on the workspace it came from
 }
 const lastTimer = ref<LastTimer | null>(null);
-// The ▶ bar, unless the day on show lists only that timer's own entry (board #450).
-const showLastTimer = computed(() => !running.value && !!lastTimer.value && !lastTimerIsOnlyEntry(lastTimer.value, dayEntries.value, selectedDate.value));
+// The card above the list: the running timer, or the last one. While its entry
+// is in the day on show the card stands for it, and the list leaves it out.
+const card = computed(() => cardFor(running.value ? running.value.id : lastTimer.value?.entry_id, dayEntries.value, !!sheet.value?.week_locked));
+const cardEntry = computed(() => card.value.row);
+const listEntries = computed(() => dayEntries.value.filter((e) => e.id !== cardEntry.value?.id));
+// a timer running on another day has its own banner
+const runningCard = computed(() => !!running.value && !!cardEntry.value);
+const showLastTimer = computed(() => !running.value && !!lastTimer.value && card.value.card);
 const forgetLastTimer = () => {
     lastTimer.value = null;
     try {
@@ -703,6 +709,19 @@ const statsFor = (entry: Entry): ProjectStats | null => {
         uninvoiced_minutes: stats.uninvoiced_minutes + (r.is_billable ? runningExtra.value : 0),
     };
 };
+/** What a row, or the card standing for it, says about an entry. */
+const entryTextProps = (entry: Entry) => ({
+    project: entry.project,
+    code: projectOf(entry)?.code,
+    client: projectOf(entry)?.client,
+    task: entry.task,
+    notes: entry.notes,
+    waiting: waitingLabel(entry),
+    waitingNow: !!entry.agent_waiting,
+    stats: statsFor(entry),
+    editable: !entry.locked && !sheet.value?.week_locked,
+    projectUrl: entry.project_id ? projectUrl(entry.project_id) : null,
+});
 const projectUrl = (projectId: string) => `${auth.workspace}/projects/${projectId}`;
 
 const shortDate = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString(intlLocale.value, { month: 'short', day: 'numeric', year: 'numeric' });
@@ -769,7 +788,7 @@ const runningStopButton = async (timeoutMs = 1500): Promise<HTMLElement | null> 
     const deadline = Date.now() + timeoutMs;
     for (;;) {
         await nextTick();
-        const button = document.querySelector<HTMLElement>('.entry.running .entry-btn.stop');
+        const button = document.querySelector<HTMLElement>('.last-timer-stop, .entry.running .entry-btn.stop');
         if (button) return button;
         if (Date.now() > deadline) return null;
         await new Promise((resolve) => setTimeout(resolve, 50));
@@ -2082,23 +2101,33 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             <button class="week-nav" @click="shiftWeek(1)">›</button>
         </div>
 
-        <!-- the last managed timer when nothing runs: go on with it, or start the same work afresh -->
-        <section v-if="showLastTimer && lastTimer" class="last-timer">
-            <p class="last-timer-head">{{ lastTimerHeading }}</p>
+        <!-- the running timer, or the last one with the two ways to go on. The same card for both, so
+             stopping only swaps the buttons; it stands for the entry's row, which leaves the list. -->
+        <section
+            v-if="runningCard || (showLastTimer && lastTimer)"
+            class="last-timer"
+            :class="{ 'is-running': runningCard, asking: runningCard && idleAsk?.entryId === cardEntry?.id, flash: cardEntry && cardEntry.id === flashId }"
+            :data-entry="cardEntry?.id"
+        >
+            <p class="last-timer-head">{{ runningCard ? t('form.timerRunning') : lastTimerHeading }}</p>
             <div class="last-timer-work">
-                <!-- the work reads like an entry row: client / project, then the task set apart -->
-                <div class="entry-text">
-                    <span v-if="lastTimer.client" class="entry-client">{{ lastTimer.client }}</span>
-                    <span v-full-text="lastTimerProject(lastTimer)" class="entry-project clamp2"
-                        >{{ lastTimer.project }}<span v-if="lastTimer.task" class="entry-task" :class="{ lone: !lastTimer.project }">{{ lastTimer.task }}</span></span
-                    >
-                </div>
-                <span v-if="lastTimer.minutes != null" class="last-timer-time">{{ formatMinutes(lastTimer.minutes) }}</span>
+                <template v-if="cardEntry">
+                    <EntryText v-bind="entryTextProps(cardEntry)" @edit="openEdit(cardEntry)" />
+                    <button class="entry-time editable last-timer-time" :title="t('entry.edit')" @click="openEdit(cardEntry, 'duration')">{{ formatMinutes(elapsed(cardEntry)) }}</button>
+                </template>
+                <template v-else-if="lastTimer">
+                    <EntryText :project="lastTimer.project" :client="lastTimer.client" :task="lastTimer.task" :notes="lastTimer.notes" />
+                    <span v-if="lastTimer.minutes != null" class="last-timer-time">{{ formatMinutes(lastTimer.minutes) }}</span>
+                </template>
             </div>
             <div class="last-timer-actions">
-                <!-- green is the likelier one: going on with today's timer, or starting an earlier day's afresh -->
-                <button :class="{ 'last-timer-main': lastTimerIsToday }" @click="resumeLastTimer">{{ lastTimerIsToday ? `▶ ${t('timer.resume')}` : t('newDay.resumeOld') }}</button>
-                <button :class="{ 'last-timer-main': !lastTimerIsToday }" @click="startLastTimerAgain">{{ lastTimerIsToday ? t('timer.startNew') : `▶ ${t('newDay.confirm')}` }}</button>
+                <!-- the idle prompt hangs from this button, in its own window (src-tauri: show_idle_prompt) -->
+                <button v-if="runningCard" class="last-timer-stop" @click="stopTimer">■ {{ t('timer.stop') }}</button>
+                <template v-else>
+                    <!-- green is the likelier one: going on with today's timer, or starting an earlier day's afresh -->
+                    <button :class="{ 'last-timer-main': lastTimerIsToday }" @click="resumeLastTimer">{{ lastTimerIsToday ? `▶ ${t('timer.resume')}` : t('newDay.resumeOld') }}</button>
+                    <button :class="{ 'last-timer-main': !lastTimerIsToday }" @click="startLastTimerAgain">{{ lastTimerIsToday ? t('timer.startNew') : `▶ ${t('newDay.confirm')}` }}</button>
+                </template>
             </div>
         </section>
 
@@ -2125,49 +2154,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             <p v-if="errorMessage" class="error">{{ errorMessage }}</p>
             <p v-if="sheet?.week_locked" class="muted locked-note">{{ t('entry.weekLocked') }}</p>
 
-            <div v-if="!dayEntries.length && !loading" class="empty" :class="{ raised: runningElsewhere || showLastTimer }">
+            <div v-if="!listEntries.length && !loading" class="empty" :class="{ raised: running || showLastTimer }">
                 <button class="btn-outline" @click="openForm()">{{ isToday ? t('footer.newTimer') : t('timer.addEntry') }}</button>
             </div>
 
-            <div v-for="entry in dayEntries" :key="entry.id" class="entry" :class="{ running: entry.timer_started_at, asking: entry.timer_started_at && idleAsk?.entryId === entry.id, flash: entry.id === flashId }" :data-entry="entry.id">
-                <div
-                    class="entry-text"
-                    :class="{ editable: !entry.locked && !sheet?.week_locked }"
-                    :title="!entry.locked && !sheet?.week_locked ? t('entry.edit') : undefined"
-                    @click="openEdit(entry)"
-                >
-                    <!-- [code] project / client / task — notes / totals -->
-                    <span v-full-text="`${projectOf(entry)?.code ? `[${projectOf(entry)!.code}] ` : ''}${entry.project ?? ''}`" class="entry-project">
-                        <!-- the code, the name (two lines at most, then "…", issue 531), the link -->
-                        <span class="entry-project-line">
-                            <span class="entry-name clamp2"
-                                ><span v-if="projectOf(entry)?.code" class="entry-code">[{{ projectOf(entry)!.code }}] </span>{{ entry.project }}</span
-                            >
-                            <!-- opens the project in the browser, never the edit sheet -->
-                            <button
-                                v-if="entry.project_id"
-                                class="entry-open"
-                                :title="t('entry.viewProject')"
-                                :aria-label="t('entry.viewProject')"
-                                @click.stop="openUrl(projectUrl(entry.project_id))"
-                            >
-                                <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true">
-                                    <path d="M9 2.5h4.5V7M13.5 2.5 7 9M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-                                </svg>
-                            </button>
-                        </span>
-                        <span v-if="waitingLabel(entry)" class="entry-waiting" :class="{ live: entry.agent_waiting }">⏳ {{ waitingLabel(entry) }}</span>
-                    </span>
-                    <span v-if="projectOf(entry)?.client" class="entry-client">{{ projectOf(entry)!.client }}</span>
-                    <span v-full-text="[entry.task, entry.notes].filter(Boolean).join(' — ')" class="entry-sub clamp2">{{ [entry.task, entry.notes].filter(Boolean).join(' — ') || '&nbsp;' }}</span>
-                    <span v-if="statsFor(entry)" class="entry-stats">
-                        <span class="entry-stats-dim">{{ t('entry.uninvoiced') }}: {{ formatHours(statsFor(entry)!.uninvoiced_minutes, intlLocale, t('units.hour')) }}</span>
-                        <!-- only projects with a budget get a budget part -->
-                        <template v-if="statsFor(entry)!.budget_pct !== null">
-                            <span class="budget-pill" :class="budgetLevel(statsFor(entry)!.budget_pct!)">{{ t('entry.budget') }}: {{ statsFor(entry)!.budget_pct }}%</span>
-                        </template>
-                    </span>
-                </div>
+            <div v-for="entry in listEntries" :key="entry.id" class="entry" :class="{ running: entry.timer_started_at, asking: entry.timer_started_at && idleAsk?.entryId === entry.id, flash: entry.id === flashId }" :data-entry="entry.id">
+                <EntryText v-bind="entryTextProps(entry)" @edit="openEdit(entry)" />
                 <button
                     v-if="!entry.locked && !sheet?.week_locked"
                     class="entry-time editable"
@@ -2723,7 +2715,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     color: var(--warn-text);
     animation: none;
 }
-.entry.flash {
+.entry.flash,
+.last-timer.flash {
     animation: entry-flash 2s ease-out;
 }
 @keyframes entry-flash {
@@ -2742,7 +2735,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     flex: none;
     text-align: left;
     padding: 8px 12px 9px;
-    margin: 10px 10px 0;
+    margin: 10px;
     border: 1px solid var(--accent);
     border-radius: 10px;
     background: var(--accent-soft);
@@ -2828,14 +2821,37 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 /* The last timer, as a card: what it was and its time, with the two ways to go on attached below. */
 .last-timer {
     flex: none;
-    margin: 10px 10px 0;
+    margin: 10px;
     border: 1px solid var(--border);
     border-radius: 10px;
     background: var(--bg-raised);
     overflow: hidden;
 }
+/* The same card while its timer runs: nothing moves when it stops. */
+.last-timer.is-running {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+}
+.last-timer.is-running .last-timer-time {
+    color: var(--accent);
+}
+/* idle time waiting for an answer, as on a row */
+.last-timer.asking {
+    border-color: var(--warn);
+    background: var(--warn-soft);
+}
+.last-timer.asking .last-timer-time {
+    color: var(--warn-text);
+}
+.last-timer.is-running .last-timer-actions {
+    border-top-color: rgba(22, 163, 74, 0.4);
+}
+.last-timer.is-running .last-timer-actions button:hover {
+    background: rgba(22, 163, 74, 0.3);
+}
 .last-timer-head {
     padding: 8px 12px 0;
+    text-align: center;
     color: var(--muted);
     font-size: 11px;
 }
@@ -2846,7 +2862,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     padding: 4px 12px 10px;
     font-size: 13px;
 }
-.last-timer-time {
+/* the client above the project */
+.last-timer-work :deep(.entry-client) {
+    order: -1;
+}
+.last-timer-work .last-timer-time {
     flex: none;
     font-size: 15px;
     font-weight: 600;
@@ -2900,124 +2920,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 }
 .running-elsewhere:hover .running-elsewhere-jump {
     opacity: 0.75;
-}
-.entry-text {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 3px; /* breathing room between the project line and the task/notes line */
-}
-.entry-client {
-    color: var(--muted);
-    font-size: 10px;
-    line-height: 1.2;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-.entry-project {
-    font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-.entry-project-line {
-    display: flex;
-    align-items: baseline;
-    min-width: 0;
-}
-.entry-project-line > .entry-open {
-    flex: none;
-}
-/* the code and the name wrap as one text, so a second line starts at the
-   left edge, not under the name */
-.entry-project-line > .entry-name {
-    flex: 0 1 auto;
-    min-width: 0;
-}
-.entry-code {
-    color: var(--muted);
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-    margin-right: 2px;
-}
-.entry-text.editable {
-    cursor: pointer;
-}
-.entry-text.editable:hover .entry-project {
-    text-decoration: underline;
-}
-.entry-stats {
-    color: var(--muted);
-    font-size: 10px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    margin-top: 4px;
-}
-.budget-pill {
-    display: inline-block;
-}
-/* the budget follows the uninvoiced hours: set apart by space, not by a separator character */
-.entry-stats-dim + .budget-pill {
-    margin-left: 8px;
-}
-/* the task after the project on the Resume bar: lighter and set apart */
-.entry-task {
-    margin-left: 6px;
-    font-weight: 400;
-    color: var(--muted);
-}
-.entry-task.lone {
-    margin-left: 0;
-}
-.entry-stats-dim {
-    opacity: 0.55;
-    transition: opacity 0.15s ease;
-}
-.entry:hover .entry-stats-dim {
-    opacity: 1;
-}
-.budget-pill.ok {
-    color: inherit; /* below 60%: nothing to call out */
-}
-.budget-pill.warn {
-    color: #d97706; /* amber: from 60% of the budget */
-}
-.budget-pill.alarm {
-    color: var(--danger); /* from 80% */
-}
-/* "open in browser" at the end of the project name (board #445) */
-.entry-open {
-    display: inline-flex;
-    align-items: center;
-    vertical-align: -1px;
-    margin-left: 4px;
-    padding: 1px;
-    color: var(--muted);
-    border-radius: 3px;
-    opacity: 0.7;
-}
-.entry-open:hover,
-.entry-open:focus-visible {
-    color: var(--accent);
-    opacity: 1;
-}
-.entry-open:focus-visible {
-    outline: 1px solid var(--accent);
-    outline-offset: 1px;
-}
-/* pointing at the icon is not pointing at the row's edit target */
-.entry-text.editable:has(.entry-open:hover) .entry-project {
-    text-decoration: none;
-}
-.entry-sub {
-    color: var(--muted);
-    font-size: 11px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 .entry-time {
     font-variant-numeric: tabular-nums;
