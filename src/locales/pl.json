@@ -149,6 +149,12 @@
         "openDashboard": "Otwórz panel",
         "disconnect": "Odłącz to urządzenie",
         "quit": "Zakończ Zebu",
+        "menuShowZebu": "Pokaż Zebu",
+        "menuHideZebu": "Ukryj Zebu",
+        "menuShowInsights": "Pokaż Insights",
+        "menuHideInsights": "Ukryj Insights",
+        "menuStartTimer": "Uruchom licznik",
+        "menuStopTimer": "Zatrzymaj licznik",
         "live": "Aktualizacje na żywo"
     },
     "update": {

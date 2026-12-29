@@ -149,6 +149,12 @@
         "openDashboard": "Abrir el panel",
         "disconnect": "Desconectar este dispositivo",
         "quit": "Salir de Zebu",
+        "menuShowZebu": "Mostrar Zebu",
+        "menuHideZebu": "Ocultar Zebu",
+        "menuShowInsights": "Mostrar Insights",
+        "menuHideInsights": "Ocultar Insights",
+        "menuStartTimer": "Iniciar el temporizador",
+        "menuStopTimer": "Detener el temporizador",
         "live": "Actualizaciones en vivo"
     },
     "update": {

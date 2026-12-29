@@ -149,6 +149,12 @@
         "openDashboard": "打开控制台",
         "disconnect": "断开此设备",
         "quit": "退出 Zebu",
+        "menuShowZebu": "显示 Zebu",
+        "menuHideZebu": "隐藏 Zebu",
+        "menuShowInsights": "显示 Insights",
+        "menuHideInsights": "隐藏 Insights",
+        "menuStartTimer": "开始计时",
+        "menuStopTimer": "停止计时",
         "live": "实时更新"
     },
     "update": {

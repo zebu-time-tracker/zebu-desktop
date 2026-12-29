@@ -149,6 +149,12 @@
         "openDashboard": "ダッシュボードを開く",
         "disconnect": "この端末の接続を解除",
         "quit": "Zebu を終了",
+        "menuShowZebu": "Zebu を表示",
+        "menuHideZebu": "Zebu を非表示",
+        "menuShowInsights": "インサイトを表示",
+        "menuHideInsights": "インサイトを非表示",
+        "menuStartTimer": "タイマーを開始",
+        "menuStopTimer": "タイマーを停止",
         "live": "ライブ更新"
     },
     "update": {

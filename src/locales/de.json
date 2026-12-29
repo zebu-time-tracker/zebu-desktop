@@ -149,6 +149,12 @@
         "openDashboard": "Dashboard öffnen",
         "disconnect": "Gerät trennen",
         "quit": "Zebu beenden",
+        "menuShowZebu": "Zebu einblenden",
+        "menuHideZebu": "Zebu ausblenden",
+        "menuShowInsights": "Insights einblenden",
+        "menuHideInsights": "Insights ausblenden",
+        "menuStartTimer": "Timer starten",
+        "menuStopTimer": "Timer stoppen",
         "live": "Live-Updates"
     },
     "update": {
