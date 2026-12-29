@@ -401,6 +401,14 @@ curl -fLO https://app-downloads.zebu.work/desktop/latest/linux.deb
 sudo apt install ./linux.deb
 ```
 
+### Linux package icons
+
+`src-tauri/tauri.linux.conf.json` replaces the whole `bundle.icon` list on
+Linux, so a change to the list in `tauri.conf.json` does not reach Linux. It
+lists only `icons/icon.png` (512 px): with more than one size, the AppImage
+tool can pick a small one as the app's icon (it picked 32 px). The `deb` and
+`rpm` `files` entries add the 32 and 128 px icons back to those packages.
+
 ### Where the manifest's shape comes from
 
 `scripts/updater-manifest.mjs` writes the *static* format read by

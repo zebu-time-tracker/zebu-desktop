@@ -50,13 +50,12 @@
     },
     "timer": {
         "resume": "Retomar",
-        "startNew": "Iniciar novo timer",
+        "startNew": "Iniciar novo",
         "runningSince": "Timer ativo desde {date}",
         "stop": "Parar",
         "startHint": "Iniciar (para outros timers)",
-        "startTimer": "Iniciar",
         "addEntry": "Nova entrada",
-        "lastActive": "Último temporizador",
+        "lastActive": "Último temporizador ativo",
         "waiting": "{time} esperando o agente",
         "waitingNow": "aguardando o agente…"
     },
@@ -70,7 +69,6 @@
     },
     "newDay": {
         "confirm": "Iniciar hoje",
-        "question": "Retomar o timer antigo ({when}) ou iniciar um novo timer hoje?",
         "resumeOld": "Retomar o antigo"
     },
     "idle": {

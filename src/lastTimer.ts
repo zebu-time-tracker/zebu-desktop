@@ -25,13 +25,6 @@ export const lastTimerIsOnlyEntry = (last: { entry_id: string; date: string }, d
 /** The line under the client: "Project, Task", leaving out whichever part is missing. */
 export const lastTimerProject = (last: Pick<LastTimerWork, 'project' | 'task'>): string => [last.project, last.task].filter(Boolean).join(', ');
 
-/**
- * The same day resumes the entry; an earlier one starts a new timer today, so
- * "Resume" would promise the wrong thing (the extension's board #361).
- */
-export const resumeLabelKey = (date: string, today: string): 'timer.resume' | 'timer.startNew' =>
-    date === today ? 'timer.resume' : 'timer.startNew';
-
 const dayNumber = (date: string): number => {
     const [y, m, d] = date.split('-').map(Number);
     return Date.UTC(y, m - 1, d) / 86_400_000;
@@ -52,14 +45,4 @@ export const relativeDay = (date: string, today: string, locale: string): string
     const months = Math.max(1, (ty - y) * 12 + (tm - m) - (td < d ? 1 : 0));
     if (months < 12) return rtf.format(-months, 'month');
     return rtf.format(-Math.floor(months / 12), 'year');
-};
-
-/**
- * A translated sentence split around one placeholder's value, so the value can
- * be styled on its own without rendering the translation as HTML. `mark` is a
- * value that cannot occur in the translation itself.
- */
-export const splitAround = (text: string, mark: string): [string, string] => {
-    const at = text.indexOf(mark);
-    return at < 0 ? [text, ''] : [text.slice(0, at), text.slice(at + mark.length)];
 };
