@@ -14,7 +14,7 @@
         "denied": "Toegang geweigerd in de browser.",
         "expired": "Het verzoek is verlopen. Probeer het opnieuw.",
         "workspace": "Werkruimte",
-        "workspaceHint": "De naam van je werkruimte (bijv. “studio”), het adres (studio.zebu.work) of een volledige URL.",
+        "workspaceHint": "De naam van je werkruimte (bijv. nord-studio)",
         "invalidWorkspace": "Dat is geen geldig werkruimte-adres.",
         "notAWorkspace": "Dat is de hoofdsite van Zebu. Voer de naam van je werkruimte in.",
         "insecureWorkspace": "Werkruimte-adressen moeten https gebruiken.",

@@ -14,7 +14,7 @@
         "denied": "Access was denied in the browser.",
         "expired": "The request expired. Try again.",
         "workspace": "Workspace",
-        "workspaceHint": "Your workspace name (e.g. “studio”), its address (studio.zebu.work), or a full URL.",
+        "workspaceHint": "Your workspace name (e.g. nord-studio)",
         "invalidWorkspace": "That isn’t a valid workspace address.",
         "notAWorkspace": "That’s the main Zebu site. Enter your workspace name.",
         "insecureWorkspace": "Workspace addresses must use https.",

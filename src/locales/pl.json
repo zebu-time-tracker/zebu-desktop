@@ -14,7 +14,7 @@
         "denied": "Odmówiono dostępu w przeglądarce.",
         "expired": "Żądanie wygasło. Spróbuj ponownie.",
         "workspace": "Przestrzeń robocza",
-        "workspaceHint": "Nazwa Twojej przestrzeni roboczej (np. „studio”), jej adres (studio.zebu.work) lub pełny URL.",
+        "workspaceHint": "Nazwa Twojej przestrzeni roboczej (np. nord-studio)",
         "invalidWorkspace": "To nie jest prawidłowy adres przestrzeni roboczej.",
         "notAWorkspace": "To główna strona Zebu. Wpisz nazwę swojej przestrzeni roboczej.",
         "insecureWorkspace": "Adresy przestrzeni roboczych muszą używać https.",

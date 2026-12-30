@@ -170,6 +170,14 @@ publishes `latest.json` for the in-app updater. See `docs/release.md`.
   whole `main` window (a platform config replaces the array), so a change to
   the window in `tauri.conf.json` goes in both. Green is for what is running
   and the primary action, not for chrome. Windows and Linux are untouched.
+  The popover keeps the shared design (board #631): its control sizes, the
+  sheet from the bottom, the Stop and Resume bars, the key hints on the
+  buttons, and green for selection, hover and focus. Only the Settings window
+  takes Mac control sizes and the system accent colour. In the popover the
+  Mac-only rules are the focus ring and nothing under 11px.
+- Symbols are drawn (`src/Icon.vue`), never typed: a ▶ or ✕ character is a
+  different size in every font and an emoji in some. A new one is a path in
+  that file.
 - Presets (a saved project + task) are a list and a picker, not a management
   screen: they live in `localStorage` under `zebu.presets`, filed by
   workspace, and every rule worth testing is in `src/presets.ts`. The ☆ in the

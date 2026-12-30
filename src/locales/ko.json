@@ -14,7 +14,7 @@
         "denied": "브라우저에서 접근이 거부되었습니다.",
         "expired": "요청이 만료되었습니다. 다시 시도하세요.",
         "workspace": "워크스페이스",
-        "workspaceHint": "워크스페이스 이름(예: studio), 주소(studio.zebu.work) 또는 전체 URL을 입력하세요.",
+        "workspaceHint": "워크스페이스 이름(예: nord-studio)",
         "invalidWorkspace": "올바른 워크스페이스 주소가 아닙니다.",
         "notAWorkspace": "Zebu 메인 사이트입니다. 워크스페이스 이름을 입력하세요.",
         "insecureWorkspace": "워크스페이스 주소는 https를 사용해야 합니다.",

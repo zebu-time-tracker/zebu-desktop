@@ -65,9 +65,63 @@ html[data-platform='mac'][data-window='settings'] .bar {
 html[data-platform='mac'][data-window='settings'] .bar-title {
     display: block;
 }
+
+/* ==== controls (board #631) ==================================================
+   The popover keeps the shared design's controls: its field and button sizes,
+   the sheet that rises from the bottom, the Stop and Resume bars. What is
+   Mac-only here is small: the focus ring, one mark for the day on show, and
+   type no smaller than 11px. */
+/* A focused field has the system's ring, in Zebu's green: the popover is the
+   product, and its green is what makes it Zebu's. Settings is a system
+   window, and takes the accent colour the person chose for their Mac. */
+html[data-platform='mac'] input:focus,
+html[data-platform='mac'] select:focus,
+html[data-platform='mac'] textarea:focus,
+html[data-platform='mac'] .picker-button:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
+}
 html[data-platform='mac'][data-window='settings'] input:focus,
 html[data-platform='mac'][data-window='settings'] select:focus,
-html[data-platform='mac'][data-window='settings'] textarea:focus {
+html[data-platform='mac'][data-window='settings'] textarea:focus,
+html[data-platform='mac'][data-window='settings'] .picker-button:focus {
     border-color: AccentColor;
     box-shadow: 0 0 0 3px color-mix(in srgb, AccentColor 35%, transparent);
+}
+
+/* ---- week strip: one mark for the day on show, the green disc, not a disc and a rule ---- */
+html[data-platform='mac'] .day {
+    border-bottom: none;
+    padding-bottom: 11px;
+}
+html[data-platform='mac'] .week-nav {
+    padding: 0 10px;
+}
+
+html[data-platform='mac'] .running-elsewhere-time {
+    font-family: inherit;
+}
+
+/* ---- type no smaller than 11px ---- */
+html[data-platform='mac'] .entry-stats,
+html[data-platform='mac'] .entry-client,
+html[data-platform='mac'] .preset-sub,
+html[data-platform='mac'] .preset-confirm,
+html[data-platform='mac'] .shortcut-taken {
+    font-size: 11px;
+}
+html[data-platform='mac'] .preset-name {
+    font-size: 13px;
+}
+
+/* ---- presets ---- */
+html[data-platform='mac'] .preset-icon {
+    width: 24px;
+    height: 24px;
+    opacity: 0.75;
+}
+
+/* what cannot be undone is red */
+html[data-platform='mac'] .link.danger {
+    color: var(--danger);
 }

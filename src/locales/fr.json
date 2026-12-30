@@ -14,7 +14,7 @@
         "denied": "Accès refusé dans le navigateur.",
         "expired": "La demande a expiré. Réessayez.",
         "workspace": "Espace de travail",
-        "workspaceHint": "Le nom de votre espace de travail (ex. « studio »), son adresse (studio.zebu.work) ou une URL complète.",
+        "workspaceHint": "Le nom de votre espace de travail (ex. nord-studio)",
         "invalidWorkspace": "Ce n’est pas une adresse d’espace de travail valide.",
         "notAWorkspace": "C’est le site principal de Zebu. Saisissez le nom de votre espace de travail.",
         "insecureWorkspace": "Les adresses d’espaces de travail doivent utiliser https.",

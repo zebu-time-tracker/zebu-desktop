@@ -14,7 +14,7 @@
         "denied": "Zugriff wurde im Browser verweigert.",
         "expired": "Die Anfrage ist abgelaufen. Versuch es erneut.",
         "workspace": "Arbeitsbereich",
-        "workspaceHint": "Name deines Arbeitsbereichs (z. B. „studio“), seine Adresse (studio.zebu.work) oder eine vollständige URL.",
+        "workspaceHint": "Name deines Arbeitsbereichs (z. B. nord-studio)",
         "invalidWorkspace": "Das ist keine gültige Adresse eines Arbeitsbereichs.",
         "notAWorkspace": "Das ist die zentrale Zebu-Seite. Gib den Namen deines Arbeitsbereichs ein.",
         "insecureWorkspace": "Adressen von Arbeitsbereichen müssen https verwenden.",
