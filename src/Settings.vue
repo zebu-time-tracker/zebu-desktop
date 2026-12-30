@@ -429,7 +429,8 @@ onUnmounted(() => {
                     </div>
                 </div>
             </template>
-            <div class="form-control gap">
+            <!-- about what has been recorded, not how to record: at the pane's foot, where a window keeps what cannot be undone -->
+            <div class="form-wide foot">
                 <button class="push" :class="{ danger: focusDelete === 'confirm' }" :disabled="focusDelete === 'done'" @click="deleteFocusHistory">
                     {{ focusDelete === 'confirm' ? t('focus.deleteConfirm') : focusDelete === 'done' ? t('focus.deleted') : t('focus.delete') }}
                 </button>
@@ -712,6 +713,13 @@ html[data-window='settings'] body {
 .settings-window .master .switch:disabled {
     opacity: 0.5;
     cursor: default;
+}
+.foot {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 6px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
 }
 .rules {
     display: flex;
