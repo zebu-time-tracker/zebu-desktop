@@ -174,7 +174,11 @@
         "upToDate": "Up-to-date",
         "bySystem": "Wordt met je systeem bijgewerkt",
         "restart": "Herstart om bij te werken",
-        "failed": "Controleren op updates mislukt"
+        "failed": "Controleren op updates mislukt",
+        "whatsNew": "Wat is er nieuw",
+        "updated": "Bijgewerkt naar Zebu {version}.",
+        "installed": "Geïnstalleerd",
+        "close": "Sluiten"
     },
     "tray": {
         "tooltipRunning": "{detail}, {time}",

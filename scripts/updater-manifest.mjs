@@ -7,7 +7,7 @@
 //     --dir upload \
 //     --base-url https://app-downloads.zebu.work/desktop/0.2.0 \
 //     [--notes "..."] [--pub-date 2026-09-11T10:00:00Z] [--aliases-out aliases.tsv]
-//     [--releases 0.1.9,0.2.0]
+//     [--releases 0.1.9,0.2.0] [--changelog src/releases.json]
 //
 // Prints the manifest on stdout. Nothing is uploaded here: the release
 // workflow pipes the output to a file and puts it in R2 *last*, after the
@@ -69,7 +69,7 @@ const fail = (message) => {
 
 export function parseArgs(argv) {
     const opts = {};
-    const known = new Set(['version', 'dir', 'base-url', 'notes', 'pub-date', 'aliases-out', 'releases']);
+    const known = new Set(['version', 'dir', 'base-url', 'notes', 'pub-date', 'aliases-out', 'releases', 'changelog']);
     for (let i = 0; i < argv.length; i += 1) {
         const arg = argv[i];
         if (!arg.startsWith('--')) fail(`unexpected argument '${arg}'`);
@@ -123,6 +123,18 @@ export function buildReleases(list, version) {
     return [...new Set([...versions, version])].filter((v) => cmp(v, version) <= 0).sort((a, b) => cmp(b, a));
 }
 
+/**
+ * `--changelog`: the release notes (src/releases.json), so a build can show
+ * what a release newer than itself brings. The updater ignores the field.
+ * Nothing newer than the release being built, which must have an entry.
+ */
+export function buildChangelog(log, version) {
+    if (!Array.isArray(log) || !log.every((r) => isVersion(r?.version) && Array.isArray(r.notes) && r.notes.length)) fail('--changelog is not a list of releases with notes');
+    const included = new Set(buildReleases(log.map((r) => r.version).join(','), version));
+    if (!log.some((r) => r.version === version)) fail(`--changelog has no notes for ${version}`);
+    return log.filter((r) => included.has(r.version));
+}
+
 /** Every regular file directly in `dir`, sorted so output is deterministic. */
 function listFiles(dir) {
     let names;
@@ -149,7 +161,7 @@ function pick(files, suffix, label) {
  * Build the manifest object. `readSignature(name)` returns the contents of
  * `<name>.sig`, or null when it is missing.
  */
-export function buildManifest({ version, baseUrl, files, readSignature, notes, pubDate, releases }) {
+export function buildManifest({ version, baseUrl, files, readSignature, notes, pubDate, releases, changelog }) {
     if (!isVersion(version)) fail(`--version '${version}' is not X.Y.Z`);
 
     let url;
@@ -199,6 +211,7 @@ export function buildManifest({ version, baseUrl, files, readSignature, notes, p
         // Sorted so two runs of the same inputs produce byte-identical JSON.
         platforms: Object.fromEntries(Object.keys(platforms).sort().map((k) => [k, platforms[k]])),
         ...(releases === undefined ? {} : { releases: buildReleases(releases, version) }),
+        ...(changelog === undefined ? {} : { changelog: buildChangelog(changelog, version) }),
     };
 }
 
@@ -210,6 +223,14 @@ export function buildAliases(files) {
         if (file) plan.push({ name, file });
     }
     return plan;
+}
+
+function readJson(path) {
+    try {
+        return JSON.parse(readFileSync(path, 'utf8'));
+    } catch {
+        return fail(`cannot read --changelog '${path}'`);
+    }
 }
 
 export function main(argv) {
@@ -234,6 +255,7 @@ export function main(argv) {
         notes: opts.notes,
         pubDate: opts['pub-date'],
         releases: opts.releases,
+        changelog: opts.changelog === undefined ? undefined : readJson(opts.changelog),
     });
 
     // Always built, even when it is not asked for: an ambiguous download

@@ -9,6 +9,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { check, type Update } from '@tauri-apps/plugin-updater';
 import { ref } from 'vue';
+import { readReleases, type Release } from './releaseLog';
 import { versionsBehind } from './updateInfo';
 import { updateCheckDue } from './updateSchedule';
 
@@ -21,6 +22,8 @@ export const updateVersion = ref('');
 export const updateCurrentVersion = ref('');
 /** How many releases the running build is behind the one on offer; null when the manifest can't say. */
 export const updateBehind = ref<number | null>(null);
+/** The release notes in the manifest, which know releases newer than this build. */
+export const updateReleases = ref<Release[]>([]);
 /** 0–100 while downloading, when the server sends a Content-Length. */
 export const updateProgress = ref<number | null>(null);
 /** True while the launch-time prompt should be showing. */
@@ -50,6 +53,7 @@ export async function checkForUpdates(manual = false): Promise<void> {
             updateVersion.value = update.version;
             updateCurrentVersion.value = update.currentVersion;
             updateBehind.value = versionsBehind(update.currentVersion, update.version, update.rawJson?.releases);
+            updateReleases.value = readReleases(update.rawJson?.changelog);
             updateStatus.value = 'available';
             updatePromptOpen.value = true;
         } else {
