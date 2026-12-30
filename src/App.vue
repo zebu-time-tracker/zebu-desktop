@@ -1932,7 +1932,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
         <div v-if="updatedNote" class="updated-note">
             <span>{{ t('update.updated', { version: appVersion }) }}</span>
             <button class="link" @click="openReleaseLog">{{ t('update.whatsNew') }}</button>
-            <button class="updated-note-close" :title="t('update.close')" :aria-label="t('update.close')" @click="updatedNote = false">×</button>
+            <button class="updated-note-close" :title="t('update.close')" :aria-label="t('update.close')" @click="updatedNote = false"><Icon name="close" :size="9" /></button>
         </div>
 
         <!-- a timer running on a different day than the one shown: pinned
