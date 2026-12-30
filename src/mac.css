@@ -279,7 +279,12 @@ html[data-platform='mac'] .footer button.new-timer:hover {
 }
 
 /* ---- sign-in: a button the size of its word, under the field ---- */
+html[data-platform='mac'] .connect {
+    gap: 8px;
+    padding: 18px 28px;
+}
 html[data-platform='mac'] .connect .btn-primary {
+    flex: none;
     width: auto;
     min-width: 120px;
 }
@@ -316,4 +321,15 @@ html[data-platform='mac'] .idle-choice.quiet {
     border-color: transparent;
     background: transparent;
     box-shadow: none;
+}
+
+/* The sheet is now shorter than a project list is long: the list hangs over
+   the sheet's edge, as a menu does, instead of being cut off inside it. */
+html[data-platform='mac'] .entry-fields {
+    max-height: none;
+    overflow: visible;
+}
+/* what cannot be undone is red */
+html[data-platform='mac'] .link.danger {
+    color: var(--danger);
 }
