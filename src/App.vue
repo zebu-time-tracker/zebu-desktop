@@ -7,6 +7,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } fr
 import { useI18n } from 'vue-i18n';
 import ProjectPicker from './ProjectPicker.vue';
 import Hits from './Hits.vue';
+import Icon from './Icon.vue';
 import { listKey, step, type PickedBy } from './picker';
 import SearchSelect from './SearchSelect.vue';
 import { vFullText } from './fullText';
@@ -1824,7 +1825,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
         <header class="header">
             <span class="header-title">{{ headerLabel }}</span>
             <div class="header-actions">
-                <button v-if="!isToday" :title="t('header.jumpToToday')" @click="goDate(todayStr())">{{ t('header.today') }} ⤴︎</button>
+                <button v-if="!isToday" :title="t('header.jumpToToday')" @click="goDate(todayStr())">{{ t('header.today') }} <Icon name="jump" :size="10" /></button>
                 <!-- opens the insights panel in its own window (src-tauri: toggle_insights) -->
                 <button :title="t('header.insights')" :class="{ active: insightsOpen }" @click="toggleInsights">
                     <svg class="icon-chart" viewBox="0 0 14 14" width="13" height="13" aria-hidden="true">
@@ -1838,7 +1839,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 
         <!-- week strip -->
         <div class="week">
-            <button class="week-nav" @click="shiftWeek(-1)">‹</button>
+            <button class="week-nav" @click="shiftWeek(-1)"><Icon name="chevronLeft" :size="11" /></button>
             <button
                 v-for="day in weekDays"
                 :key="day.date"
@@ -1849,7 +1850,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                 <span class="day-letter">{{ day.letter }}</span>
                 <span class="day-total">{{ formatMinutes(day.minutes) }}</span>
             </button>
-            <button class="week-nav" @click="shiftWeek(1)">›</button>
+            <button class="week-nav" @click="shiftWeek(1)"><Icon name="chevronRight" :size="11" /></button>
         </div>
 
         <!-- the running timer, or the last one with the two ways to go on. The same card for both, so
@@ -1873,11 +1874,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             </div>
             <div class="last-timer-actions">
                 <!-- the idle prompt hangs from this button, in its own window (src-tauri: show_idle_prompt) -->
-                <button v-if="runningCard" class="last-timer-stop" @click="stopTimer">■ {{ t('timer.stop') }}</button>
+                <button v-if="runningCard" class="last-timer-stop" @click="stopTimer"><Icon name="stop" /> {{ t('timer.stop') }}</button>
                 <template v-else>
                     <!-- green is the likelier one: going on with today's timer, or starting an earlier day's afresh -->
-                    <button :class="{ 'last-timer-main': lastTimerIsToday }" @click="resumeLastTimer">{{ lastTimerIsToday ? `▶ ${t('timer.resume')}` : t('newDay.resumeOld') }}</button>
-                    <button :class="{ 'last-timer-main': !lastTimerIsToday }" @click="startLastTimerAgain">{{ lastTimerIsToday ? t('timer.startNew') : `▶ ${t('newDay.confirm')}` }}</button>
+                    <button :class="{ 'last-timer-main': lastTimerIsToday }" @click="resumeLastTimer"><Icon v-if="lastTimerIsToday" name="play" /> {{ lastTimerIsToday ? t('timer.resume') : t('newDay.resumeOld') }}</button>
+                    <button :class="{ 'last-timer-main': !lastTimerIsToday }" @click="startLastTimerAgain"><Icon v-if="!lastTimerIsToday" name="play" /> {{ lastTimerIsToday ? t('timer.startNew') : t('newDay.confirm') }}</button>
                 </template>
             </div>
         </section>
@@ -1888,7 +1889,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             <span class="re-head">
                 <span class="dot-live"></span>
                 <span class="running-elsewhere-text">{{ t('timer.runningSince', { date: shortDate(runningElsewhere.date) }) }}</span>
-                <span class="running-elsewhere-jump">⤴︎</span>
+                <span class="running-elsewhere-jump"><Icon name="jump" :size="11" /></span>
             </span>
             <span class="re-divider"></span>
             <span class="re-entry">
@@ -1921,16 +1922,16 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                 </button>
                 <span v-else class="entry-time">{{ formatMinutes(elapsed(entry)) }}</span>
                 <!-- the idle prompt hangs from this button, in its own window (src-tauri: show_idle_prompt) -->
-                <button v-if="entry.timer_started_at" class="entry-btn stop" :title="t('timer.stop')" @click="stopTimer">■</button>
+                <button v-if="entry.timer_started_at" class="entry-btn stop" :title="t('timer.stop')" @click="stopTimer"><Icon name="stop" :size="11" /></button>
                 <button
                     v-else-if="!entry.locked && !sheet?.week_locked"
                     class="entry-btn play"
                     :title="t('timer.startHint')"
                     @click="resumeEntry(entry.id, entry.project_id)"
                 >
-                    ▶
+                    <Icon name="play" :size="11" />
                 </button>
-                <span v-if="entry.locked" class="entry-lock" :title="t('entry.invoiced')">🔒</span>
+                <span v-if="entry.locked" class="entry-lock" :title="t('entry.invoiced')"><Icon name="lock" /></span>
             </div>
         </main>
 
@@ -1952,7 +1953,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
         <!-- first run: the three timer hotkeys, offered once (see `offer`) -->
         <div v-if="offer && offerShown" class="sheet-overlay">
             <div class="sheet shortcut-offer">
-                <button class="sheet-close" :title="t('common.close')" :aria-label="t('common.close')" @click="answerOffer">×</button>
+                <button class="sheet-close" :title="t('common.close')" :aria-label="t('common.close')" @click="answerOffer"><Icon name="close" :size="11" /></button>
                 <p class="sheet-title">{{ t('settings.tabShortcuts') }}</p>
                 <p class="muted shortcut-offer-hint">{{ t('settings.shortcutsHint') }}</p>
                 <div class="shortcut-offer-rows">
@@ -1968,7 +1969,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                                 >
                                     {{ recording === action ? t('settings.recording') : offer.draft[action] ? shortcutText(offer.draft[action]) : t('settings.recordShortcut') }}
                                 </button>
-                                <button class="shortcut-clear" :class="{ empty: !offer.draft[action] }" :title="t('settings.clearShortcut')" @click="setOfferRow(action, '')">✕</button>
+                                <button class="shortcut-clear" :class="{ empty: !offer.draft[action] }" :title="t('settings.clearShortcut')" @click="setOfferRow(action, '')"><Icon name="close" :size="9" /></button>
                             </span>
                         </div>
                         <div v-if="shortcutTaken[action]" class="shortcut-taken">{{ t('settings.shortcutTaken') }}</div>
@@ -1991,6 +1992,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                 <p v-if="draftRestored" class="muted">{{ t('form.draftRestored') }}</p>
                 <ProjectPicker
                     ref="projectPicker"
+                    class="project-field"
                     v-model="form.project_id"
                     :projects="sheet?.projects ?? []"
                     :placeholder="t('form.addProject')"
@@ -2018,7 +2020,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                 <!-- keep this project and task for next time; the ☆ in the footer is where it lands.
                      No Tab stop, so Tab walks the fields in order: task, date, duration, notes. -->
                 <button v-if="!editingEntry" class="link preset-save" tabindex="-1" :disabled="!form.project_id || formPresetSaved" @click="savePresetFromForm">
-                    {{ formPresetSaved ? `★ ${t('presets.saved')}` : `☆ ${t('presets.save')}` }}
+                    <Icon :name="formPresetSaved ? 'starFilled' : 'star'" /> {{ formPresetSaved ? t('presets.saved') : t('presets.save') }}
                 </button>
                 <div class="sheet-row">
                     <div class="sheet-date-field">
@@ -2053,11 +2055,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
         <!-- footer -->
         <footer class="footer">
             <div class="footer-left">
-                <button v-if="!sheet?.week_locked" class="new-timer" :title="t('footer.newEntry')" aria-keyshortcuts="Meta+N Control+N" @click="openForm()">
-                    ＋ {{ t('footer.newTimer') }}<span class="kbd-keys" aria-hidden="true"><kbd v-for="key in newEntryKeys" :key="key" class="kbd-hint">{{ key }}</kbd></span>
+                <button v-if="!sheet?.week_locked" class="new-timer" :title="`${t('footer.newEntry')} (${newEntryKeys.join(appleKeys ? '' : '+')})`" aria-keyshortcuts="Meta+N Control+N" @click="openForm()">
+                    <Icon name="plus" :size="11" /> {{ t('footer.newTimer') }}<span class="kbd-keys" aria-hidden="true"><kbd v-for="key in newEntryKeys" :key="key" class="kbd-hint">{{ key }}</kbd></span>
                 </button>
                 <!-- saved starting points; also reachable by hotkey (src-tauri: show_presets) -->
-                <button v-if="!sheet?.week_locked" :title="t('footer.presets')" :class="{ active: presetsOpen }" @click="togglePresets">☆</button>
+                <button v-if="!sheet?.week_locked" :title="t('footer.presets')" class="footer-icon" :class="{ active: presetsOpen }" @click="togglePresets"><Icon name="star" :size="15" /></button>
             </div>
             <div class="footer-right">
                 <button :title="t('footer.settings')" aria-keyshortcuts="Meta+Comma" @click="openSettings">
@@ -2130,7 +2132,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                                     <path d="M9.55 1.35a1.35 1.35 0 0 1 1.9 1.9l-.62.62-1.9-1.9.62-.62ZM8.22 2.68l1.9 1.9-5.26 5.26-2.4.5.5-2.4 5.26-5.26Z" />
                                 </svg>
                             </button>
-                            <button class="preset-icon danger" :title="t('presets.delete')" @click="deletePreset(row)">✕</button>
+                            <button class="preset-icon danger" :title="t('presets.delete')" @click="deletePreset(row)"><Icon name="close" :size="10" /></button>
                         </template>
                     </template>
                 </div>
@@ -2220,9 +2222,13 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     flex: none;
 }
 .week-nav {
+    display: flex;
+    align-items: center;
     padding: 0 8px;
     color: var(--muted);
-    font-size: 15px;
+}
+.week-nav:hover {
+    color: var(--text);
 }
 .day {
     flex: 1;
@@ -2484,6 +2490,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     outline-offset: -4px;
 }
 .sheet-close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     position: absolute;
     top: 6px;
     right: 8px;
@@ -2525,6 +2534,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     animation: pulse-dot 1.6s ease-in-out infinite;
 }
 .entry-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     width: 26px;
     height: 26px;
     border-radius: 50%;
@@ -2544,7 +2556,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     color: #fff;
 }
 .entry-lock {
-    font-size: 11px;
+    display: flex;
+    color: var(--muted);
 }
 .locked-note {
     text-align: center;

@@ -148,10 +148,9 @@
     right: 2px;
     top: 50%;
     transform: translateY(-50%);
+    display: flex;
     color: var(--muted);
-    font-size: 10px;
-    line-height: 1;
-    padding: 3px;
+    padding: 4px;
 }
 .shortcut-clear:hover {
     color: var(--danger);

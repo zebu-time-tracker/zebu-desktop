@@ -18,6 +18,7 @@ import { useI18n } from 'vue-i18n';
 import { api, elapsedMinutes, formatDurationHuman, formatMinutes, toDateString, type Entry, type Summary } from './api';
 import { contentHeight, onWidthChange } from './fitWindow';
 import FocusPanel from './FocusPanel.vue';
+import Icon from './Icon.vue';
 import { intlLocale, setLocalePreference } from './i18n';
 import { liveSummary as withRunning } from './summary';
 
@@ -149,7 +150,7 @@ onUnmounted(() => {
     <div class="insights" role="dialog" :aria-label="t('header.insights')">
         <header class="insights-head">
             <span class="insights-title">{{ t('header.insights') }}</span>
-            <button class="insights-close" :title="t('common.close')" :aria-label="t('common.close')" @click="close">×</button>
+            <button class="insights-close" :title="t('common.close')" :aria-label="t('common.close')" @click="close"><Icon name="close" :size="11" /></button>
         </header>
 
         <div v-if="focusEnabled" class="insights-tabs" role="tablist">
@@ -256,10 +257,10 @@ html[data-window='insights'] body {
     font-weight: 700;
 }
 .insights-close {
+    display: flex;
+    align-items: center;
     color: var(--muted);
-    font-size: 17px;
-    line-height: 1;
-    padding: 2px 7px;
+    padding: 6px 7px;
     border-radius: 6px;
 }
 .insights-close:hover {

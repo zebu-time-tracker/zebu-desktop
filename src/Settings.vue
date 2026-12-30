@@ -14,6 +14,7 @@ import { getCurrentWindow, LogicalSize } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import Icon from './Icon.vue';
 import RulesEditor from './RulesEditor.vue';
 import { api, auth, CENTRAL_URL, toDateString, type ProjectOption } from './api';
 import { isApplePlatform } from './entryForm';
@@ -388,7 +389,7 @@ onUnmounted(() => {
                             {{ recording === action ? t('settings.recording') : prefs.shortcuts[action] ? shortcutText(prefs.shortcuts[action]) : t('settings.recordShortcut') }}
                         </button>
                         <!-- always rendered so clearing a binding can't shift the row -->
-                        <button class="shortcut-clear" :class="{ empty: !prefs.shortcuts[action] }" :title="t('settings.clearShortcut')" @click="clearShortcut(action)">✕</button>
+                        <button class="shortcut-clear" :class="{ empty: !prefs.shortcuts[action] }" :title="t('settings.clearShortcut')" @click="clearShortcut(action)"><Icon name="close" :size="9" /></button>
                     </span>
                     <span v-if="shortcutTaken[action]" class="shortcut-taken">{{ t('settings.shortcutTaken') }}</span>
                     <span v-else-if="shortcutRefused[action]" class="shortcut-taken">{{ t('settings.shortcutRefused') }}</span>

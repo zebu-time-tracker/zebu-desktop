@@ -16,6 +16,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
+import Icon from './Icon.vue';
 import { useI18n } from 'vue-i18n';
 import { formatSpan } from './api';
 import { contentHeight, onWidthChange } from './fitWindow';
@@ -108,7 +109,7 @@ onUnmounted(() => {
 <template>
     <div class="idle" role="dialog" :aria-label="heading">
         <span v-if="pointer" :class="['idle-pointer', { bottom: pointer.bottom }]" :style="{ left: `${pointer.x}px` }" aria-hidden="true"></span>
-        <button class="idle-later" :title="t('idle.later')" :aria-label="t('idle.later')" @click="answer(IDLE_LATER)">×</button>
+        <button class="idle-later" :title="t('idle.later')" :aria-label="t('idle.later')" @click="answer(IDLE_LATER)"><Icon name="close" :size="11" /></button>
         <!-- no project: the prompt hangs from the amber row that names it -->
         <div class="idle-head">
             <p class="idle-heading">{{ heading }}</p>
@@ -200,6 +201,9 @@ html[data-window='idle'] body {
 }
 /* puts the question away without answering it */
 .idle-later {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     position: absolute;
     top: 6px;
     right: 6px;
