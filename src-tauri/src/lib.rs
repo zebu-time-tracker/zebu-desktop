@@ -230,7 +230,12 @@ fn present(app: &tauri::AppHandle, window: tauri::WebviewWindow) {
                 // without this the server's answer never arrives
                 let plain: &gdk::Window = x11.upcast_ref();
                 plain.set_events(plain.events() | gdk::EventMask::PROPERTY_CHANGE_MASK);
-                gtk_window.present_with_time(gdkx11::functions::x11_get_server_time(&x11));
+                let time = gdkx11::functions::x11_get_server_time(&x11);
+                // GTK drops the time for a window that has been up before, and
+                // GNOME then goes by the last keys typed in it: older than what
+                // was typed elsewhere since, so it shows without the keyboard
+                x11.set_user_time(time);
+                gtk_window.present_with_time(time);
             }
             // not under X: there is no time to ask for
             None => gtk_window.present(),
