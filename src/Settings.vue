@@ -590,6 +590,12 @@ html[data-window='settings'] body {
     font-size: 13px;
     text-align: right;
 }
+/* a number typed into a field, not a stepper squeezed beside it */
+.num::-webkit-inner-spin-button,
+.num::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
 .exclude {
     font-size: 12px;
     line-height: 1.4;
