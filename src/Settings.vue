@@ -314,12 +314,10 @@ onUnmounted(() => {
             </label>
             <!-- the Dock is macOS's; Windows has no taskbar button for a hidden tray popover to bring back -->
             <label v-if="appleKeys" class="pref-row">
-                <span>{{ t('settings.dock') }}</span>
-                <input v-model="prefs.dock" type="checkbox" />
+                <span class="pref-idle-label"><input v-model="prefs.dock" type="checkbox" /> {{ t('settings.dock') }}</span>
             </label>
             <label class="pref-row">
-                <span>{{ t('settings.hideOnBlur') }}</span>
-                <input v-model="prefs.hideOnBlur" type="checkbox" />
+                <span class="pref-idle-label"><input v-model="prefs.hideOnBlur" type="checkbox" /> {{ t('settings.hideOnBlur') }}</span>
             </label>
             <label class="pref-row">
                 <span class="pref-idle-label"><input v-model="prefs.idleEnabled" type="checkbox" /> {{ t('settings.idleAfter') }}</span>
@@ -333,8 +331,7 @@ onUnmounted(() => {
         <!-- focus tracking (board #401): opt-in, local only; Rust samples, the Insights window shows it -->
         <div v-else-if="tab === 'focus'" id="settings-panel-focus" class="pref-panel" role="tabpanel" aria-labelledby="settings-tab-focus">
             <label class="pref-row">
-                <span>{{ t('focus.enable') }}</span>
-                <input v-model="prefs.focusEnabled" type="checkbox" :disabled="!focusSupported" />
+                <span class="pref-idle-label"><input v-model="prefs.focusEnabled" type="checkbox" :disabled="!focusSupported" /> {{ t('focus.enable') }}</span>
             </label>
             <p v-if="!focusSupported" class="pref-note muted">{{ t('focus.unsupported') }}</p>
             <p v-if="focusAsk" class="pref-note focus-permission">
