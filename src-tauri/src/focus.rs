@@ -391,12 +391,11 @@ pub fn open_focus_suggestion(app: tauri::AppHandle, draft: serde_json::Value) {
     let _ = app.emit_to("main", "focus-log", draft);
 }
 
-/// "Click here to edit" under an empty Focus tab: bring the popover up on
-/// its Focus settings, which the main window owns.
+/// "Click here to edit" under an empty Focus tab: open Settings on its
+/// Focus tab.
 #[tauri::command]
 pub fn open_focus_settings(app: tauri::AppHandle) {
-    crate::show_popover(&app);
-    let _ = app.emit_to("main", "open-focus-settings", ());
+    crate::open_settings_window(&app, Some("focus"));
 }
 
 // ---- platform --------------------------------------------------------------

@@ -177,7 +177,8 @@ fn declined(why: &ashpd::desktop::ResponseError, after: Duration) -> bool {
 }
 
 fn refused(app: &tauri::AppHandle, actions: Vec<String>) {
-    let _ = app.emit_to("main", "shortcuts-refused", actions);
+    // the popover forgets the binding; an open Settings window says so on the row
+    let _ = app.emit("shortcuts-refused", actions);
 }
 
 /// Tell the portal who is asking. It knows apps by their launcher, which an

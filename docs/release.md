@@ -373,7 +373,7 @@ the build is still there to diagnose.
    the endpoint and shows the "Zebu 0.2.0 is available" sheet; *Install &
    relaunch* downloads, verifies the signature, swaps the app and restarts
    it. Settings → the build line shows "Check for updates" / progress. After
-   the relaunch the settings popout reads *Zebu Desktop v0.2.0*.
+   the relaunch the Settings window reads *Zebu Desktop v0.2.0*.
 
 To test against the real pipeline instead, run the workflow manually
 (Actions → Release → Run workflow) and point an installed build at the dry

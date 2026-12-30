@@ -1,0 +1,387 @@
+/* The settings window's panel (src/Settings.vue), and the pieces of it the
+   popover's first-run card borrows: the shortcut rows and their recorders.
+   Global rather than scoped, because two components draw from it. */
+.settings-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+.settings-user {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 2px 2px 0;
+}
+.settings-dashboard {
+    flex: none;
+    margin-left: auto;
+    padding-top: 3px;
+    font-size: 12px;
+}
+.settings-user .muted {
+    font-size: 11px;
+}
+.sep {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 2px 0;
+}
+/* ---- settings tabs ---- */
+/* The week strip's selected-day treatment, borrowed rather than reinvented:
+   muted labels, an accent underline on the one showing, accent-soft on hover.
+   Two equal halves of the popout's width — 173px each, which fits all ten
+   locales on one line at 12px, the longest being "Scorciatoie da tastiera" and
+   "キーボードショートカット". Nothing is truncated: a label longer than any of
+   the ten wraps onto a second line (both tabs stretch together), because a tab
+   that cannot be read is worse than a tab that is two lines tall. */
+.pref-tabs {
+    display: flex;
+    align-items: stretch;
+    border-bottom: 1px solid var(--border);
+    margin: -2px -4px 0;
+}
+.pref-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 5px 6px 6px;
+    font-size: 12px;
+    line-height: 1.3;
+    text-align: center;
+    color: var(--muted);
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+}
+.pref-tab:hover {
+    background: var(--accent-soft);
+    color: var(--text);
+}
+.pref-tab.selected {
+    color: var(--accent);
+    font-weight: 600;
+    border-bottom-color: var(--accent);
+}
+.pref-tab:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+    border-radius: 6px;
+}
+/* the popout's own 8px gap separates the sections; inside a panel the rows are
+   their own rhythm */
+.pref-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.pref-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    padding: 1px 2px;
+}
+.pref-row .pref-select {
+    width: auto;
+    padding: 3px 26px 3px 8px;
+    font-size: 12px;
+}
+.pref-idle-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.pref-idle {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--muted);
+}
+.pref-num {
+    width: 46px;
+    padding: 3px 6px;
+    text-align: center;
+    font-size: 12px;
+}
+
+/* ---- focus tracking (settings) ---- */
+.pref-note {
+    font-size: 11px;
+    line-height: 1.4;
+    padding: 0 2px;
+}
+.focus-permission .link {
+    font-size: 11px;
+    margin-left: 2px;
+}
+.pref-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12px;
+    padding: 1px 2px;
+}
+.pref-exclude {
+    font-size: 11px;
+    line-height: 1.4;
+    padding: 4px 8px;
+    resize: none;
+}
+.focus-rule {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+}
+.focus-rule-place {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.focus-rule-app {
+    margin-left: 5px;
+    color: var(--muted);
+}
+.focus-rule-project {
+    flex: 0 0 48%;
+    width: 48%;
+}
+.focus-rule-project .picker-button,
+.focus-rule-project input {
+    font-size: 11px;
+    padding-top: 3px;
+    padding-bottom: 3px;
+}
+/* the row is narrow: the button names the project, the list has the rest */
+.focus-rule-project .picker-button .picker-code,
+.focus-rule-project .picker-button .picker-client {
+    display: none;
+}
+/* The popout scrolls, so a floating list would be cut at its edge: open, the
+   picker takes a line of its own and its list pushes the rows below down. */
+.focus-rule:has(.picker-list) {
+    flex-wrap: wrap;
+}
+.focus-rule:has(.picker-list) .focus-rule-project {
+    order: 3;
+    flex-basis: 100%;
+    width: 100%;
+}
+.focus-rule-project .picker-list {
+    position: static;
+    margin-top: 4px;
+    box-shadow: none;
+}
+.focus-rule-remove {
+    flex: none;
+    color: var(--muted);
+    font-size: 15px;
+    line-height: 1;
+    padding: 0 4px;
+    border-radius: 5px;
+}
+.focus-rule-remove:hover {
+    color: var(--danger);
+}
+
+/* ---- keyboard shortcuts (settings) ---- */
+/* Tighter than the other panel: these are five rows of one kind, and the 8px
+   the preferences use between unlike rows only makes the list longer. The tab
+   above is the heading the section used to carry inside it. */
+.pref-shortcuts {
+    gap: 3px;
+}
+.shortcuts-hint {
+    margin-bottom: 4px;
+}
+/* The first-run card: the Settings tab's rows on a sheet of their own, with
+   more air between them — three rows are the whole card, not a list to scan. */
+.shortcut-offer {
+    position: relative;
+    padding: 18px;
+}
+/* title, hint and row labels share one left edge */
+.shortcut-offer .sheet-title {
+    text-align: left;
+}
+.shortcut-offer-hint {
+    font-size: 12px;
+    line-height: 1.4;
+    margin-top: -6px;
+}
+.shortcut-offer-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 6px 0 2px;
+}
+.shortcut-offer .pref-row {
+    font-size: 13px;
+    padding: 0;
+}
+.shortcut-offer .shortcut-taken {
+    padding: 2px 0 0;
+}
+/* the presets popout's title */
+.pref-group {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 0 2px;
+}
+.pref-shortcut .pref-row {
+    align-items: center;
+}
+/* The popout now spans the window, which is enough for every locale's label on
+   one line (board card #145). Wrapping is left in as the safety valve — a
+   longer translation than any of the ten should still break rather than push
+   the recorder off the edge — but nothing shipped reaches it. */
+.pref-shortcut-label {
+    min-width: 0;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+/* A field of its own width, so a row does not resize as it goes from its
+   placeholder to a combination — and the clear control sits inside it, which
+   is also the only way both fit across 250px. */
+.shortcut-field {
+    position: relative;
+    flex: none;
+}
+/* One height whatever it holds: the placeholder is 11px and a combination
+   13px, and with three rows bound from the start (board #569) the list read
+   as two sizes of row, and a row jumped when it was recorded or cleared. */
+.shortcut-record {
+    display: block;
+    width: 116px;
+    height: 24px;
+    padding: 0 8px;
+    line-height: 22px;
+    font-size: 11px;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--muted);
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+.shortcut-record:hover {
+    border-color: var(--accent);
+    color: var(--text);
+}
+/* a bound combination is the row's value, not its placeholder */
+.shortcut-record.set {
+    color: var(--text);
+    font-size: 13px;
+    letter-spacing: 0.08em;
+}
+.shortcut-record.recording,
+.shortcut-record.recording:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+}
+/* ⌃⌥⇧P is four signs, Ctrl+Alt+Shift+P is a line of text */
+.shortcut-field.words .shortcut-record {
+    width: 140px;
+}
+.shortcut-field.words .shortcut-record.set {
+    padding-right: 18px;
+    font-size: 11.5px;
+    letter-spacing: 0;
+}
+.shortcut-clear {
+    position: absolute;
+    right: 2px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    font-size: 10px;
+    line-height: 1;
+    padding: 3px;
+}
+.shortcut-clear:hover {
+    color: var(--danger);
+}
+.shortcut-clear.empty {
+    visibility: hidden;
+    pointer-events: none;
+}
+.shortcut-command {
+    display: block;
+    margin-top: 2px;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+    user-select: all;
+    -webkit-user-select: all;
+}
+.shortcut-taken {
+    font-size: 10px;
+    line-height: 1.3;
+    color: var(--danger);
+    padding: 1px 2px 0;
+}
+.icon-gear {
+    display: block;
+}
+.icon-chart {
+    fill: currentColor;
+    display: block;
+}
+.build-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+    min-width: 0;
+}
+.build-left,
+.build-right {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    min-width: 0;
+}
+.build-right {
+    margin-left: auto;
+}
+.small-link {
+    font-size: 10px;
+    white-space: nowrap;
+}
+.small-link:hover,
+.settings-dashboard:hover {
+    text-decoration: underline;
+}
+/* pushes are arriving: the pill follows the workspace within a blink */
+.live-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-left: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    vertical-align: middle;
+}
+
+.build-line,
+.update-status,
+.update-link {
+    color: var(--muted);
+    font-size: 10px;
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.update-link {
+    color: var(--accent);
+    flex: none;
+}

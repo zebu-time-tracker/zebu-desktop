@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { invoke } from '@tauri-apps/api/core';
-import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import { getVersion } from '@tauri-apps/api/app';
+import { emitTo, listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { getCurrentWindow, LogicalSize } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
@@ -16,9 +15,8 @@ import { editDurationToSave, fieldAfterTask, isStartKey, newTimerPrefill, isAppl
 import { api, auth, CENTRAL_URL, DEFAULT_DOMAIN, DEV_WORKSPACE, elapsedMinutes, formatMinutes, formatSpan, parseDuration, resolveWorkspaceInput, session, toDateString, Unavailable, type Entry, type ProjectStats, type Summary, type Timesheet } from './api';
 import { dayLabel } from './dayLabel';
 import { followToday } from './today';
-import { intlLocale, LOCALE_NAMES, setLocalePreference, SUPPORTED_LOCALES } from './i18n';
-import { DEFAULT_EXCLUDED, parseExcludeList } from './focus';
-import { loadRules, putRule, removeRule, RULES_KEY, rulesFor, sortedRules, storeRules, type FocusRule } from './focusRules';
+import { intlLocale } from './i18n';
+import { parseExcludeList } from './focus';
 import { activityDue, answeredAsk, askMatchesRunning, askOutdated, askStillOpen, IDLE_LATER, idleAction, idleQuestion, newEntryFrom, thresholdSeconds, type IdleAsk, type IdleDetail } from './idle';
 import { draftTouched, planReopen, takeDraft, type EntryDraft, type SheetKind, type StashedDraft } from './popover';
 import { liveSource, readBroadcast } from './live';
@@ -44,22 +42,19 @@ import {
     assignShortcut,
     defaultShortcuts,
     formatAccelerator,
-    noShortcuts,
     offerChanges,
-    readShortcuts,
     shortcutOffer,
     SHORTCUT_ACTIONS,
-    shortcutCommand,
     shortcutDefaultsVersion,
     superKeyName,
     type ShortcutAction,
     type ShortcutOffer,
-    type Shortcuts,
 } from './shortcuts';
 import { clockSkewMs, noteServerTime, serverNow } from './clock';
 import { trayEntry as describeTray } from './tray';
-import { focusAccessNote, type FocusAccess } from './focusAccess';
-import { checkForUpdates, dismissUpdate, installUpdate, maybeCheckForUpdates, restartToUpdate, updateBehind, updateCurrentVersion, updateProgress, updatePromptOpen, updateStatus, updateVersion } from './updater';
+import { shortcutLabels, useShortcutRows } from './shortcutRows';
+import { usePrefs } from './usePrefs';
+import { checkForUpdates, dismissUpdate, installUpdate, maybeCheckForUpdates, updateBehind, updateCurrentVersion, updatePromptOpen, updateVersion } from './updater';
 import EntryText from './EntryText.vue';
 
 const { t } = useI18n();
@@ -74,65 +69,15 @@ const appleKeys = isApplePlatform(platformName);
 
 // ---- preferences -----------------------------------------------------------
 
-interface Prefs {
-    appearance: 'system' | 'dark' | 'light';
-    dock: boolean;
-    hideOnBlur: boolean;
-    idleEnabled: boolean;
-    idleMinutes: number;
-    language: string; // 'system' or a locale code from SUPPORTED_LOCALES
-    shortcuts: Shortcuts; // system-wide hotkeys, one accelerator per action ('' = unbound)
-    /** Which first-run offer of hotkeys this install has answered; 0 before any (src/shortcuts.ts). */
-    shortcutDefaults: number;
-    /** Focus tracking (board #401): off until the user turns it on. Rust samples nothing while false. */
-    focusEnabled: boolean;
-    /** Apps never recorded, one per line — the password managers by default. */
-    focusExclude: string;
-    /** Seconds a window needs in front before it is logged (board #445). */
-    focusMinSeconds: number;
-}
-const prefs = ref<Prefs>({
-    appearance: 'system',
-    dock: false,
-    hideOnBlur: true,
-    idleEnabled: true,
-    idleMinutes: 10,
-    language: 'system',
-    shortcuts: noShortcuts(),
-    shortcutDefaults: 0,
-    focusEnabled: false,
-    focusExclude: DEFAULT_EXCLUDED.join('\n'),
-    focusMinSeconds: 30,
+const prefs = usePrefs((p) => {
+    invoke('set_dock_visible', { visible: p.dock }).catch(() => {});
+    invoke('set_hide_on_blur', { hide: p.hideOnBlur }).catch(() => {});
+    invoke('set_focus_tracking', {
+        enabled: !!p.focusEnabled,
+        exclude: parseExcludeList(p.focusExclude ?? ''),
+        minSeconds: Number.isFinite(p.focusMinSeconds) && p.focusMinSeconds > 0 ? Math.round(p.focusMinSeconds) : 30,
+    }).catch(() => {});
 });
-try {
-    Object.assign(prefs.value, JSON.parse(localStorage.getItem('zebu.prefs') ?? '{}'));
-} catch {
-    /* fresh defaults */
-}
-// the assign above is shallow, so an older build's prefs (or a hand-edited
-// file) could leave a row without an accelerator to render
-prefs.value.shortcuts = readShortcuts(prefs.value.shortcuts);
-watch(
-    prefs,
-    (p) => {
-        try {
-            localStorage.setItem('zebu.prefs', JSON.stringify(p));
-        } catch {
-            /* private mode */
-        }
-        if (p.appearance === 'system') delete document.documentElement.dataset.theme;
-        else document.documentElement.dataset.theme = p.appearance;
-        setLocalePreference(p.language);
-        invoke('set_dock_visible', { visible: p.dock }).catch(() => {});
-        invoke('set_hide_on_blur', { hide: p.hideOnBlur }).catch(() => {});
-        invoke('set_focus_tracking', {
-            enabled: !!p.focusEnabled,
-            exclude: parseExcludeList(p.focusExclude ?? ''),
-            minSeconds: Number.isFinite(p.focusMinSeconds) && p.focusMinSeconds > 0 ? Math.round(p.focusMinSeconds) : 30,
-        }).catch(() => {});
-    },
-    { deep: true, immediate: true },
-);
 
 // ---- connect flow ----------------------------------------------------------
 
@@ -230,7 +175,6 @@ const disconnect = (message = '') => {
     connectError.value = message;
     idleToMove = null; // closing its sheet below is not a cancel: there is nobody to ask
     closeIdlePrompt();
-    settingsOpen.value = false;
     formOpen.value = false;
     // the presets themselves are kept: they are filed by workspace and come
     // back when this one is reconnected
@@ -1284,46 +1228,9 @@ const onTrayPlay = () => {
 
 // ---- popovers --------------------------------------------------------------
 
-const settingsOpen = ref(false);
-
-// The settings popout is two tabs over one panel (board card #145): the
-// preferences it has always held, and the five shortcut recorders that were
-// added underneath them. Everything else in the popout — who is signed in, the
-// links, the build line — is chrome for the whole thing and sits outside both.
-const SETTINGS_TABS = ['preferences', 'shortcuts', 'focus'] as const;
-type SettingsTab = (typeof SETTINGS_TABS)[number];
-const SETTINGS_TAB_LABELS: Record<SettingsTab, string> = {
-    preferences: 'settings.tabSettings',
-    shortcuts: 'settings.tabShortcuts',
-    focus: 'focus.tab',
-};
-/**
- * The tab on show. It is reset every time the popout opens rather than
- * remembered: the gear is labelled "Settings", so that is what it should
- * open on, and the window's height follows the tab — a remembered one would
- * have the popover open at a height decided by something the user did days
- * ago.
- */
-const settingsTab = ref<SettingsTab>('preferences');
-
-// Arrow keys move between tabs and take focus with them (WAI-ARIA's tabs
-// pattern); a tab switches as it is selected, which is free here because both
-// panels are already built. While a row is recording, every key belongs to the
-// recorder instead — see `onKeydown`.
-const onSettingsTabKeydown = (e: KeyboardEvent) => {
-    if (recording.value) return;
-    const at = SETTINGS_TABS.indexOf(settingsTab.value);
-    const last = SETTINGS_TABS.length - 1;
-    let next: number;
-    if (e.key === 'ArrowRight') next = at === last ? 0 : at + 1;
-    else if (e.key === 'ArrowLeft') next = at === 0 ? last : at - 1;
-    else if (e.key === 'Home') next = 0;
-    else if (e.key === 'End') next = last;
-    else return;
-    e.preventDefault();
-    settingsTab.value = SETTINGS_TABS[next];
-    (((e.currentTarget as HTMLElement).children[next] as HTMLElement | undefined) ?? null)?.focus();
-};
+// Settings are a window of their own (src/Settings.vue, board #627): the gear,
+// ⌘, and the menu bar item's menu all end in the same call.
+const openSettings = () => invoke('open_settings', { tab: null }).catch(() => {});
 
 // Window height per state. The connect screen is a compact fixed card. The
 // timesheet sizes itself to the day (fitPopover): the entries list gets room
@@ -1345,31 +1252,10 @@ const outerHeight = (el: Element) => {
 };
 
 /**
- * The height the window would need for the settings popout to be read without
- * scrolling, or 0 when it is closed (board card #145). The popout is anchored
- * 42px above the window's foot and keeps 8px above itself, and its border is
- * outside the scrollHeight — hence the 52.
- *
- * This is a measurement, not a constant, so splitting the popout into tabs
- * lowered it by itself: what is asked for is the tab on show, not the two
- * stacked. `settingsTab` is watched alongside `settingsOpen` so switching tabs
- * re-measures.
- *
- * Only the settings popout asks for this. The presets list is a list: it is
- * meant to scroll past a few rows, and resizing the window on every keystroke
- * in its search box would be worse than the scrollbar.
- */
-const POPOUT_MARGIN = 52;
-const settingsFloor = (): number => {
-    const popout = mainEl.value?.querySelector<HTMLElement>('.settings');
-    return popout ? popout.scrollHeight + POPOUT_MARGIN : 0;
-};
-
-/**
  * Measure what is on screen and let Rust size the window: the chrome around
  * the list (header, week strip, banners, footer — whatever is there right now),
  * the average entry row, how many rows the day has, what else sits in the
- * list, and the floor an open popout sets. Rust owns the 3.5–5.5 row clamp and
+ * list, and the floor an open sheet sets. Rust owns the 3.5–5.5 row clamp and
  * the screen fit (`fit_popover`).
  */
 const fitPopover = async () => {
@@ -1390,7 +1276,7 @@ const fitPopover = async () => {
         Array.from(list.children)
             .filter((el) => !el.classList.contains('entry') && !el.classList.contains('empty'))
             .reduce((sum, el) => sum + outerHeight(el), 0) + parseFloat(getComputedStyle(list).paddingBottom);
-    const floor = Math.max(settingsFloor(), formOpen.value && entryFormEl.value ? entryFormEl.value.scrollHeight + 34 : 0);
+    const floor = formOpen.value && entryFormEl.value ? entryFormEl.value.scrollHeight + 34 : 0;
     const key = [chrome, rowHeight, rows.length, extra, floor].map((n) => Math.round(n * 10)).join('|');
     if (key === lastFit) return; // nothing that affects the height has changed
     lastFit = key;
@@ -1417,14 +1303,10 @@ watch(
 // Every refresh replaces `sheet`, so this covers entries coming and going, a
 // timer starting or stopping, the running-elsewhere and resume banners, a
 // locked week and the stats lines; the rest changes the chrome or row text.
-// `settingsOpen` is in there because that popout sets a floor under the
-// window's height while it is up, and gives it back on the way out;
-// `settingsTab` because its two tabs are not the same height.
-watch([sheet, lastTimer, showLastTimer, errorMessage, loading, intlLocale, settingsOpen, settingsTab, formOpen, formError, draftRestored, () => form.value.notes], fitPopover, { flush: 'post' });
+watch([sheet, lastTimer, showLastTimer, errorMessage, loading, intlLocale, formOpen, formError, draftRestored, () => form.value.notes], fitPopover, { flush: 'post' });
 
-// who's signed in + which build — shown in the settings popout
+// who's signed in: only the live socket's block is read from it here
 const me = ref<{ name: string; email: string; broadcast?: unknown } | null>(null);
-const appVersion = ref('');
 
 watch(
     view,
@@ -1440,10 +1322,6 @@ watch(
     },
     { immediate: true },
 );
-getVersion()
-    .then((v) => (appVersion.value = v))
-    .catch(() => {});
-
 // ---- insights --------------------------------------------------------------
 //
 // The stats, the uninvoiced breakdown and the charts have their own window
@@ -1456,7 +1334,6 @@ const insightsOpen = ref(false);
 let insightsUnlisten: UnlistenFn | null = null;
 
 const toggleInsights = async () => {
-    settingsOpen.value = false;
     closePresets();
     insightsOpen.value = await invoke<boolean>('toggle_insights').catch(() => false);
 };
@@ -1475,79 +1352,25 @@ onUnmounted(() => insightsUnlisten?.());
 //
 // Board card #401. Rust records which app and window were in front into a
 // local file (src-tauri/src/focus.rs); the Focus tab in Insights shows the day
-// and suggests entries. This window owns only the opt-in, the exclude list,
-// the delete button — and the new-entry sheet a suggestion opens, prefilled
-// but not saved.
+// and suggests entries, and the Settings window holds the opt-in. This window
+// owns only the new-entry sheet a suggestion opens, prefilled but not saved.
 
-/** What the system still wants before it says which window is in front (src/focusAccess.ts). */
-const focusAccess = ref<FocusAccess>('ok');
-const focusSupported = computed(() => focusAccess.value !== 'unsupported');
-const focusAsk = computed(() => (prefs.value.focusEnabled ? focusAccessNote(focusAccess.value) : null));
-/** "Delete focus history" asks once more before it deletes. */
-const focusDelete = ref<'idle' | 'confirm' | 'done'>('idle');
-
-const checkFocusPermission = async () => {
-    focusAccess.value = await invoke<FocusAccess>('focus_access').catch(() => 'ok' as const);
-};
-const requestFocusTitles = () => {
-    invoke('focus_request_titles').catch(() => {});
-    // the answer arrives in System Settings (macOS) or a moment later (GNOME), not here: look again
-    setTimeout(checkFocusPermission, 1000);
-    setTimeout(checkFocusPermission, 4000);
-};
-const deleteFocusHistory = () => {
-    if (focusDelete.value !== 'confirm') {
-        focusDelete.value = 'confirm';
-        return;
-    }
-    invoke('focus_clear').catch(() => {});
-    focusDelete.value = 'done';
-};
-watch(settingsTab, (tab) => {
-    focusDelete.value = 'idle';
-    if (tab === 'focus') {
-        checkFocusPermission();
-        focusRules.value = loadRules();
-    }
+// What the Settings window and the menu bar item's menu cannot do themselves:
+// this window owns the session and the live socket.
+const settingsUnlisten: UnlistenFn[] = [];
+onMounted(() => {
+    listen('settings-disconnect', () => disconnect()).then((off) => settingsUnlisten.push(off));
+    listen('settings-opened', () => emitTo('settings', 'live-state', live.value).catch(() => {})).then((off) => settingsUnlisten.push(off));
+    listen('open-dashboard', () => openUrl(auth.workspace || CENTRAL_URL).catch(() => {})).then((off) => settingsUnlisten.push(off));
 });
-
-// Rules the Focus tab's project pickers made ("acme/website · GitHub is
-// Website redesign", board #512): listed here to change or drop. The Insights
-// window writes them; both windows share localStorage, and each reads the key
-// again when the other has written it.
-const focusRules = ref<FocusRule[]>(loadRules());
-const focusRuleRows = computed(() => sortedRules(rulesFor(focusRules.value, auth.workspace)));
-const saveFocusRules = (next: FocusRule[]) => {
-    focusRules.value = next;
-    storeRules(next);
-};
-const changeFocusRule = (rule: FocusRule, projectId: string) => {
-    if (projectId) saveFocusRules(putRule(loadRules(), { ...rule, project_id: projectId }));
-};
-const dropFocusRule = (rule: FocusRule) => saveFocusRules(removeRule(loadRules(), rule));
-const onFocusRulesStored = (e: StorageEvent) => {
-    if (e.key === null || e.key === RULES_KEY) focusRules.value = loadRules();
-};
-// the list is part of the settings floor, so a rule added or dropped re-measures
-watch(focusRules, fitPopover, { flush: 'post' });
-onMounted(() => window.addEventListener('storage', onFocusRulesStored));
-onUnmounted(() => window.removeEventListener('storage', onFocusRulesStored));
+watch(live, (up) => emitTo('settings', 'live-state', up).catch(() => {}));
+onUnmounted(() => settingsUnlisten.forEach((off) => off()));
 
 let focusLogUnlisten: UnlistenFn | null = null;
-let focusSettingsUnlisten: UnlistenFn | null = null;
 let focusLoggedUnlisten: UnlistenFn | null = null;
-// "Click here to edit" under an empty Focus tab: open the popout on Focus.
-// The settingsOpen watcher lands every opening on Settings, so the tab is
-// switched after it has run.
-const openFocusSettings = async () => {
-    settingsOpen.value = true;
-    await nextTick();
-    settingsTab.value = 'focus';
-};
 /** A suggestion from the Focus tab: the sheet opens filled in, and nothing is saved until Log. */
 const openFocusSuggestion = (d: { project_id: string; task_id: string | null; minutes: number; notes: string }) => {
     if (view.value !== 'main' || sheet.value?.week_locked) return;
-    settingsOpen.value = false;
     closePresets();
     const draft: EntryDraft = { project_id: d.project_id, task_id: d.task_id ?? '', notes: d.notes, duration: formatMinutes(d.minutes), date: toDateString(new Date()) };
     editingEntry.value = null;
@@ -1564,12 +1387,8 @@ onMounted(() => {
     // the Focus tab logged an entry itself: show it now rather than at the next pulse
     listen('focus-logged', () => refresh()).then((off) => (focusLoggedUnlisten = off));
 });
-onMounted(() => {
-    listen('open-focus-settings', () => openFocusSettings()).then((off) => (focusSettingsUnlisten = off));
-});
 onUnmounted(() => {
     focusLogUnlisten?.();
-    focusSettingsUnlisten?.();
     focusLoggedUnlisten?.();
 });
 
@@ -1649,10 +1468,6 @@ const onPresetSearchKey = (e: KeyboardEvent) => {
 const openPresets = () => {
     // a locked week has nothing to start, the same reason ＋ is not offered
     if (view.value !== 'main' || sheet.value?.week_locked) return;
-    // both popouts hang off the footer and share one backdrop, so only one is
-    // ever up: a click on ☆ with the settings open never gets past the
-    // backdrop, but the hotkey does
-    settingsOpen.value = false;
     presetQuery.value = '';
     renamingPreset.value = null;
     confirmingDelete.value = null;
@@ -1732,24 +1547,11 @@ const savePresetFromForm = () => {
 // arrive as events Rust emits after it has shown the popover, so a hotkey and
 // the ＋ / ☆ buttons end in the same call.
 
-/** The row being recorded right now, if any. */
-const recording = ref<ShortcutAction | null>(null);
-/** Rows whose combination the system refused, so the row can say so. */
-const shortcutTaken = ref<Partial<Record<ShortcutAction, boolean>>>({});
-
-const shortcutLabels: Record<ShortcutAction, string> = {
-    toggleTimer: 'settings.shortcutToggleTimer',
-    newTimer: 'settings.shortcutNewTimer',
-    togglePopover: 'settings.shortcutTogglePopover',
-    toggleInsights: 'settings.shortcutToggleInsights',
-    showPresets: 'settings.shortcutShowPresets',
-};
+const { recording, shortcutTaken, applyShortcut, setShortcut, startRecording } = useShortcutRows(prefs);
 
 /** Whether this desktop lets an app have system-wide hotkeys; where it does not, the commands to bind instead. */
 const shortcutSupport = ref<{ supported: boolean; command: string }>({ supported: true, command: '' });
 
-/** Rows the desktop said no to after the fact (Wayland asks the person, in a dialog of its own). */
-const shortcutRefused = ref<Partial<Record<ShortcutAction, boolean>>>({});
 let refusedUnlisten: UnlistenFn | null = null;
 onMounted(() => {
     listen<ShortcutAction[]>('shortcuts-refused', (e) => {
@@ -1757,15 +1559,14 @@ onMounted(() => {
         const cleared = Object.fromEntries(e.payload.map((action) => [action, '']));
         for (const action of e.payload) invoke('set_shortcut', { action, accelerator: null }).catch(() => {});
         prefs.value.shortcuts = { ...prefs.value.shortcuts, ...cleared };
-        shortcutRefused.value = Object.fromEntries(e.payload.map((action) => [action, true]));
     })
         .then((off) => (refusedUnlisten = off))
         .catch(() => {});
 });
 onUnmounted(() => refusedUnlisten?.());
 
-// The names of the actions in the app's language: the Linux tray menu, and the
-// dialog in which a Wayland desktop asks about a hotkey.
+// The names of the actions in the app's language: the menu bar item's menu,
+// and the dialog in which a Wayland desktop asks about a hotkey.
 const sendLabels = () => {
     const labels = Object.fromEntries(SHORTCUT_ACTIONS.map((action) => [action, t(shortcutLabels[action])]));
     // the tray menu names what a click will do, so it takes both halves of a toggle
@@ -1777,61 +1578,9 @@ const sendLabels = () => {
         startTimer: t('settings.menuStartTimer'),
         stopTimer: t('settings.menuStopTimer'),
     };
-    return invoke('set_labels', { labels: { ...labels, ...menu, quit: t('settings.quit') } }).catch(() => {});
+    return invoke('set_labels', { labels: { ...labels, ...menu, dashboard: t('settings.openDashboard'), settings: t('footer.settings'), quit: t('settings.quit') } }).catch(() => {});
 };
 watch(intlLocale, sendLabels);
-
-/** Hand one binding (or '' to unbind) to Rust. False when it was refused. */
-const applyShortcut = async (action: ShortcutAction, accel: string): Promise<boolean> => {
-    let ok = false;
-    try {
-        await invoke('set_shortcut', { action, accelerator: accel || null });
-        ok = true;
-    } catch {
-        /* the system refused the combination — or there is no Tauri to ask (plain-browser dev) */
-    }
-    shortcutTaken.value = { ...shortcutTaken.value, [action]: !ok };
-    shortcutRefused.value = { ...shortcutRefused.value, [action]: false };
-    return ok;
-};
-
-/**
- * Bind what was just recorded. A combination can only mean one thing, so the
- * row that held it gives it up first — both because that is the rule and
- * because the system would otherwise refuse the new binding as taken.
- */
-const setShortcut = async (action: ShortcutAction, accel: string) => {
-    const next = assignShortcut(prefs.value.shortcuts, action, accel);
-    const displaced = SHORTCUT_ACTIONS.filter((a) => a !== action && prefs.value.shortcuts[a] && !next[a]);
-    for (const a of displaced) await applyShortcut(a, '');
-    if (await applyShortcut(action, accel)) {
-        prefs.value.shortcuts = next;
-        return;
-    }
-    // refused: leave every row exactly as it was, including the displaced one
-    for (const a of displaced) await applyShortcut(a, prefs.value.shortcuts[a]);
-};
-
-const clearShortcut = async (action: ShortcutAction) => {
-    await applyShortcut(action, '');
-    prefs.value.shortcuts = { ...prefs.value.shortcuts, [action]: '' };
-    shortcutTaken.value = { ...shortcutTaken.value, [action]: false };
-};
-
-const startRecording = (action: ShortcutAction) => {
-    recording.value = action;
-    shortcutTaken.value = { ...shortcutTaken.value, [action]: false };
-};
-
-// Closing the popover (Escape, the backdrop, the insights button) abandons a
-// recording rather than leaving it swallowing every keypress — and so does
-// leaving the tab the recorder is on. Opening the popout always lands on
-// Settings (see `settingsTab`).
-watch(settingsOpen, (open) => {
-    recording.value = null;
-    if (open) settingsTab.value = 'preferences';
-});
-watch(settingsTab, () => (recording.value = null));
 
 // ---- the first-run card ----------------------------------------------------
 //
@@ -1848,8 +1597,8 @@ watch(settingsTab, () => (recording.value = null));
 // there.
 
 const offer = ref<ShortcutOffer | null>(null);
-/** The update prompt waits for an idle question too, unless it was asked for in the settings. */
-const updatePromptShown = computed(() => updatePromptOpen.value && (!listHeld.value || settingsOpen.value));
+/** The update prompt waits for an idle question too. */
+const updatePromptShown = computed(() => updatePromptOpen.value && !listHeld.value);
 /** The card waits its turn behind anything else that has the window: a sheet, the update prompt, an idle question. */
 const offerShown = computed(() => !!offer.value && !formOpen.value && !updatePromptOpen.value && !listHeld.value);
 /** Whether "Turn on" has anything to bind. */
@@ -1906,7 +1655,7 @@ onMounted(async () => {
 // ---- coming back to the popover -------------------------------------------
 //
 // The window is hidden, not closed, so this component is never torn down: an
-// unfinished sheet, the settings popout and a half-recorded shortcut are all
+// unfinished sheet, the presets list and a half-recorded shortcut are all
 // still on screen the next time the menubar icon is clicked — which is board
 // card #141. Rust says when the window goes away and when it comes back
 // (there is no window event for visibility, and a blur is not a hide when
@@ -1924,7 +1673,6 @@ const clearOverlays = (stash: boolean) => {
     if (stash) stashedDraft.value = { draft: { ...form.value }, at: Date.now() };
     formOpen.value = false;
     editingEntry.value = null;
-    settingsOpen.value = false;
     recording.value = null;
     closePresets();
 };
@@ -1941,16 +1689,13 @@ const settleAfterAbsence = (awayMs: number) => {
 };
 
 const askPutAway = () => {
-    if (hiddenAt || !idleLater || formOpen.value || settingsOpen.value || presetsOpen.value) return;
+    if (hiddenAt || !idleLater || formOpen.value || presetsOpen.value) return;
     if (idleAsk.value && askMatchesRunning(idleAsk.value, running.value)) presentIdlePrompt(idleAsk.value, true);
 };
 
 const onPopoverVisible = (visible: boolean) => {
     if (!visible) {
         hiddenAt = Date.now();
-        // the settings are a detour, not a place: the popover always comes
-        // back on the day, however short the absence (board #422)
-        settingsOpen.value = false;
         return;
     }
     const away = hiddenAt ? Date.now() - hiddenAt : 0;
@@ -1977,10 +1722,10 @@ onMounted(() => {
 });
 onUnmounted(() => popoverUnlisten?.());
 
-// Escape dismisses the settings and presets popovers and the entry sheet
+// Escape dismisses the presets popover and the entry sheet
 // (click-away is the backdrop); the insights window handles its own Escape. While a row is
 // recording, every keypress belongs to the recorder instead — Escape included,
-// which cancels it rather than closing the settings underneath. A preset being
+// which cancels it rather than closing the card underneath. A preset being
 // renamed swallows its own Escape too, so the field is abandoned without the
 // list going with it.
 const onKeydown = (e: KeyboardEvent) => {
@@ -1995,9 +1740,17 @@ const onKeydown = (e: KeyboardEvent) => {
         const accel = accelerator(e);
         if (!accel) return; // a modifier still on its own, or a combination we can't bind: keep listening
         recording.value = null;
-        // the first-run card edits its draft; Settings binds at once
-        if (offer.value) setOfferRow(action, accel);
-        else setShortcut(action, accel);
+        // only the first-run card records here, and it edits its draft
+        setOfferRow(action, accel);
+        return;
+    }
+    // ⌘, is where a Mac keeps settings and ⌘Q is the way out of any app; a
+    // menu bar app has no menu bar of its own to give them (board #627)
+    const command = appleKeys ? e.metaKey : e.ctrlKey;
+    if (command && !e.altKey && !e.shiftKey && (e.key === ',' || e.key.toLowerCase() === 'q')) {
+        e.preventDefault();
+        if (e.key === ',') openSettings();
+        else invoke('quit').catch(() => {});
         return;
     }
     // ⌘N / Ctrl+N does what the footer's ＋ does, from anywhere in the popover
@@ -2006,7 +1759,6 @@ const onKeydown = (e: KeyboardEvent) => {
         e.preventDefault();
         if (view.value !== 'main' || sheet.value?.week_locked || formOpen.value) return;
         if (presetsOpen.value) closePresets();
-        settingsOpen.value = false;
         openForm();
         return;
     }
@@ -2019,7 +1771,6 @@ const onKeydown = (e: KeyboardEvent) => {
     }
     if (e.key !== 'Escape') return;
     if (presetsOpen.value) closePresets();
-    else if (settingsOpen.value) settingsOpen.value = false;
     // the sheet, even from inside its project search, which opens with it (board #532)
     else if (formOpen.value) formOpen.value = false;
     // the first-run card: Escape is its ×
@@ -2309,7 +2060,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                 <button v-if="!sheet?.week_locked" :title="t('footer.presets')" :class="{ active: presetsOpen }" @click="togglePresets">☆</button>
             </div>
             <div class="footer-right">
-                <button :title="t('footer.settings')" :class="{ active: settingsOpen }" @click="settingsOpen = !settingsOpen">
+                <button :title="t('footer.settings')" aria-keyshortcuts="Meta+Comma" @click="openSettings">
                     <template v-if="appleKeys">⚙</template>
                     <!-- drawn elsewhere: the font Linux falls back to has a ⚙ a third of the size -->
                     <svg v-else class="icon-gear" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
@@ -2389,173 +2140,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             </div>
         </div>
 
-        <div v-if="settingsOpen" class="popover-backdrop" @click="settingsOpen = false"></div>
-        <div v-if="settingsOpen" class="settings">
-            <!-- who is signed in, with the way out to the web app across from them (board #516) -->
-            <div class="settings-head">
-                <div v-if="me" class="settings-user">
-                    <strong>{{ me.name }}</strong>
-                    <span class="muted">{{ me.email }}</span>
-                </div>
-                <button class="link settings-dashboard" @click="openUrl(auth.workspace || CENTRAL_URL)">{{ t('settings.openDashboard') }}</button>
-            </div>
-            <hr class="sep" />
-            <!-- Two tabs over one panel (board card #145). Only the preferences
-                 are split; who is signed in, the links and the build line below
-                 belong to neither tab and stay put. -->
-            <div class="pref-tabs" role="tablist" :aria-label="t('footer.settings')" @keydown="onSettingsTabKeydown">
-                <button
-                    v-for="tab in SETTINGS_TABS"
-                    :id="`settings-tab-${tab}`"
-                    :key="tab"
-                    class="pref-tab"
-                    :class="{ selected: settingsTab === tab }"
-                    type="button"
-                    role="tab"
-                    :aria-selected="settingsTab === tab"
-                    :aria-controls="`settings-panel-${tab}`"
-                    :tabindex="settingsTab === tab ? 0 : -1"
-                    @click="settingsTab = tab"
-                >
-                    {{ t(SETTINGS_TAB_LABELS[tab]) }}
-                </button>
-            </div>
-
-            <div v-if="settingsTab === 'preferences'" id="settings-panel-preferences" class="pref-panel" role="tabpanel" aria-labelledby="settings-tab-preferences">
-                <label class="pref-row">
-                    <span>{{ t('settings.appearance') }}</span>
-                    <select v-model="prefs.appearance" class="pref-select">
-                        <option value="system">{{ t('common.system') }}</option>
-                        <option value="dark">{{ t('settings.dark') }}</option>
-                        <option value="light">{{ t('settings.light') }}</option>
-                    </select>
-                </label>
-                <label class="pref-row">
-                    <span>{{ t('settings.language') }}</span>
-                    <select v-model="prefs.language" class="pref-select">
-                        <option value="system">{{ t('common.system') }}</option>
-                        <option v-for="l in SUPPORTED_LOCALES" :key="l" :value="l">{{ LOCALE_NAMES[l] ?? l }}</option>
-                    </select>
-                </label>
-                <!-- the Dock is macOS's; Windows has no taskbar button for a hidden tray popover to bring back -->
-                <label v-if="appleKeys" class="pref-row">
-                    <span>{{ t('settings.dock') }}</span>
-                    <input v-model="prefs.dock" type="checkbox" />
-                </label>
-                <label class="pref-row">
-                    <span>{{ t('settings.hideOnBlur') }}</span>
-                    <input v-model="prefs.hideOnBlur" type="checkbox" />
-                </label>
-                <label class="pref-row">
-                    <span class="pref-idle-label"><input v-model="prefs.idleEnabled" type="checkbox" /> {{ t('settings.idleAfter') }}</span>
-                    <span class="pref-idle">
-                        <input v-model.number="prefs.idleMinutes" type="number" min="1" max="120" class="pref-num" :disabled="!prefs.idleEnabled" />
-                        {{ t('settings.min') }}
-                    </span>
-                </label>
-            </div>
-
-            <!-- focus tracking (board #401): opt-in, local only; Rust samples, the Insights window shows it -->
-            <div v-else-if="settingsTab === 'focus'" id="settings-panel-focus" class="pref-panel" role="tabpanel" aria-labelledby="settings-tab-focus">
-                <label class="pref-row">
-                    <span>{{ t('focus.enable') }}</span>
-                    <input v-model="prefs.focusEnabled" type="checkbox" :disabled="!focusSupported" />
-                </label>
-                <p v-if="!focusSupported" class="pref-note muted">{{ t('focus.unsupported') }}</p>
-                <p v-if="focusAsk" class="pref-note focus-permission">
-                    {{ t(focusAsk.text) }}
-                    <button v-if="focusAsk.button" class="link" @click="requestFocusTitles">{{ t(focusAsk.button) }}</button>
-                </p>
-                <label class="pref-row">
-                    <span>{{ t('focus.minSeconds') }}</span>
-                    <span class="pref-idle">
-                        <input v-model.number="prefs.focusMinSeconds" type="number" min="5" max="3600" class="pref-num" />
-                        {{ t('focus.seconds') }}
-                    </span>
-                </label>
-                <label class="pref-stack">
-                    <span>{{ t('focus.exclude') }}</span>
-                    <textarea v-model="prefs.focusExclude" rows="3" class="pref-exclude" spellcheck="false"></textarea>
-                </label>
-                <div v-if="focusRuleRows.length" class="pref-stack">
-                    <span>{{ t('focus.rules') }}</span>
-                    <div v-for="rule in focusRuleRows" :key="`${rule.app}\n${rule.key}`" class="focus-rule">
-                        <span class="focus-rule-place" :title="rule.key ? `${rule.key} (${rule.app})` : rule.app">
-                            {{ rule.key || rule.app }}<span v-if="rule.key" class="focus-rule-app">{{ rule.app }}</span>
-                        </span>
-                        <ProjectPicker
-                            class="focus-rule-project"
-                            :model-value="rule.project_id"
-                            :projects="sheet?.projects ?? []"
-                            :placeholder="t('form.addProject')"
-                            :search-placeholder="t('form.searchProject')"
-                            :empty="t('form.noProjects')"
-                            :no-client="t('form.noClient')"
-                            create-label=""
-                            @update:model-value="changeFocusRule(rule, $event)"
-                        />
-                        <button class="focus-rule-remove" :title="t('focus.removeRule')" :aria-label="t('focus.removeRule')" @click="dropFocusRule(rule)">×</button>
-                    </div>
-                </div>
-                <button class="link danger" @click="deleteFocusHistory">
-                    {{ focusDelete === 'confirm' ? t('focus.deleteConfirm') : focusDelete === 'done' ? t('focus.deleted') : t('focus.delete') }}
-                </button>
-            </div>
-
-            <!-- system-wide hotkeys; Rust registers them (src-tauri: set_shortcut) -->
-            <div v-else id="settings-panel-shortcuts" class="pref-panel pref-shortcuts" role="tabpanel" aria-labelledby="settings-tab-shortcuts">
-                <!-- what makes these different from ⌘N and ⌘↵, which only work in this window -->
-                <p class="pref-note muted shortcuts-hint">{{ t(shortcutSupport.supported ? 'settings.shortcutsHint' : 'settings.shortcutsByCommand') }}</p>
-                <template v-if="!shortcutSupport.supported">
-                    <div v-for="action in SHORTCUT_ACTIONS" :key="action" class="pref-shortcut">
-                        <span class="pref-shortcut-label">{{ t(shortcutLabels[action]) }}</span>
-                        <code class="shortcut-command">{{ shortcutCommand(shortcutSupport.command, action) }}</code>
-                    </div>
-                </template>
-                <div v-for="action in shortcutSupport.supported ? SHORTCUT_ACTIONS : []" :key="action" class="pref-shortcut">
-                    <div class="pref-row">
-                        <span class="pref-shortcut-label">{{ t(shortcutLabels[action]) }}</span>
-                        <span class="shortcut-field" :class="{ words: !appleKeys }">
-                            <button
-                                class="shortcut-record"
-                                :class="{ recording: recording === action, set: !!prefs.shortcuts[action] }"
-                                :title="t('settings.recordShortcut')"
-                                @click="recording === action ? (recording = null) : startRecording(action)"
-                            >
-                                {{ recording === action ? t('settings.recording') : prefs.shortcuts[action] ? shortcutText(prefs.shortcuts[action]) : t('settings.recordShortcut') }}
-                            </button>
-                            <!-- always rendered so clearing a binding can't shift the row -->
-                            <button class="shortcut-clear" :class="{ empty: !prefs.shortcuts[action] }" :title="t('settings.clearShortcut')" @click="clearShortcut(action)">✕</button>
-                        </span>
-                    </div>
-                    <div v-if="shortcutTaken[action]" class="shortcut-taken">{{ t('settings.shortcutTaken') }}</div>
-                    <div v-else-if="shortcutRefused[action]" class="shortcut-taken">{{ t('settings.shortcutRefused') }}</div>
-                </div>
-            </div>
-
-            <hr class="sep" />
-            <!-- the build and the update check on the left, leaving and quitting on the right, all in the small print (board #516) -->
-            <div class="build-row">
-                <span class="build-left">
-                    <span class="build-line">{{ appVersion ? `v${appVersion}` : '' }}<span v-if="live" class="live-dot" :title="t('settings.live')" /></span>
-                    <button v-if="updateStatus === 'available'" class="link update-link" @click="installUpdate">{{ t('update.installVersion', { version: updateVersion }) }}</button>
-                    <span v-else-if="updateStatus === 'checking'" class="muted update-status">{{ t('update.checking') }}</span>
-                    <span v-else-if="updateStatus === 'downloading'" class="muted update-status">{{ t('update.downloading') }}{{ updateProgress !== null ? ` ${updateProgress}%` : '' }}</span>
-                    <span v-else-if="updateStatus === 'installing'" class="muted update-status">{{ t('update.installing') }}</span>
-                    <!-- a Linux package install: the system brings the updates -->
-                    <span v-else-if="updateStatus === 'system'" class="muted update-status">{{ t('update.bySystem') }}</span>
-                    <button v-else-if="updateStatus === 'restart'" class="link update-link" @click="restartToUpdate">{{ t('update.restart') }}</button>
-                    <!-- a finished check is itself the button to check again -->
-                    <button v-else-if="updateStatus === 'upToDate'" class="link update-link" :title="t('update.check')" @click="checkForUpdates(true)">{{ t('update.upToDate') }}</button>
-                    <button v-else-if="updateStatus === 'error'" class="link update-link" :title="t('update.check')" @click="checkForUpdates(true)">{{ t('update.failed') }}</button>
-                    <button v-else class="link update-link" @click="checkForUpdates(true)">{{ t('update.check') }}</button>
-                </span>
-                <span class="build-right">
-                    <button class="link small-link" @click="disconnect()">{{ t('settings.disconnect') }}</button>
-                    <button class="link small-link" @click="invoke('quit')">{{ t('settings.quit') }}</button>
-                </span>
-            </div>
-        </div>
     </div>
 </template>
 
@@ -3092,405 +2676,16 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     flex: none;
     animation: pulse-dot 1.6s ease-in-out infinite;
 }
-.link.danger {
-    color: var(--danger);
-}
-
-/* click-away closes the settings popout */
+/* click-away closes the presets popout */
 .popover-backdrop {
     position: absolute;
     inset: 0;
     z-index: 25;
 }
-.settings-head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
-}
-.settings-user {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    padding: 2px 2px 0;
-}
-.settings-dashboard {
-    flex: none;
-    margin-left: auto;
-    padding-top: 3px;
-    font-size: 12px;
-}
-.settings-user .muted {
-    font-size: 11px;
-}
-.sep {
-    border: none;
-    border-top: 1px solid var(--border);
-    margin: 2px 0;
-}
-/* ---- settings tabs ---- */
-/* The week strip's selected-day treatment, borrowed rather than reinvented:
-   muted labels, an accent underline on the one showing, accent-soft on hover.
-   Two equal halves of the popout's width — 173px each, which fits all ten
-   locales on one line at 12px, the longest being "Scorciatoie da tastiera" and
-   "キーボードショートカット". Nothing is truncated: a label longer than any of
-   the ten wraps onto a second line (both tabs stretch together), because a tab
-   that cannot be read is worse than a tab that is two lines tall. */
-.pref-tabs {
-    display: flex;
-    align-items: stretch;
-    border-bottom: 1px solid var(--border);
-    margin: -2px -4px 0;
-}
-.pref-tab {
-    flex: 1 1 0;
-    min-width: 0;
-    padding: 5px 6px 6px;
-    font-size: 12px;
-    line-height: 1.3;
-    text-align: center;
-    color: var(--muted);
-    border-bottom: 2px solid transparent;
-    margin-bottom: -1px;
-}
-.pref-tab:hover {
-    background: var(--accent-soft);
-    color: var(--text);
-}
-.pref-tab.selected {
-    color: var(--accent);
-    font-weight: 600;
-    border-bottom-color: var(--accent);
-}
-.pref-tab:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
-    border-radius: 6px;
-}
-/* the popout's own 8px gap separates the sections; inside a panel the rows are
-   their own rhythm */
-.pref-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-.pref-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    font-size: 12px;
-    padding: 1px 2px;
-}
-.pref-row .pref-select {
-    width: auto;
-    padding: 3px 26px 3px 8px;
-    font-size: 12px;
-}
-.pref-idle-label {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-.pref-idle {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    color: var(--muted);
-}
-.pref-num {
-    width: 46px;
-    padding: 3px 6px;
-    text-align: center;
-    font-size: 12px;
-}
-
-/* ---- focus tracking (settings) ---- */
-.pref-note {
-    font-size: 11px;
-    line-height: 1.4;
-    padding: 0 2px;
-}
-.focus-permission .link {
-    font-size: 11px;
-    margin-left: 2px;
-}
-.pref-stack {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    font-size: 12px;
-    padding: 1px 2px;
-}
-.pref-exclude {
-    font-size: 11px;
-    line-height: 1.4;
-    padding: 4px 8px;
-    resize: none;
-}
-.focus-rule {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 11px;
-}
-.focus-rule-place {
-    flex: 1 1 0;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.focus-rule-app {
-    margin-left: 5px;
-    color: var(--muted);
-}
-.focus-rule-project {
-    flex: 0 0 48%;
-    width: 48%;
-}
-.focus-rule-project :deep(.picker-button),
-.focus-rule-project :deep(input) {
-    font-size: 11px;
-    padding-top: 3px;
-    padding-bottom: 3px;
-}
-/* the row is narrow: the button names the project, the list has the rest */
-.focus-rule-project :deep(.picker-button .picker-code),
-.focus-rule-project :deep(.picker-button .picker-client) {
-    display: none;
-}
-/* The popout scrolls, so a floating list would be cut at its edge: open, the
-   picker takes a line of its own and its list pushes the rows below down. */
-.focus-rule:has(.picker-list) {
-    flex-wrap: wrap;
-}
-.focus-rule:has(.picker-list) .focus-rule-project {
-    order: 3;
-    flex-basis: 100%;
-    width: 100%;
-}
-.focus-rule-project :deep(.picker-list) {
-    position: static;
-    margin-top: 4px;
-    box-shadow: none;
-}
-.focus-rule-remove {
-    flex: none;
-    color: var(--muted);
-    font-size: 15px;
-    line-height: 1;
-    padding: 0 4px;
-    border-radius: 5px;
-}
-.focus-rule-remove:hover {
-    color: var(--danger);
-}
-
-/* ---- keyboard shortcuts (settings) ---- */
-/* Tighter than the other panel: these are five rows of one kind, and the 8px
-   the preferences use between unlike rows only makes the list longer. The tab
-   above is the heading the section used to carry inside it. */
-.pref-shortcuts {
-    gap: 3px;
-}
-.shortcuts-hint {
-    margin-bottom: 4px;
-}
-/* The first-run card: the Settings tab's rows on a sheet of their own, with
-   more air between them — three rows are the whole card, not a list to scan. */
-.shortcut-offer {
-    position: relative;
-    padding: 18px;
-}
-/* title, hint and row labels share one left edge */
-.shortcut-offer .sheet-title {
-    text-align: left;
-}
-.shortcut-offer-hint {
-    font-size: 12px;
-    line-height: 1.4;
-    margin-top: -6px;
-}
-.shortcut-offer-rows {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin: 6px 0 2px;
-}
-.shortcut-offer .pref-row {
-    font-size: 13px;
-    padding: 0;
-}
-.shortcut-offer .shortcut-taken {
-    padding: 2px 0 0;
-}
-/* the presets popout's title */
-.pref-group {
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--muted);
-    padding: 0 2px;
-}
-.pref-shortcut .pref-row {
-    align-items: center;
-}
-/* The popout now spans the window, which is enough for every locale's label on
-   one line (board card #145). Wrapping is left in as the safety valve — a
-   longer translation than any of the ten should still break rather than push
-   the recorder off the edge — but nothing shipped reaches it. */
-.pref-shortcut-label {
-    min-width: 0;
-    line-height: 1.3;
-    overflow-wrap: anywhere;
-}
-/* A field of its own width, so a row does not resize as it goes from its
-   placeholder to a combination — and the clear control sits inside it, which
-   is also the only way both fit across 250px. */
-.shortcut-field {
-    position: relative;
-    flex: none;
-}
-/* One height whatever it holds: the placeholder is 11px and a combination
-   13px, and with three rows bound from the start (board #569) the list read
-   as two sizes of row, and a row jumped when it was recorded or cleared. */
-.shortcut-record {
-    display: block;
-    width: 116px;
-    height: 24px;
-    padding: 0 8px;
-    line-height: 22px;
-    font-size: 11px;
-    text-align: center;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    color: var(--muted);
-    background: var(--bg-input);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-}
-.shortcut-record:hover {
-    border-color: var(--accent);
-    color: var(--text);
-}
-/* a bound combination is the row's value, not its placeholder */
-.shortcut-record.set {
-    color: var(--text);
-    font-size: 13px;
-    letter-spacing: 0.08em;
-}
-.shortcut-record.recording,
-.shortcut-record.recording:hover {
-    border-color: var(--accent);
-    color: var(--accent);
-    background: var(--accent-soft);
-}
-/* ⌃⌥⇧P is four signs, Ctrl+Alt+Shift+P is a line of text */
-.shortcut-field.words .shortcut-record {
-    width: 140px;
-}
-.shortcut-field.words .shortcut-record.set {
-    padding-right: 18px;
-    font-size: 11.5px;
-    letter-spacing: 0;
-}
-.shortcut-clear {
-    position: absolute;
-    right: 2px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--muted);
-    font-size: 10px;
-    line-height: 1;
-    padding: 3px;
-}
-.shortcut-clear:hover {
-    color: var(--danger);
-}
-.shortcut-clear.empty {
-    visibility: hidden;
-    pointer-events: none;
-}
-.shortcut-command {
-    display: block;
-    margin-top: 2px;
-    font-size: 11px;
-    overflow-wrap: anywhere;
-    user-select: all;
-    -webkit-user-select: all;
-}
-.shortcut-taken {
-    font-size: 10px;
-    line-height: 1.3;
-    color: var(--danger);
-    padding: 1px 2px 0;
-}
-.icon-gear {
-    display: block;
-}
-.icon-chart {
-    fill: currentColor;
-    display: block;
-}
-.build-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 4px 12px;
-    min-width: 0;
-}
-.build-left,
-.build-right {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    min-width: 0;
-}
-.build-right {
-    margin-left: auto;
-}
-.small-link {
-    font-size: 10px;
-    white-space: nowrap;
-}
-.small-link:hover,
-.settings-dashboard:hover {
-    text-decoration: underline;
-}
-/* pushes are arriving: the pill follows the workspace within a blink */
-.live-dot {
-    display: inline-block;
-    width: 6px;
-    height: 6px;
-    margin-left: 6px;
-    border-radius: 50%;
-    background: var(--accent);
-    vertical-align: middle;
-}
-
-.build-line,
-.update-status,
-.update-link {
-    color: var(--muted);
-    font-size: 10px;
-    margin: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-.update-link {
-    color: var(--accent);
-    flex: none;
-}
-
 /* ---- presets popout ---- */
-/* Anchored to the ☆ it opens from, and absolute like the settings popout so
+/* Anchored to the ☆ it opens from, and absolute so
    neither the list nor a long project name can push the footer around. It
-   spans the popover's width (minus the same 8px the settings popout keeps)
+   spans the popover's width (minus 8px a side)
    because a row carries a client, a project and a task on one line. */
 .presets {
     position: absolute;
@@ -3685,55 +2880,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     background: var(--accent-soft);
     color: var(--text);
 }
-/* Spans the popover's width rather than the 250px column it used to be (board
-   card #145). At 250 the shortcut labels wrapped onto two lines in every
-   locale, which is what made the popout tall enough to need scrolling in the
-   first place; the width the window already has costs nothing and buys back
-   about five lines. It cannot be wider than this — a webview cannot paint
-   outside its window, and widening the window would widen the timesheet with
-   it. */
-.settings {
-    position: absolute;
-    bottom: 42px;
-    left: 8px;
-    right: 8px;
-    z-index: 30;
-    background: var(--bg-raised);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-    /* The window is only as tall as the day's list (see fit_popover), and the
-       popout is anchored to the footer — so on a genuinely short day it still
-       scrolls rather than running off the top edge. */
-    max-height: calc(100vh - 50px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    /* Only ever scrolls down. With a mouse attached macOS shows classic
-       scrollbars, and WebKit then offered a sideways one as well (board
-       #454); the gutter keeps the width the same whether it scrolls or not. */
-    overflow-x: hidden;
-    scrollbar-gutter: stable;
-    /* The gutter is a thin scrollbar of our own, taken off the right padding,
-       so the content sits as far from the right edge as from the left (board
-       #516). The system's classic scrollbar reserved 15px there on a Mac with
-       a mouse attached, scrolling or not. */
-    padding-right: 6px;
-}
-.settings::-webkit-scrollbar {
-    width: 6px;
-}
-.settings::-webkit-scrollbar-thumb {
-    background: var(--border);
-    border-radius: 3px;
-}
-.settings::-webkit-scrollbar-track {
-    background: transparent;
-}
-
 /* ---- shared buttons ---- */
 .btn-primary {
     background: var(--accent);
