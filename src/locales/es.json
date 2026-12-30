@@ -174,7 +174,11 @@
         "upToDate": "Actualizado",
         "bySystem": "Se actualiza con el sistema",
         "restart": "Reiniciar para actualizar",
-        "failed": "No se pudo buscar actualizaciones"
+        "failed": "No se pudo buscar actualizaciones",
+        "whatsNew": "Novedades",
+        "updated": "Actualizado a Zebu {version}.",
+        "installed": "Instalada",
+        "close": "Cerrar"
     },
     "tray": {
         "tooltipRunning": "{detail}, {time}",

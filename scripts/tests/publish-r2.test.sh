@@ -106,6 +106,15 @@ check "every platform is a {signature,url} pair, nothing else" \
 check "covers every target the app is built for, and the two package installs" \
     "$(json "$MANIFEST" 'Object.keys(m.platforms).sort().join(",")')" \
     "darwin-aarch64,darwin-x86_64,linux-x86_64,linux-x86_64-deb,linux-x86_64-rpm,windows-x86_64"
+# --changelog: the release notes, for "What's new" in the update prompt.
+echo '[{"version":"0.2.1","notes":["later"]},{"version":"0.2.0","notes":["now"]},{"version":"0.1.9","notes":["before"]}]' > "$TMP/log.json"
+run_manifest --version "$VERSION" --dir "$BUNDLES" --base-url "$BASE_URL" --changelog "$TMP/log.json"
+check "--changelog carries the notes up to this release" \
+    "$(json "$out" 'm.changelog.map((r) => r.notes[0]).join(",")')" "now,before"
+echo '[{"version":"0.1.9","notes":["before"]}]' > "$TMP/log.json"
+run_manifest --version "$VERSION" --dir "$BUNDLES" --base-url "$BASE_URL" --changelog "$TMP/log.json"
+check "--changelog refuses a release without notes" "$rc" "1"
+
 # --releases: the published versions, for the app's "N versions behind".
 # The updater ignores the extra key; without the option it is not written.
 run_manifest --version "$VERSION" --dir "$BUNDLES" --base-url "$BASE_URL" --releases "v0.1.9,v0.1.10,0.1.10,v0.1.2,v0.2.1"

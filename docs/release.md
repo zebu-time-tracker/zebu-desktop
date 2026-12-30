@@ -179,6 +179,12 @@ installs stop updating** until people install a new package by hand.
 
 ## Cutting a release
 
+First write what is new in `src/releases.json`: a new entry at the top with the
+version, the date and a line for each change a person using the app would notice.
+The app shows it under **What's new**, and `latest.json` carries it to older
+builds, which show it in the update prompt. The script refuses a version without
+an entry.
+
 Use the script — it does the whole of the manual sequence below in one go:
 
 ```bash
