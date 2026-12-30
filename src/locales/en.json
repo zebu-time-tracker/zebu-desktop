@@ -174,7 +174,11 @@
         "upToDate": "Up to date",
         "bySystem": "Updated with your system",
         "restart": "Restart to update",
-        "failed": "Update check failed"
+        "failed": "Update check failed",
+        "whatsNew": "What's new",
+        "updated": "Updated to Zebu {version}.",
+        "installed": "Installed",
+        "close": "Close"
     },
     "tray": {
         "tooltipRunning": "{detail}, {time}",

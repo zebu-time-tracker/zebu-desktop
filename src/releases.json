@@ -1,0 +1,52 @@
+[
+    {
+        "version": "0.2.17",
+        "date": "2026-12-30",
+        "notes": ["What's new in each release, next to the update check in the settings, in the update prompt and after an update."]
+    },
+    {
+        "version": "0.2.16",
+        "date": "2026-12-30",
+        "notes": ["Linux: the window takes the keyboard every time it opens, so you can type a project straight after \"Start a new timer\"."]
+    },
+    {
+        "version": "0.2.15",
+        "date": "2026-12-29",
+        "notes": [
+            "The timer panel stays in place while a timer runs, with a Stop button.",
+            "Linux: the window opens on the right display.",
+            "Linux: the tray menu says Show or Hide, and Start or Stop."
+        ]
+    },
+    {
+        "version": "0.2.14",
+        "date": "2026-12-29",
+        "notes": [
+            "The question about idle time looks the same in every Zebu app, and points at its timer.",
+            "The last timer's card has Resume and Start today on it, with its time.",
+            "Linux: a sharper app icon."
+        ]
+    },
+    {
+        "version": "0.2.13",
+        "date": "2026-12-23",
+        "notes": [
+            "Linux and Windows catch up with the Mac app: idle detection, focus tracking, hotkeys and a fuller tray menu.",
+            "Linux: .deb and .rpm installs update with your system.",
+            "New timer: Return goes from the task to the notes, then starts the timer."
+        ]
+    },
+    {
+        "version": "0.2.12",
+        "date": "2026-12-23",
+        "notes": ["A redrawn app icon."]
+    },
+    {
+        "version": "0.2.11",
+        "date": "2026-12-19",
+        "notes": [
+            "Insights no longer count a running timer twice.",
+            "Days, weeks and months follow your own time zone."
+        ]
+    }
+]

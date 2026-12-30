@@ -59,7 +59,10 @@ import {
 import { clockSkewMs, noteServerTime, serverNow } from './clock';
 import { trayEntry as describeTray } from './tray';
 import { focusAccessNote, type FocusAccess } from './focusAccess';
-import { checkForUpdates, dismissUpdate, installUpdate, maybeCheckForUpdates, restartToUpdate, updateBehind, updateCurrentVersion, updateProgress, updatePromptOpen, updateStatus, updateVersion } from './updater';
+import { checkForUpdates, dismissUpdate, installUpdate, maybeCheckForUpdates, restartToUpdate, updateBehind, updateCurrentVersion, updateProgress, updatePromptOpen, updateReleases, updateStatus, updateVersion } from './updater';
+import { justUpdated, mergeReleases, releasesBetween, type Release } from './releaseLog';
+import releases from './releases.json';
+import ReleaseNotes from './ReleaseNotes.vue';
 import EntryText from './EntryText.vue';
 
 const { t } = useI18n();
@@ -1360,6 +1363,11 @@ const outerHeight = (el: Element) => {
  * in its search box would be worse than the scrollbar.
  */
 const POPOUT_MARGIN = 52;
+/** The "What's new" sheet, and the "Updated to X" line that leads to it (see "what's new" below). */
+const releaseLogOpen = ref(false);
+const updatedNote = ref(false);
+/** Whichever sheet is showing release notes: that one, or the update prompt. */
+const notesSheetEl = ref<HTMLElement | null>(null);
 const settingsFloor = (): number => {
     const popout = mainEl.value?.querySelector<HTMLElement>('.settings');
     return popout ? popout.scrollHeight + POPOUT_MARGIN : 0;
@@ -1390,7 +1398,7 @@ const fitPopover = async () => {
         Array.from(list.children)
             .filter((el) => !el.classList.contains('entry') && !el.classList.contains('empty'))
             .reduce((sum, el) => sum + outerHeight(el), 0) + parseFloat(getComputedStyle(list).paddingBottom);
-    const floor = Math.max(settingsFloor(), formOpen.value && entryFormEl.value ? entryFormEl.value.scrollHeight + 34 : 0);
+    const floor = Math.max(settingsFloor(), formOpen.value && entryFormEl.value ? entryFormEl.value.scrollHeight + 34 : 0, notesSheetEl.value ? notesSheetEl.value.scrollHeight + 34 : 0);
     const key = [chrome, rowHeight, rows.length, extra, floor].map((n) => Math.round(n * 10)).join('|');
     if (key === lastFit) return; // nothing that affects the height has changed
     lastFit = key;
@@ -1420,11 +1428,39 @@ watch(
 // `settingsOpen` is in there because that popout sets a floor under the
 // window's height while it is up, and gives it back on the way out;
 // `settingsTab` because its two tabs are not the same height.
-watch([sheet, lastTimer, showLastTimer, errorMessage, loading, intlLocale, settingsOpen, settingsTab, formOpen, formError, draftRestored, () => form.value.notes], fitPopover, { flush: 'post' });
+watch([sheet, lastTimer, showLastTimer, errorMessage, loading, intlLocale, settingsOpen, settingsTab, releaseLogOpen, updatedNote, updatePromptOpen, listHeld, formOpen, formError, draftRestored, () => form.value.notes], fitPopover, { flush: 'post' });
 
 // who's signed in + which build — shown in the settings popout
 const me = ref<{ name: string; email: string; broadcast?: unknown } | null>(null);
 const appVersion = ref('');
+
+// ---- what's new ------------------------------------------------------------
+//
+// The release notes (src/releaseLog.ts) open from the settings, beside the
+// update check, and from a line above the day after an update. That line is not
+// a sheet on purpose: the popover may have been opened to type a new timer, and
+// news must not take the keyboard from it.
+
+const SEEN_VERSION_KEY = 'zebu.seenVersion';
+const releaseLog = computed<Release[]>(() => mergeReleases(updateReleases.value, releases));
+/** What the update on offer would bring; empty when the manifest has no notes. */
+const offeredReleases = computed(() => releasesBetween(releaseLog.value, updateCurrentVersion.value, updateVersion.value));
+
+const openReleaseLog = () => {
+    updatedNote.value = false;
+    settingsOpen.value = false;
+    releaseLogOpen.value = true;
+};
+
+watch(appVersion, (version) => {
+    if (!version) return;
+    try {
+        updatedNote.value = justUpdated(localStorage.getItem(SEEN_VERSION_KEY), version, !!localStorage.getItem('zebu.token'));
+        localStorage.setItem(SEEN_VERSION_KEY, version);
+    } catch {
+        /* private mode: nothing to compare with */
+    }
+});
 
 watch(
     view,
@@ -1851,7 +1887,7 @@ const offer = ref<ShortcutOffer | null>(null);
 /** The update prompt waits for an idle question too, unless it was asked for in the settings. */
 const updatePromptShown = computed(() => updatePromptOpen.value && (!listHeld.value || settingsOpen.value));
 /** The card waits its turn behind anything else that has the window: a sheet, the update prompt, an idle question. */
-const offerShown = computed(() => !!offer.value && !formOpen.value && !updatePromptOpen.value && !listHeld.value);
+const offerShown = computed(() => !!offer.value && !formOpen.value && !releaseLogOpen.value && !updatePromptOpen.value && !listHeld.value);
 /** Whether "Turn on" has anything to bind. */
 const offerHasWork = computed(() => !!offer.value && offer.value.actions.some((action) => offer.value?.draft[action]));
 
@@ -1925,6 +1961,7 @@ const clearOverlays = (stash: boolean) => {
     formOpen.value = false;
     editingEntry.value = null;
     settingsOpen.value = false;
+    releaseLogOpen.value = false;
     recording.value = null;
     closePresets();
 };
@@ -1951,6 +1988,7 @@ const onPopoverVisible = (visible: boolean) => {
         // the settings are a detour, not a place: the popover always comes
         // back on the day, however short the absence (board #422)
         settingsOpen.value = false;
+        releaseLogOpen.value = false;
         return;
     }
     const away = hiddenAt ? Date.now() - hiddenAt : 0;
@@ -2007,6 +2045,7 @@ const onKeydown = (e: KeyboardEvent) => {
         if (view.value !== 'main' || sheet.value?.week_locked || formOpen.value) return;
         if (presetsOpen.value) closePresets();
         settingsOpen.value = false;
+        releaseLogOpen.value = false;
         openForm();
         return;
     }
@@ -2018,7 +2057,8 @@ const onKeydown = (e: KeyboardEvent) => {
         return;
     }
     if (e.key !== 'Escape') return;
-    if (presetsOpen.value) closePresets();
+    if (releaseLogOpen.value) releaseLogOpen.value = false;
+    else if (presetsOpen.value) closePresets();
     else if (settingsOpen.value) settingsOpen.value = false;
     // the sheet, even from inside its project search, which opens with it (board #532)
     else if (formOpen.value) formOpen.value = false;
@@ -2131,6 +2171,13 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             </div>
         </section>
 
+        <!-- after an update: a line, not a sheet, so it never takes the keyboard -->
+        <div v-if="updatedNote" class="updated-note">
+            <span>{{ t('update.updated', { version: appVersion }) }}</span>
+            <button class="link" @click="openReleaseLog">{{ t('update.whatsNew') }}</button>
+            <button class="updated-note-close" :title="t('update.close')" :aria-label="t('update.close')" @click="updatedNote = false">×</button>
+        </div>
+
         <!-- a timer running on a different day than the one shown: pinned
              above the list so it neither scrolls nor pushes content around -->
         <button v-if="runningElsewhere" class="running-elsewhere" @click="goDate(runningElsewhere.date)">
@@ -2183,14 +2230,26 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             </div>
         </main>
 
+        <!-- what changed, release by release -->
+        <div v-if="releaseLogOpen" class="sheet-overlay" @click.self="releaseLogOpen = false">
+            <div ref="notesSheetEl" class="sheet notes-sheet" role="dialog" aria-labelledby="release-log-title">
+                <p id="release-log-title" class="sheet-title">{{ t('update.whatsNew') }}</p>
+                <ReleaseNotes :releases="releaseLog" :current="appVersion" />
+                <div class="sheet-actions">
+                    <button class="btn-primary" @click="releaseLogOpen = false">{{ t('update.close') }}</button>
+                </div>
+            </div>
+        </div>
+
         <!-- a newer release is available -->
-        <div v-if="updatePromptShown" class="sheet-overlay" @click.self="dismissUpdate">
-            <div class="sheet">
+        <div v-else-if="updatePromptShown" class="sheet-overlay" @click.self="dismissUpdate">
+            <div ref="notesSheetEl" class="sheet notes-sheet">
                 <p class="sheet-title">{{ t('update.available', { version: updateVersion }) }}</p>
                 <p class="muted">
                     {{ updateBehind === null ? t('update.running', { current: updateCurrentVersion }) : t('update.runningBehind', { current: updateCurrentVersion, count: updateBehind }, updateBehind) }}
                     {{ t('update.body') }}
                 </p>
+                <ReleaseNotes v-if="offeredReleases.length" :releases="offeredReleases" />
                 <div class="sheet-actions">
                     <button class="btn-outline" @click="dismissUpdate">{{ t('update.later') }}</button>
                     <button class="btn-primary" @click="installUpdate">{{ t('update.install') }}</button>
@@ -2549,6 +2608,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                     <button v-else-if="updateStatus === 'upToDate'" class="link update-link" :title="t('update.check')" @click="checkForUpdates(true)">{{ t('update.upToDate') }}</button>
                     <button v-else-if="updateStatus === 'error'" class="link update-link" :title="t('update.check')" @click="checkForUpdates(true)">{{ t('update.failed') }}</button>
                     <button v-else class="link update-link" @click="checkForUpdates(true)">{{ t('update.check') }}</button>
+                    <button class="link update-link" @click="openReleaseLog">{{ t('update.whatsNew') }}</button>
                 </span>
                 <span class="build-right">
                     <button class="link small-link" @click="disconnect()">{{ t('settings.disconnect') }}</button>
@@ -2995,6 +3055,27 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     flex-direction: column;
     gap: 10px;
     box-shadow: 0 16px 50px rgba(0, 0, 0, 0.45);
+}
+/* release notes scroll inside the sheet when the window is too short for them */
+.notes-sheet {
+    max-height: 100%;
+}
+.updated-note {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 6px 12px;
+    font-size: 11px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+}
+.updated-note .link {
+    font-size: 11px;
+    color: var(--accent);
+}
+.updated-note-close {
+    margin-left: auto;
+    color: var(--muted);
 }
 .sheet-title {
     text-align: center;
