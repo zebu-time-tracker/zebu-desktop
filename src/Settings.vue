@@ -244,6 +244,8 @@ const onKeydown = (e: KeyboardEvent) => {
         setShortcut(action, accel);
         return;
     }
+    // an open search list took this Escape to close itself: it is not also the editor's, or the window's
+    if (e.key === 'Escape' && e.defaultPrevented) return;
     const command = appleKeys ? e.metaKey : e.ctrlKey;
     if (command && e.key.toLowerCase() === 'q') {
         e.preventDefault();
