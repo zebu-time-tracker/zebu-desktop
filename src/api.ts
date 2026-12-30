@@ -5,6 +5,7 @@
 // app.zebu.work site. So there is no fixed server: every request goes to the
 // workspace the user connected on the connect screen.
 
+import type { ProjectDates } from './projectDates';
 import { formatDurationHuman as formatDuration, formatSpan as spanText } from './duration';
 import { i18n } from './i18n';
 import type { IdleAction, IdleAnswer, IdleAsk, IdleReply } from './idle';
@@ -64,7 +65,7 @@ export interface Entry {
     agent_waiting?: boolean;
 }
 
-export interface ProjectOption {
+export interface ProjectOption extends ProjectDates {
     id: string;
     name: string;
     code: string | null;

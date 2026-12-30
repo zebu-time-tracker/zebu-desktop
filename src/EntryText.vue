@@ -17,6 +17,8 @@ defineProps<{
     notes: string | null;
     waiting?: string;
     waitingNow?: boolean;
+    /** "Ended Dec 23", when that is why the entry cannot be started again. */
+    ended?: string;
     stats?: ProjectStats | null;
     /** A click anywhere but the link edits it. */
     editable?: boolean;
@@ -44,13 +46,14 @@ const { t } = useI18n();
         </span>
         <span v-if="client" class="entry-client">{{ client }}</span>
         <span v-full-text="[task, notes].filter(Boolean).join(' — ')" class="entry-sub clamp2">{{ [task, notes].filter(Boolean).join(' — ') || '&nbsp;' }}</span>
-        <span v-if="stats" class="entry-stats">
+        <span v-if="stats || ended" class="entry-stats">
+            <span v-if="ended">{{ ended }}</span>
             <!-- a symbol and a number each; the words are in the tooltip -->
-            <span class="entry-stat" :title="`${t('entry.uninvoiced')}: ${formatHours(stats.uninvoiced_minutes, intlLocale, t('units.hour'))}`">
+            <span v-if="stats" class="entry-stat" :title="`${t('entry.uninvoiced')}: ${formatHours(stats.uninvoiced_minutes, intlLocale, t('units.hour'))}`">
                 <Icon name="invoice" :size="11" />{{ formatHours(stats.uninvoiced_minutes, intlLocale, t('units.hour')) }}
             </span>
             <!-- only projects with a budget get a budget part -->
-            <span v-if="stats.budget_pct !== null" class="entry-stat budget" :class="budgetLevel(stats.budget_pct)" :title="`${t('entry.budget')}: ${stats.budget_pct}%`">
+            <span v-if="stats && stats.budget_pct !== null" class="entry-stat budget" :class="budgetLevel(stats.budget_pct)" :title="`${t('entry.budget')}: ${stats.budget_pct}%`">
                 <span class="budget-bar"><span class="budget-fill" :style="{ width: `${Math.min(100, Math.max(0, stats.budget_pct))}%` }"></span></span>{{ stats.budget_pct }}%
             </span>
         </span>

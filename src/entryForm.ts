@@ -5,6 +5,7 @@
 // Kept out of App.vue (like popover.ts and shortcuts.ts) so they are testable.
 
 import { parseDuration } from './duration.ts';
+import { takesTimeOn, type ProjectDates } from './projectDates.ts';
 
 export interface EditDurationInput {
     /** What the duration field holds now. */
@@ -82,15 +83,18 @@ export const taskForProject = (tasks: readonly { id: string }[], taskId: string)
 /**
  * What a new timer starts from: the last timer's project and task, so ＋ is a
  * copy of the work just done (board #522). The task only when that project
- * still has it; a project that is gone falls back to the first on the list.
+ * still has it; a project that is gone, or takes no time on `date`, falls back
+ * to the first on the list that does.
  */
 export const newTimerPrefill = (
-    projects: readonly { id: string; tasks?: readonly { id: string }[] }[],
+    projects: readonly (ProjectDates & { id: string; tasks?: readonly { id: string }[] })[],
     last: { project_id: string; task_id: string | null } | null,
+    date = '',
 ): { project_id: string; task_id: string } => {
-    const project = last ? projects.find((p) => p.id === last.project_id) : undefined;
+    const open = projects.filter((p) => takesTimeOn(p, date));
+    const project = last ? open.find((p) => p.id === last.project_id) : undefined;
     if (project) return { project_id: project.id, task_id: taskForProject(project.tasks ?? [], last?.task_id ?? '') };
-    return { project_id: projects[0]?.id ?? '', task_id: '' };
+    return { project_id: open[0]?.id ?? '', task_id: '' };
 };
 
 /** What the sheet holds when a task has just been chosen. */

@@ -22,6 +22,8 @@ const props = defineProps<{
     label: (option: T) => string;
     /** Heading to file a row under; rows are not grouped without it. */
     groupOf?: (option: T) => string;
+    /** A row that is shown but cannot be chosen; the row itself says why. */
+    blocked?: (option: T) => boolean;
     /** Heading for the rows whose `groupOf` is ''. */
     noGroup?: string;
     placeholder: string;
@@ -69,17 +71,20 @@ const groups = computed(() => groupBy(filtered.value, props.groupOf ?? (() => ''
 /** The rows as they are rendered, top to bottom, by id ('' is the none row): what `active` indexes into. */
 const ids = computed(() => [...(showNone.value ? [''] : []), ...groups.value.flatMap((g) => g.items.map((o) => o.id))]);
 
+const blockedIds = computed(() => new Set(props.blocked ? props.options.filter(props.blocked).map((o) => o.id) : []));
+const canPick = (index: number) => !blockedIds.value.has(ids.value[index]);
+
 // The list can change under the person (a refetch hands over fresh projects)
 // without them doing anything; only a new query moves the highlight then.
 watch([query, ids], ([q, now], [prevQ, prev]) => {
-    active.value = settleActive({ ids: now, prevIds: prev, index: active.value, queryChanged: q !== prevQ, query: q, selected: props.modelValue });
+    active.value = settleActive({ ids: now, prevIds: prev, index: active.value, queryChanged: q !== prevQ, query: q, selected: props.modelValue, canPick });
 });
 
 const show = () => {
     if (props.disabled) return;
     open.value = true;
     query.value = '';
-    active.value = homeIndex(ids.value, props.modelValue);
+    active.value = homeIndex(ids.value, props.modelValue, canPick);
     walked.value = false;
     lastPointer = null;
     nextTick(() => {
@@ -99,6 +104,7 @@ const close = () => {
 defineExpose({ open: show, focus: () => button.value?.focus() });
 
 const pick = (id: string, by: PickedBy = 'return') => {
+    if (blockedIds.value.has(id)) return;
     emit('update:modelValue', id);
     close();
     emit('picked', by);
@@ -150,7 +156,7 @@ const onKey = (e: KeyboardEvent) => {
     }
     e.preventDefault();
     if (action === 'next' || action === 'prev') {
-        active.value = step(active.value, action === 'next' ? 1 : -1, ids.value.length);
+        active.value = step(active.value, action === 'next' ? 1 : -1, ids.value.length, canPick);
         walked.value = true;
         nextTick(scrollToActive);
     } else if (action === 'pick') {
@@ -165,6 +171,7 @@ const onKey = (e: KeyboardEvent) => {
 
 let lastPointer: { x: number; y: number } | null = null;
 const onPointer = (e: MouseEvent, index: number) => {
+    if (!canPick(index)) return;
     const at = { x: e.screenX, y: e.screenY };
     if (!pointerMoved(lastPointer, at)) return;
     lastPointer = at;
@@ -231,8 +238,9 @@ const onFocusOut = (e: FocusEvent) => {
                     type="button"
                     tabindex="-1"
                     class="picker-row"
-                    :class="{ active: g.offset + i === active, current: o.id === modelValue }"
+                    :class="{ active: g.offset + i === active, current: o.id === modelValue, blocked: blockedIds.has(o.id) }"
                     role="option"
+                    :aria-disabled="blockedIds.has(o.id) || undefined"
                     :aria-selected="o.id === modelValue"
                     :title="label(o)"
                     @mousedown.prevent="pick(o.id)"

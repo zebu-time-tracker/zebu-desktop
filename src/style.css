@@ -195,6 +195,10 @@ textarea:focus {
 .picker-list:focus { outline: none; }
 .picker-row.active { background: var(--bg-hover, rgba(127, 127, 127, 0.15)); }
 .picker-row.current { font-weight: 600; }
+/* a project that takes no time on the day: greyed out, its "Ended" label still readable */
+.picker-row.blocked { cursor: default; }
+.picker-row.blocked .picker-project { opacity: 0.45; }
+.picker-ended { flex: none; color: var(--muted); font-size: 10px; font-weight: normal; white-space: nowrap; }
 /* the task picker's "no task" row, worded as the empty field it leaves */
 .picker-row.picker-none { color: var(--muted); font-weight: normal; }
 .picker-empty { margin: 0; padding: 10px 8px; text-align: center; opacity: 0.6; font-size: 12px; }

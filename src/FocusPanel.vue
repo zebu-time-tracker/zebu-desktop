@@ -36,6 +36,7 @@ import {
 import { focusAccessNote, type FocusAccess } from './focusAccess';
 import { loadRules, putRules, ruleIndex, rulesFor, storeRules, type FocusRule } from './focusRules';
 import { intlLocale } from './i18n';
+import { takesTimeOn } from './projectDates';
 import ProjectPicker from './ProjectPicker.vue';
 
 const emit = defineEmits<{ changed: [] }>();
@@ -129,9 +130,11 @@ const rowsOf = <T extends { ms: number }>(rows: T[]) => ({ shown: rows.slice(0, 
 // ---- matching -------------------------------------------------------------
 
 const workspaceRules = computed(() => rulesFor(rules.value, auth.workspace));
-const candidates = computed(() => candidatesFrom(projects.value, entries.value, tracked.value));
+/** A project that takes no time today is not suggested, as an archived one is not. */
+const openProjects = computed(() => projects.value.filter((p) => takesTimeOn(p, toDateString(new Date(now.value)))));
+const candidates = computed(() => candidatesFrom(openProjects.value, entries.value, tracked.value));
 const assigned = computed(() =>
-    assignTitles(spans.value, day.value[0], day.value[1], candidates.value, ruleIndex(workspaceRules.value, projects.value.map((p) => p.id))),
+    assignTitles(spans.value, day.value[0], day.value[1], candidates.value, ruleIndex(workspaceRules.value, openProjects.value.map((p) => p.id))),
 );
 const groups = computed(() => byProject(assigned.value));
 const trackedMin = computed(() => trackedToday(entries.value, toDateString(new Date(now.value)), now.value));

@@ -102,6 +102,7 @@
         "noProjects": "Kein passendes Projekt.",
         "noTasks": "Keine passende Aufgabe.",
         "noClient": "Kein Kunde",
+        "ended": "Beendet {date}",
         "newProjectLink": "Neues Projekt in Zebu ↗"
     },
     "presets": {

@@ -23,6 +23,7 @@ import type { ProjectOption } from './api';
 // spelt with its extension because this is a real (not type-only) import and
 // `npm test` runs the module through node's own resolver, not Vite's
 import { fuzzyFilter } from './fuzzy.ts';
+import { takesTimeOn } from './projectDates.ts';
 
 /** localStorage key holding every workspace's presets. */
 export const PRESETS_KEY = 'zebu.presets';
@@ -106,6 +107,9 @@ export interface PresetRow {
     subtitle: string;
     /** The project has gone from this workspace: the row says so and cannot be started. */
     missing: boolean;
+    /** The project takes no time today: the row cannot be started. */
+    blocked: boolean;
+    project: ProjectOption | null;
 }
 
 /**
@@ -115,13 +119,13 @@ export interface PresetRow {
  * away shows as missing instead of starting a timer against an id the server
  * would refuse.
  */
-export const presetRows = (presets: Preset[], projects: ProjectOption[]): PresetRow[] =>
+export const presetRows = (presets: Preset[], projects: ProjectOption[], today = ''): PresetRow[] =>
     presets.map((preset) => {
         const project = projects.find((p) => p.id === preset.project_id);
-        if (!project) return { preset, subtitle: '', missing: true };
+        if (!project) return { preset, subtitle: '', missing: true, blocked: false, project: null };
         const task = project.tasks.find((t) => t.id === preset.task_id);
         const subtitle = [project.client, project.code ? `${project.code}: ${project.name}` : project.name, task?.name].filter(Boolean).join(', ');
-        return { preset, subtitle, missing: false };
+        return { preset, subtitle, missing: false, blocked: !takesTimeOn(project, today), project };
     });
 
 /**
@@ -136,4 +140,4 @@ export const filterPresets = (rows: PresetRow[], query: string): PresetRow[] => 
  * the best match that can be started, since that is the row Return starts
  * (board #569). -1 when no row can be.
  */
-export const firstStartable = (rows: PresetRow[]): number => rows.findIndex((row) => !row.missing);
+export const firstStartable = (rows: PresetRow[]): number => rows.findIndex((row) => !row.missing && !row.blocked);

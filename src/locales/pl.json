@@ -102,6 +102,7 @@
         "noProjects": "Brak pasującego projektu.",
         "noTasks": "Brak pasującego zadania.",
         "noClient": "Bez klienta",
+        "ended": "Zakończony {date}",
         "newProjectLink": "Nowy projekt w Zebu ↗"
     },
     "presets": {
