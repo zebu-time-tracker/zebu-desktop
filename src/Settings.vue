@@ -135,6 +135,15 @@ const disconnect = () => {
 const focusAccess = ref<FocusAccess>('ok');
 const focusSupported = computed(() => focusAccess.value !== 'unsupported');
 const focusAsk = computed(() => (prefs.value.focusEnabled ? focusAccessNote(focusAccess.value) : null));
+/**
+ * The switch's label is one sentence in every locale, "what it does — where
+ * it is kept": beside a switch it reads better as a title over a note, so it
+ * is shown in the two halves it was written in.
+ */
+const focusEnable = computed(() => {
+    const [title, ...rest] = t('focus.enable').split(/\s[—–]\s|:\s/);
+    return { title, note: rest.join(' — ') };
+});
 /** "Delete focus history" asks once more before it deletes. */
 const focusDelete = ref<'idle' | 'confirm' | 'done'>('idle');
 
@@ -373,8 +382,15 @@ onUnmounted(() => {
 
         <!-- focus tracking (board #401): opt-in, local only; Rust samples, the Insights window shows it -->
         <div v-else-if="tab === 'focus'" id="settings-panel-focus" class="pane form" role="tabpanel" aria-labelledby="settings-tab-focus">
-            <div class="form-control stack">
-                <label class="check"><input v-model="prefs.focusEnabled" type="checkbox" :disabled="!focusSupported" /> {{ t('focus.enable') }}</label>
+            <!-- the pane is one feature, so it opens with that feature's switch: on or off, and what follows is how -->
+            <div class="form-wide master">
+                <label class="master-row">
+                    <span class="master-text">
+                        <span>{{ focusEnable.title }}</span>
+                        <span v-if="focusEnable.note" class="note muted">{{ focusEnable.note }}</span>
+                    </span>
+                    <input v-model="prefs.focusEnabled" type="checkbox" role="switch" class="switch" :disabled="!focusSupported" />
+                </label>
                 <span v-if="!focusSupported" class="note muted">{{ t('focus.unsupported') }}</span>
                 <span v-if="focusAsk" class="note">
                     {{ t(focusAsk.text) }}
@@ -630,6 +646,72 @@ html[data-window='settings'] body {
     font-size: 11px;
     padding: 0 8px;
     margin-left: 4px;
+}
+/* A feature's own switch, at the head of its pane. Drawn, because the web
+   has no switch: a pill that fills with the accent colour and a knob that
+   crosses it. */
+.master {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    text-align: left;
+    margin: -4px 0 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg-raised);
+}
+.master-text {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+.master-text .note {
+    font-weight: 400;
+}
+.master-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-weight: 500;
+}
+/* three classes, to outrank the system checkbox src/mac.css asks for */
+.settings-window .master .switch {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: none;
+    position: relative;
+    width: 36px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--text) 18%, transparent);
+    cursor: pointer;
+    transition: background 0.15s;
+}
+.settings-window .master .switch::before {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    transition: transform 0.15s;
+}
+.settings-window .master .switch:checked {
+    background: var(--pane-accent);
+}
+.settings-window .master .switch:checked::before {
+    transform: translateX(16px);
+}
+.settings-window .master .switch:disabled {
+    opacity: 0.5;
+    cursor: default;
 }
 .rules {
     display: flex;
