@@ -159,6 +159,14 @@ publishes `latest.json` for the in-app updater. See `docs/release.md`.
   the live dot stay the popover's, over the `settings-disconnect` and
   `live-state` events. The shortcut recorders are shared with the first-run
   card (`src/shortcutRows.ts`, styles in `src/settings.css`).
+- On macOS the windows are drawn the way the system draws its own (board
+  #628): `main.ts` stamps `data-platform="mac"` and `src/mac.css` holds every
+  difference — the system font, a plain header instead of the green banner,
+  the system's checkbox and pop-up button, and a see-through ground over the
+  popover material `tauri.macos.conf.json` asks for. That file restates the
+  whole `main` window (a platform config replaces the array), so a change to
+  the window in `tauri.conf.json` goes in both. Green is for what is running
+  and the primary action, not for chrome. Windows and Linux are untouched.
 - Presets (a saved project + task) are a list and a picker, not a management
   screen: they live in `localStorage` under `zebu.presets`, filed by
   workspace, and every rule worth testing is in `src/presets.ts`. The ☆ in the

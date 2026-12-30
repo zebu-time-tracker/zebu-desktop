@@ -2061,9 +2061,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             </div>
             <div class="footer-right">
                 <button :title="t('footer.settings')" aria-keyshortcuts="Meta+Comma" @click="openSettings">
-                    <template v-if="appleKeys">⚙</template>
-                    <!-- drawn elsewhere: the font Linux falls back to has a ⚙ a third of the size -->
-                    <svg v-else class="icon-gear" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                    <!-- drawn: a ⚙ glyph is a different size in every font, and an emoji in some -->
+                    <svg class="icon-gear" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
                         <path
                             d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"
                             fill="none"

@@ -1,0 +1,64 @@
+/* macOS only (main.ts stamps data-platform="mac" on <html>): the popover
+   drawn the way the system draws its own (board #628). A Mac user's note was
+   that it read as a web page in a frame — a green banner, a rounded display
+   face, hand-drawn checkboxes. Windows and Linux keep the look they had.
+
+   Green stays for what is running and for the one primary action. It is not
+   the colour of the chrome. */
+
+html[data-platform='mac'] body {
+    font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+
+/* The popover sits on the system's popover material (tauri.macos.conf.json),
+   so its own ground is mostly see-through. Only the timer's window: Settings
+   and Insights are ordinary surfaces. */
+html[data-platform='mac']:not([data-window]),
+html[data-platform='mac']:not([data-window]) body {
+    background: transparent;
+}
+html[data-platform='mac']:not([data-window]) body {
+    background: color-mix(in srgb, var(--bg) 70%, transparent);
+}
+html[data-platform='mac']:not([data-window]) .week,
+html[data-platform='mac']:not([data-window]) .footer {
+    background: none;
+}
+
+/* the header is a title, not a banner */
+html[data-platform='mac'] .header {
+    background: none;
+    color: var(--text);
+}
+html[data-platform='mac'] .header-actions button {
+    color: var(--muted);
+}
+html[data-platform='mac'] .header-actions button:hover,
+html[data-platform='mac'] .header-actions button.active {
+    background: color-mix(in srgb, var(--text) 10%, transparent);
+    color: var(--text);
+}
+
+/* the system's own checkbox and pop-up button */
+html[data-platform='mac'] input[type='checkbox'] {
+    -webkit-appearance: auto;
+    appearance: auto;
+    accent-color: var(--accent);
+    width: 14px;
+    height: 14px;
+    border: none;
+    background: none;
+}
+html[data-platform='mac'] input[type='checkbox']:checked::before {
+    content: none;
+}
+html[data-platform='mac'] select,
+html[data-platform='mac'] .pref-row .pref-select {
+    -webkit-appearance: auto;
+    appearance: auto;
+    background: none;
+    border: none;
+    padding: 0;
+    width: auto;
+    font-size: inherit;
+}

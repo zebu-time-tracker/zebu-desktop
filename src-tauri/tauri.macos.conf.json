@@ -1,0 +1,27 @@
+{
+    "$schema": "https://schema.tauri.app/config/2",
+    "app": {
+        "windows": [
+            {
+                "label": "main",
+                "title": "Zebu",
+                "width": 475,
+                "height": 540,
+                "visible": false,
+                "decorations": false,
+                "resizable": false,
+                "alwaysOnTop": true,
+                "skipTaskbar": true,
+                "shadow": true,
+                "transparent": true,
+                "windowEffects": {
+                    "effects": [
+                        "popover"
+                    ],
+                    "state": "active",
+                    "radius": 12
+                }
+            }
+        ]
+    }
+}
