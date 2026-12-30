@@ -23,7 +23,10 @@ import { loadRules, putRule, removeRule, RULES_KEY, rulesFor, sortedRules, store
 import { intlLocale, LOCALE_NAMES, SUPPORTED_LOCALES } from './i18n';
 import { shortcutLabels, useShortcutRows } from './shortcutRows';
 import { accelerator, formatAccelerator, SHORTCUT_ACTIONS, shortcutCommand, superKeyName, type ShortcutAction } from './shortcuts';
-import { checkForUpdates, installUpdate, restartToUpdate, updateProgress, updateStatus, updateVersion } from './updater';
+import { checkForUpdates, installUpdate, restartToUpdate, updateProgress, updateReleases, updateStatus, updateVersion } from './updater';
+import { mergeReleases } from './releaseLog';
+import releases from './releases.json';
+import ReleaseNotes from './ReleaseNotes.vue';
 import { usePrefs } from './usePrefs';
 
 const { t } = useI18n();
@@ -113,6 +116,9 @@ const close = () => {
 
 const me = ref<{ name: string; email: string } | null>(null);
 const appVersion = ref('');
+/** The release notes, opened under the build row; an update on offer brings its own (src/releaseLog.ts). */
+const releaseLog = computed(() => mergeReleases(updateReleases.value, releases));
+const notesOpen = ref(false);
 /** Whether pushes are arriving, as the popover (which owns the socket) says. */
 const live = ref(false);
 const connected = computed(() => !!(auth.token && auth.workspace));
@@ -201,7 +207,7 @@ const shortcutText = (accel: string): string => formatAccelerator(accel, appleKe
 watch(tab, () => (recording.value = null));
 
 // every height the window can have: the tab, what a tab grows by, the language
-watch([tab, focusRules, focusAsk, focusSupported, shortcutSupport, shortcutTaken, shortcutRefused, me, updateStatus, intlLocale], fit, { flush: 'post' });
+watch([tab, focusRules, focusAsk, focusSupported, shortcutSupport, shortcutTaken, shortcutRefused, me, updateStatus, notesOpen, intlLocale], fit, { flush: 'post' });
 
 const onKeydown = (e: KeyboardEvent) => {
     const action = recording.value;
@@ -423,12 +429,14 @@ onUnmounted(() => {
                 <button v-else-if="updateStatus === 'upToDate'" class="link update-link" :title="t('update.check')" @click="checkForUpdates(true)">{{ t('update.upToDate') }}</button>
                 <button v-else-if="updateStatus === 'error'" class="link update-link" :title="t('update.check')" @click="checkForUpdates(true)">{{ t('update.failed') }}</button>
                 <button v-else class="link update-link" @click="checkForUpdates(true)">{{ t('update.check') }}</button>
+                <button class="link update-link" :aria-expanded="notesOpen" @click="notesOpen = !notesOpen">{{ t('update.whatsNew') }}</button>
             </span>
             <span class="build-right">
                 <button v-if="connected" class="link small-link" @click="disconnect">{{ t('settings.disconnect') }}</button>
                 <button class="link small-link" @click="invoke('quit')">{{ t('settings.quit') }}</button>
             </span>
         </div>
+        <ReleaseNotes v-if="notesOpen" class="settings-notes" :releases="releaseLog" :current="appVersion" />
     </div>
 </template>
 
