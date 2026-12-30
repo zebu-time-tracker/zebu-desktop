@@ -70,22 +70,28 @@ html[data-platform='mac'][data-window='settings'] .bar-title {
    The popover had the system's font but a web page's controls: fields and
    buttons twice the height of a Mac's, bars of colour for buttons, green for
    whatever was selected. Sizes here are AppKit's (a 28px large control, 6px
-   corners), hover and selection are neutral, a focused field takes the
-   person's own accent colour, and green is left for two things: what is
-   running, and the one action a surface is for. */
+   corners). The colour is still Zebu's: green marks what is selected, hovered
+   and focused, as it does on every other platform. */
 html[data-platform='mac'] {
     --mac-hover: color-mix(in srgb, var(--text) 8%, transparent);
     --mac-push-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.12);
 }
+/* A focused field has the system's ring, in Zebu's green: the popover is the
+   product, and its green is what makes it Zebu's. Settings is a system
+   window, and takes the accent colour the person chose for their Mac. */
 html[data-platform='mac'] input:focus,
 html[data-platform='mac'] select:focus,
 html[data-platform='mac'] textarea:focus,
 html[data-platform='mac'] .picker-button:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+@[data-window='settings'] input:focus,
+@[data-window='settings'] select:focus,
+@[data-window='settings'] textarea:focus,
+@[data-window='settings'] .picker-button:focus {
     border-color: AccentColor;
     box-shadow: 0 0 0 3px color-mix(in srgb, AccentColor 35%, transparent);
-}
-html[data-platform='mac'] .link:not(.danger) {
-    color: AccentColor;
 }
 
 /* ---- push buttons ---- */
@@ -157,33 +163,14 @@ html[data-platform='mac'] .entry-fields .sheet-actions > .btn-primary,
 html[data-platform='mac'] .entry-fields .sheet-actions > .btn-outline {
     height: 28px;
 }
-html[data-platform='mac'] .sheet-today {
-    background: var(--mac-hover);
-    color: var(--text);
-    font-weight: 500;
-}
-html[data-platform='mac'] .sheet-today:hover {
-    background: color-mix(in srgb, var(--text) 16%, transparent);
-    color: var(--text);
-}
 html[data-platform='mac'] .picker-list {
     border-radius: 8px;
 }
 
-/* ---- week strip: one mark for the day on show, and it is not green ---- */
+/* ---- week strip: one mark for the day on show, the green disc, not a disc and a rule ---- */
 html[data-platform='mac'] .day {
     border-bottom: none;
     padding-bottom: 11px;
-}
-html[data-platform='mac'] .day:hover {
-    background: var(--mac-hover);
-}
-html[data-platform='mac'] .day.selected .day-letter {
-    background: var(--text);
-    color: var(--bg-raised);
-}
-html[data-platform='mac'] .day.selected .day-total {
-    color: var(--text);
 }
 html[data-platform='mac'] .week-nav {
     padding: 0 10px;
@@ -227,16 +214,8 @@ html[data-platform='mac'] .last-timer-actions .last-timer-main:hover {
 html[data-platform='mac'] .last-timer-head {
     text-align: left;
 }
-html[data-platform='mac'] .entry-btn.play:hover {
-    background: var(--mac-hover);
-    border-color: var(--border);
-    color: var(--text);
-}
 html[data-platform='mac'] .running-elsewhere-time {
     font-family: inherit;
-}
-html[data-platform='mac'] .entry-time.editable:focus-visible {
-    outline-color: AccentColor;
 }
 
 /* ---- type no smaller than 11px ---- */
@@ -252,9 +231,6 @@ html[data-platform='mac'] .preset-name {
 }
 
 /* ---- presets ---- */
-html[data-platform='mac'] .preset-row.active {
-    background: var(--mac-hover);
-}
 html[data-platform='mac'] .preset-icon {
     width: 24px;
     height: 24px;
@@ -262,10 +238,6 @@ html[data-platform='mac'] .preset-icon {
 }
 
 /* ---- footer ---- */
-html[data-platform='mac'] .footer button:hover,
-html[data-platform='mac'] .footer button.active {
-    background: var(--mac-hover);
-}
 html[data-platform='mac'] .footer button.new-timer {
     gap: 5px;
     height: 24px;
@@ -290,9 +262,6 @@ html[data-platform='mac'] .connect .btn-primary {
 }
 
 /* ---- insights ---- */
-html[data-platform='mac'] .insights-close:hover {
-    background: var(--mac-hover);
-}
 
 /* ---- the idle prompt: a panel with a column of buttons, as an alert with four answers is ---- */
 html[data-platform='mac'] .idle {
@@ -301,9 +270,6 @@ html[data-platform='mac'] .idle {
 }
 html[data-platform='mac'] .idle-pointer {
     border-color: var(--border);
-}
-html[data-platform='mac'] .idle-later:hover {
-    background: var(--mac-hover);
 }
 html[data-platform='mac'] .idle-choice {
     height: 28px;
