@@ -318,10 +318,12 @@ mod tests {
 
         // No ground and no colour of our own (board #626): a corner is clear,
         // and every drawn pixel is black, so the menu bar can ink it itself.
+        // Windows and Linux never show this image (see SQUARE), and their
+        // pause bars are green.
         for image in [&idle, &running, &long] {
             assert_eq!(image.pixel(0, 0).unwrap().alpha(), 0);
             assert!(image.pixels().iter().any(|p| p.alpha() == 255));
-            assert!(image.pixels().iter().all(|p| p.red() == 0 && p.green() == 0 && p.blue() == 0));
+            assert!(SQUARE || image.pixels().iter().all(|p| p.red() == 0 && p.green() == 0 && p.blue() == 0));
         }
 
         let asking = render_pixmap(Glyph::Asking, "1:20").unwrap();
