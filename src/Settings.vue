@@ -67,6 +67,8 @@ const onTabKeydown = (e: KeyboardEvent) => {
 // ---- the window ------------------------------------------------------------
 
 const WIDTH = 520; // SETTINGS_WIDTH in lib.rs
+/** The rules editor is a table with a toolbar over it, and gets the room of one. */
+const RULES_WIDTH = 680;
 
 /**
  * The window is as tall as the tab on show. It is built hidden and shown by
@@ -79,7 +81,7 @@ const fit = async () => {
     try {
         const win = getCurrentWindow();
         // never taller than the display: past that the page scrolls
-        await win.setSize(new LogicalSize(WIDTH, Math.min(contentHeight(), window.screen.availHeight - 60)));
+        await win.setSize(new LogicalSize(rulesOpen.value ? RULES_WIDTH : WIDTH, Math.min(contentHeight(), window.screen.availHeight - 60)));
         if (shown) return;
         shown = true;
         await win.show();

@@ -98,6 +98,10 @@ export const filterRules = (rules: FocusRule[], query: string, projectName: (id:
     });
 };
 
+/** The rules of one app, of one project, or of both; an empty value does not narrow. */
+export const narrowRules = (rules: FocusRule[], only: { app?: string; project?: string }): FocusRule[] =>
+    rules.filter((r) => (!only.app || r.app === only.app) && (!only.project || r.project_id === only.project));
+
 export interface RuleSort {
     by: 'place' | 'project';
     desc: boolean;

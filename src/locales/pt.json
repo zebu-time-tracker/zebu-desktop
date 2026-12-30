@@ -222,6 +222,8 @@
         "searchRules": "Buscar regras…",
         "rulePlace": "Site ou app",
         "ruleProject": "Projeto",
+        "allApps": "Todos os apps",
+        "allProjects": "Todos os projetos",
         "selected": "{count} selecionadas"
     }
 }

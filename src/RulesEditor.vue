@@ -8,7 +8,7 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ProjectPicker from './ProjectPicker.vue';
 import type { ProjectOption } from './api';
-import { filterRules, orderRules, ruleIdentity, rulePlace, type FocusRule, type RuleSort } from './focusRules';
+import { filterRules, narrowRules, orderRules, ruleIdentity, rulePlace, type FocusRule, type RuleSort } from './focusRules';
 
 const props = defineProps<{ rules: FocusRule[]; projects: ProjectOption[] }>();
 const emit = defineEmits<{ assign: [rules: FocusRule[], projectId: string]; remove: [rules: FocusRule[]]; close: [] }>();
@@ -22,7 +22,21 @@ const selected = ref<Set<string>>(new Set());
 
 const idOf = (rule: FocusRule) => ruleIdentity(rule.app, rule.key);
 const projectName = (id: string) => props.projects.find((p) => p.id === id)?.name ?? '';
-const rows = computed(() => orderRules(filterRules(props.rules, query.value, projectName), sort.value, projectName));
+/** The two filters: one app's rules, one project's, or both. Empty is all of them. */
+const onlyApp = ref('');
+const onlyProject = ref('');
+const sorted = (names: string[]) => [...new Set(names)].sort((a, b) => a.localeCompare(b));
+const apps = computed(() => sorted(props.rules.map((r) => r.app)));
+/** Only the projects some rule points at, so neither menu offers an empty list. */
+const ruleProjects = computed(() =>
+    [...new Set(props.rules.map((r) => r.project_id))]
+        .map((id) => ({ id, name: projectName(id) }))
+        .filter((p) => p.name)
+        .sort((a, b) => a.name.localeCompare(b.name)),
+);
+const rows = computed(() =>
+    orderRules(filterRules(narrowRules(props.rules, { app: onlyApp.value, project: onlyProject.value }), query.value, projectName), sort.value, projectName),
+);
 const picked = computed(() => props.rules.filter((r) => selected.value.has(idOf(r))));
 const allShown = computed(() => rows.value.length > 0 && rows.value.every((r) => selected.value.has(idOf(r))));
 
@@ -32,6 +46,9 @@ watch(
     (rules) => {
         const ids = new Set(rules.map(idOf));
         selected.value = new Set([...selected.value].filter((id) => ids.has(id)));
+        // nor is a filter still set on an app or project whose last rule went
+        if (!rules.some((r) => r.app === onlyApp.value)) onlyApp.value = '';
+        if (!rules.some((r) => r.project_id === onlyProject.value)) onlyProject.value = '';
     },
 );
 
@@ -63,6 +80,15 @@ const assign = (projectId: string) => {
     <div class="rules-editor">
         <div class="tools">
             <input v-model="query" type="search" class="search" :placeholder="t('focus.searchRules')" :aria-label="t('focus.searchRules')" autocomplete="off" spellcheck="false" />
+            <select v-model="onlyApp" class="popup" :aria-label="t('focus.allApps')">
+                <option value="">{{ t('focus.allApps') }}</option>
+                <option v-for="app in apps" :key="app" :value="app">{{ app }}</option>
+            </select>
+            <select v-model="onlyProject" class="popup" :aria-label="t('focus.allProjects')">
+                <option value="">{{ t('focus.allProjects') }}</option>
+                <option v-for="p in ruleProjects" :key="p.id" :value="p.id">{{ p.name }}</option>
+            </select>
+            <span class="rule" aria-hidden="true"></span>
             <!-- what is done to the ticked rows: point them at another project, or drop them -->
             <ProjectPicker
                 class="assign"
@@ -129,9 +155,25 @@ const assign = (projectId: string) => {
     font-size: 13px;
     line-height: 18px;
 }
+.popup {
+    flex: 0 0 auto;
+    width: 128px;
+    padding: 2px 22px 2px 8px;
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 18px;
+    text-overflow: ellipsis;
+}
+/* the filters to its left say which rows show; what is right of it acts on the ticked ones */
+.rule {
+    align-self: stretch;
+    width: 1px;
+    margin: 2px 2px;
+    background: var(--border);
+}
 .assign {
-    flex: 0 0 150px;
-    width: 150px;
+    flex: 0 0 130px;
+    width: 130px;
 }
 .assign.idle {
     opacity: 0.5;

@@ -84,3 +84,12 @@ test('the rules editor sorts by place or by project, either way round', async ()
     assert.deepEqual(places(orderRules(rules, { by: 'project', desc: false }, name)), ['zoom.us', 'airtable.com', 'Figma']);
     assert.deepEqual(places(removeRules(rules, [rules[0], rules[2]])), ['Figma']);
 });
+
+test('the rules editor narrows to one app, one project, or both', async () => {
+    const { narrowRules } = await import('../src/focusRules.ts');
+    const rules = [rule('Safari', 'zoom.us', 'p1'), rule('Figma', '', 'p2'), rule('Safari', 'airtable.com', 'p2')];
+    assert.equal(narrowRules(rules, {}).length, 3);
+    assert.deepEqual(narrowRules(rules, { app: 'Safari' }).map((r) => r.key), ['zoom.us', 'airtable.com']);
+    assert.deepEqual(narrowRules(rules, { project: 'p2' }).map((r) => r.app), ['Figma', 'Safari']);
+    assert.deepEqual(narrowRules(rules, { app: 'Safari', project: 'p2' }).map((r) => r.key), ['airtable.com']);
+});

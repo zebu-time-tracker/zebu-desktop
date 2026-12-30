@@ -222,6 +222,8 @@
         "searchRules": "규칙 검색…",
         "rulePlace": "사이트 또는 앱",
         "ruleProject": "프로젝트",
+        "allApps": "모든 앱",
+        "allProjects": "모든 프로젝트",
         "selected": "{count}개 선택됨"
     }
 }

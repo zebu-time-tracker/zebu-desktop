@@ -222,6 +222,8 @@
         "searchRules": "Szukaj reguł…",
         "rulePlace": "Witryna lub aplikacja",
         "ruleProject": "Projekt",
+        "allApps": "Wszystkie aplikacje",
+        "allProjects": "Wszystkie projekty",
         "selected": "Zaznaczono: {count}"
     }
 }

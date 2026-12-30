@@ -222,6 +222,8 @@
         "searchRules": "ルールを検索…",
         "rulePlace": "サイトまたはアプリ",
         "ruleProject": "プロジェクト",
+        "allApps": "すべてのアプリ",
+        "allProjects": "すべてのプロジェクト",
         "selected": "{count}件を選択中"
     }
 }
