@@ -223,6 +223,8 @@
         "rulePlace": "Site of app",
         "ruleProject": "Project",
         "allApps": "Alle apps",
+        "searchApps": "Apps zoeken…",
+        "noApps": "Geen overeenkomende app.",
         "allProjects": "Alle projecten",
         "selected": "{count} geselecteerd"
     }

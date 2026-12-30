@@ -223,6 +223,8 @@
         "rulePlace": "Witryna lub aplikacja",
         "ruleProject": "Projekt",
         "allApps": "Wszystkie aplikacje",
+        "searchApps": "Szukaj aplikacji…",
+        "noApps": "Brak pasującej aplikacji.",
         "allProjects": "Wszystkie projekty",
         "selected": "Zaznaczono: {count}"
     }

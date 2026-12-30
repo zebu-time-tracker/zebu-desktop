@@ -223,6 +223,8 @@
         "rulePlace": "网站或应用",
         "ruleProject": "项目",
         "allApps": "所有应用",
+        "searchApps": "搜索应用…",
+        "noApps": "没有匹配的应用。",
         "allProjects": "所有项目",
         "selected": "已选择 {count} 项"
     }

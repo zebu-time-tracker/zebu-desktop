@@ -223,6 +223,8 @@
         "rulePlace": "Sito o app",
         "ruleProject": "Progetto",
         "allApps": "Tutte le app",
+        "searchApps": "Cerca app…",
+        "noApps": "Nessuna app corrispondente.",
         "allProjects": "Tutti i progetti",
         "selected": "{count} selezionate"
     }

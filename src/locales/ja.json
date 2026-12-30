@@ -223,6 +223,8 @@
         "rulePlace": "サイトまたはアプリ",
         "ruleProject": "プロジェクト",
         "allApps": "すべてのアプリ",
+        "searchApps": "アプリを検索…",
+        "noApps": "一致するアプリがありません。",
         "allProjects": "すべてのプロジェクト",
         "selected": "{count}件を選択中"
     }

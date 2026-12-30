@@ -7,6 +7,7 @@
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ProjectPicker from './ProjectPicker.vue';
+import SearchSelect from './SearchSelect.vue';
 import type { ProjectOption } from './api';
 import { filterRules, narrowRules, orderRules, ruleIdentity, rulePlace, type FocusRule, type RuleSort } from './focusRules';
 
@@ -26,7 +27,8 @@ const projectName = (id: string) => props.projects.find((p) => p.id === id)?.nam
 const onlyApp = ref('');
 const onlyProject = ref('');
 const sorted = (names: string[]) => [...new Set(names)].sort((a, b) => a.localeCompare(b));
-const apps = computed(() => sorted(props.rules.map((r) => r.app)));
+const apps = computed(() => sorted(props.rules.map((r) => r.app)).map((name) => ({ id: name, name })));
+const nameOf = (option: { name: string }) => option.name;
 /** Only the projects some rule points at, so neither menu offers an empty list. */
 const ruleProjects = computed(() =>
     [...new Set(props.rules.map((r) => r.project_id))]
@@ -80,18 +82,33 @@ const assign = (projectId: string) => {
     <div class="rules-editor">
         <div class="tools">
             <input v-model="query" type="search" class="search" :placeholder="t('focus.searchRules')" :aria-label="t('focus.searchRules')" autocomplete="off" spellcheck="false" />
-            <select v-model="onlyApp" class="popup" :aria-label="t('focus.allApps')">
-                <option value="">{{ t('focus.allApps') }}</option>
-                <option v-for="app in apps" :key="app" :value="app">{{ app }}</option>
-            </select>
-            <select v-model="onlyProject" class="popup" :aria-label="t('focus.allProjects')">
-                <option value="">{{ t('focus.allProjects') }}</option>
-                <option v-for="p in ruleProjects" :key="p.id" :value="p.id">{{ p.name }}</option>
-            </select>
+            <!-- both searchable: the apps are few, the projects need not be -->
+            <SearchSelect
+                v-model="onlyApp"
+                class="pick filter"
+                :options="apps"
+                :text="nameOf"
+                :label="nameOf"
+                :placeholder="t('focus.allApps')"
+                :none-label="t('focus.allApps')"
+                :search-placeholder="t('focus.searchApps')"
+                :empty="t('focus.noApps')"
+            />
+            <SearchSelect
+                v-model="onlyProject"
+                class="pick filter"
+                :options="ruleProjects"
+                :text="nameOf"
+                :label="nameOf"
+                :placeholder="t('focus.allProjects')"
+                :none-label="t('focus.allProjects')"
+                :search-placeholder="t('form.searchProject')"
+                :empty="t('form.noProjects')"
+            />
             <span class="rule" aria-hidden="true"></span>
             <!-- what is done to the ticked rows: point them at another project, or drop them -->
             <ProjectPicker
-                class="assign"
+                class="pick assign"
                 :class="{ idle: !picked.length }"
                 model-value=""
                 :projects="projects"
@@ -155,14 +172,16 @@ const assign = (projectId: string) => {
     font-size: 13px;
     line-height: 18px;
 }
-.popup {
-    flex: 0 0 auto;
+.filter {
+    flex: 0 0 128px;
     width: 128px;
-    padding: 2px 22px 2px 8px;
-    border-radius: 6px;
-    font-size: 13px;
-    line-height: 18px;
-    text-overflow: ellipsis;
+}
+/* "All apps" is a choice in force, not a field left empty */
+.filter :deep(.picker-button.placeholder) {
+    color: inherit;
+}
+.filter :deep(.picker-list) {
+    width: 220px;
 }
 /* the filters to its left say which rows show; what is right of it acts on the ticked ones */
 .rule {
@@ -179,8 +198,8 @@ const assign = (projectId: string) => {
     opacity: 0.5;
     pointer-events: none;
 }
-.assign :deep(.picker-button),
-.assign :deep(input) {
+.pick :deep(.picker-button),
+.pick :deep(input) {
     padding: 2px 8px;
     border-radius: 6px;
     font-size: 13px;
