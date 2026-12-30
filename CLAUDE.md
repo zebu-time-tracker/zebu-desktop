@@ -95,15 +95,19 @@ publishes `latest.json` for the in-app updater. See `docs/release.md`.
 - The tray pill is two controls (`on_pill_click`): a left-click on the
   play/pause artwork plays or pauses the entry the pill shows
   (`tray-toggle-timer`), one on the clock opens/closes the popover, and on the
-  idle "zzzz" pill the whole thing opens the popover on a new timer
+  idle "0:00" pill the whole thing opens the popover on a new timer
   (`tray-open-new-timer`); right-click is always the plain open/close. Rust
   splits the click with `pill_zone` (the drawn pill's width from
   `PILL_WIDTH`, the button's edge at `tray_icon::BUTTON_END`) and branches on
   `TRAY_STATE`; App.vue owns what the two events do, the same split as
   `idle-choice`.
+- **On macOS the pill is drawn like a native menu bar item** (board #626):
+  no ground, no colour, the system font, always a template image, so the
+  menu bar inks it for light and dark. Amber for the idle question is the one
+  exception. Do not bring back a drawn box or the green.
 - **Windows and Linux draw tray icons square**, so there (`tray_icon::SQUARE`) the
   icon is the pill's button alone — green ❚❚ running, ▶ stopped, faded ▶
-  on "zzzz". On Windows the clock goes in the tooltip, and a left-click
+  when nothing is tracked today. On Windows the clock goes in the tooltip, and a left-click
   opens/closes the popover (no clock to split the click on). The popover is placed by
   `popover_position` from the tray rect and the work area, so it opens up
   from a bottom taskbar; `click_reopens` stops the click whose press blurred
