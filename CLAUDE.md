@@ -96,7 +96,10 @@ publishes `latest.json` for the in-app updater. See `docs/release.md`.
   play/pause artwork plays or pauses the entry the pill shows
   (`tray-toggle-timer`), one on the clock opens/closes the popover, and on the
   idle "0:00" pill the whole thing opens the popover on a new timer
-  (`tray-open-new-timer`); right-click is always the plain open/close. Rust
+  (`tray-open-new-timer`). Right-click is the plain open/close on Windows; on
+  macOS it brings up the item's menu (start/stop, new timer, dashboard,
+  Insights, Settings…, Quit), the same `TRAY_MENU` that is the whole
+  interaction on Linux. Rust
   splits the click with `pill_zone` (the drawn pill's width from
   `PILL_WIDTH`, the button's edge at `tray_icon::BUTTON_END`) and branches on
   `TRAY_STATE`; App.vue owns what the two events do, the same split as
@@ -141,18 +144,21 @@ publishes `latest.json` for the in-app updater. See `docs/release.md`.
   builds and signs at release. `update_source` tells the frontend, which then
   offers no update of its own. See `docs/release.md`.
 - The window's height is `fit_popover`'s decision, from the frontend's
-  measurements: the chrome, the day's rows, and a *floor* an open popout sets
-  so the settings panel is not made to scroll inside a window sized for the
-  day. Rust still clamps everything to the display's work area, so a short
+  measurements: the chrome, the day's rows, and a *floor* the open entry
+  sheet sets so it is not made to scroll inside a window sized for the day. Rust still clamps everything to the display's work area, so a short
   screen scrolls. Anything that changes the window's height belongs in that
   one path, not in a `setSize` of its own.
-- The settings popout is two tabs over one panel — Settings and Keyboard
-  shortcuts (`settingsTab`) — with the account line, the links and the build
-  row outside both, because they belong to the popout rather than to either
-  tab. It always opens on Settings. Each tab is its own height, so
-  `settingsTab` is watched alongside `settingsOpen` and the floor above
-  follows whichever one is showing; a new section goes in a tab, not under
-  the links.
+- Settings are a window of their own (`open_settings`, label `settings`,
+  `src/Settings.vue`, board #627): an ordinary titled window, opened by the
+  gear, ⌘, or the menu bar item's menu, built when asked for and gone when
+  closed. Do not move them back into the popover. It is three tabs over one
+  panel, with the account line and the build row outside them, and it sizes
+  itself to the tab on show. Both windows keep a copy of the preferences
+  (`src/usePrefs.ts`): each stores on change and reads again on the other's
+  `storage` event, and only the popover hands them to Rust. Signing out and
+  the live dot stay the popover's, over the `settings-disconnect` and
+  `live-state` events. The shortcut recorders are shared with the first-run
+  card (`src/shortcutRows.ts`, styles in `src/settings.css`).
 - Presets (a saved project + task) are a list and a picker, not a management
   screen: they live in `localStorage` under `zebu.presets`, filed by
   workspace, and every rule worth testing is in `src/presets.ts`. The ☆ in the

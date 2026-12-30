@@ -16,7 +16,7 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent},
     Emitter, LogicalSize, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use tauri_plugin_positioner::{Position, WindowExt};
@@ -30,19 +30,21 @@ static HIDE_ON_BLUR: AtomicBool = AtomicBool::new(true);
 /// knowing the pill's own width is what lets the click be placed on it.
 static PILL_WIDTH: AtomicU32 = AtomicU32::new(0);
 
-/// Linux only: the tray menu, by item id. A click on the icon is never reported
-/// there (Tauri: "Unsupported"), so everything a click does elsewhere is a line
-/// in this menu, and "status" is a disabled one carrying what the tooltip says
-/// elsewhere. The rest are named after the actions in `ShortcutAction`.
-#[cfg(target_os = "linux")]
+/// The tray menu, by item id. On Linux a click on the icon is never reported
+/// (Tauri: "Unsupported"), so everything a click does elsewhere is a line in
+/// this menu, and "status" is a disabled one carrying what the tooltip says
+/// elsewhere. On macOS it is what a right-click on the menu bar item brings
+/// up, as it does for the system's own items (board #627). Most lines are
+/// named after the actions in `ShortcutAction`.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 static TRAY_MENU: std::sync::OnceLock<Vec<(&'static str, MenuItem<tauri::Wry>)>> = std::sync::OnceLock::new();
 
 /// What the frontend, which owns the locale catalogs, calls each action (and
-/// "quit"): the lines of the Linux tray menu, and the names the desktop shows
-/// when it asks about a hotkey.
+/// "quit"): the lines of the tray menu, and the names the desktop shows when it
+/// asks about a hotkey.
 static LABELS: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 fn label(action: &str, fallback: &str) -> String {
     LABELS.lock().ok().and_then(|l| l.as_ref()?.get(action).cloned()).unwrap_or_else(|| fallback.to_string())
 }
@@ -52,7 +54,7 @@ static POPOVER_SHOWN: AtomicBool = AtomicBool::new(false);
 
 /// What a toggle's menu line says now: the label's key, and the English for
 /// it until the frontend has read its locale.
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
 fn toggle_line(id: &str, popover: bool, insights: bool, running: bool) -> Option<(&'static str, &'static str)> {
     let (on, off_line, on_line) = match id {
         "togglePopover" => (popover, ("showPopover", "Show Zebu"), ("hidePopover", "Hide Zebu")),
@@ -63,10 +65,10 @@ fn toggle_line(id: &str, popover: bool, insights: bool, running: bool) -> Option
     Some(if on { on_line } else { off_line })
 }
 
-/// Make the toggles in the Linux tray menu say what they will do. A no-op
-/// elsewhere, where there is no menu.
+/// Make the toggles in the tray menu say what they will do. A no-op on
+/// Windows, where there is no menu.
 fn refresh_menu() {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     {
         let popover = POPOVER_SHOWN.load(Ordering::SeqCst);
         let running = TRAY_FRAME.lock().map(|f| f.as_ref().is_some_and(|f| f.running)).unwrap_or(false);
@@ -81,12 +83,23 @@ fn refresh_menu() {
     }
 }
 
+/// A menu line as this platform writes it: a Mac marks the one that opens a
+/// window with an ellipsis.
+#[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
+fn menu_text(id: &str, text: &str) -> String {
+    if cfg!(target_os = "macos") && id == "settings" {
+        format!("{text}…")
+    } else {
+        text.to_string()
+    }
+}
+
 #[tauri::command]
 fn set_labels(labels: HashMap<String, String>) {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     for (id, item) in TRAY_MENU.get().into_iter().flatten() {
         if let Some(text) = labels.get(*id).filter(|_| toggle_line(id, false, false, false).is_none()) {
-            let _ = item.set_text(text);
+            let _ = item.set_text(menu_text(id, text));
         }
     }
     if let Ok(mut l) = LABELS.lock() {
@@ -1030,6 +1043,69 @@ fn fit_insights(app: tauri::AppHandle, height: f64) {
     place_insights(&app, insights_height(height, available));
 }
 
+// ---- settings --------------------------------------------------------------
+//
+// Settings are an ordinary window (board #627): a title bar, a close button,
+// ⌘, to open it. It is built when asked for and gone when closed, so each
+// opening reads what is stored now. src/Settings.vue draws it and sizes it to
+// the tab on show.
+
+const SETTINGS_LABEL: &str = "settings";
+const SETTINGS_WIDTH: f64 = 480.0;
+/// Until the page has measured itself; about the height of the first tab.
+const SETTINGS_HEIGHT: f64 = 330.0;
+
+/// Open Settings, on `tab` when one is named, or bring the open one forward.
+/// The popover and Insights step aside first: they float above every window,
+/// this one included.
+pub(crate) fn open_settings_window(app: &tauri::AppHandle, tab: Option<&str>) {
+    hide_popover_window(app);
+    hide_insights(app);
+    if let Some(window) = app.get_webview_window(SETTINGS_LABEL) {
+        if let Some(tab) = tab {
+            let _ = app.emit_to(SETTINGS_LABEL, "settings-tab", tab);
+        }
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+        return;
+    }
+    let url = match tab {
+        Some(tab) => format!("index.html#settings/{tab}"),
+        None => "index.html#settings".to_string(),
+    };
+    // hidden until the page has sized it (see `fit` in Settings.vue)
+    let built = WebviewWindowBuilder::new(app, SETTINGS_LABEL, WebviewUrl::App(url.into()))
+        .title("Zebu")
+        .inner_size(SETTINGS_WIDTH, SETTINGS_HEIGHT)
+        .resizable(false)
+        .maximizable(false)
+        .minimizable(false)
+        .center()
+        .visible(false)
+        .build();
+    if built.is_err() {
+        return;
+    }
+    // a page that never gets as far as measuring itself is shown as it is
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(1500));
+        if let Some(window) = app.get_webview_window(SETTINGS_LABEL) {
+            if !window.is_visible().unwrap_or(true) {
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }
+    });
+}
+
+/// The gear in the popover's footer, and ⌘, there.
+#[tauri::command]
+fn open_settings(app: tauri::AppHandle, tab: Option<String>) {
+    open_settings_window(&app, tab.as_deref());
+}
+
 /// Quit the app entirely — a menubar app with no dock icon otherwise has no
 /// obvious way out.
 #[tauri::command]
@@ -1665,6 +1741,7 @@ pub fn run() {
             toggle_insights,
             close_insights,
             fit_insights,
+            open_settings,
             set_shortcut,
             shortcut_support,
             update_source,
@@ -1716,7 +1793,9 @@ pub fn run() {
                             ..
                         } => on_pill_click(tray.app_handle(), position, rect),
                         // Secondary click keeps the plain open/close toggle, so
-                        // the popover is reachable with either button.
+                        // the popover is reachable with either button. Not on
+                        // macOS, where it brings up the menu below.
+                        #[cfg(not(target_os = "macos"))]
                         TrayIconEvent::Click {
                             button: MouseButton::Right,
                             button_state: MouseButtonState::Up,
@@ -1731,34 +1810,53 @@ pub fn run() {
             // did nothing, which is the bug this fixes. A menu is the only
             // interaction the AppIndicator protocol offers there, so it also
             // carries the live status line the (also unsupported) tooltip can't.
-            #[cfg(target_os = "linux")]
+            // macOS has the click, and the menu as well: a right-click on a menu
+            // bar item is where a Mac looks for Settings and Quit (board #627).
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
             {
                 // in English until the frontend has read its locale (`set_labels`)
-                let line = |id: &'static str, text: &str| MenuItem::with_id(app, id, text, id != "status", None::<&str>).map(|item| (id, item));
-                let lines = vec![
-                    line("status", "Zebu")?,
-                    line("toggleTimer", "Start the timer")?,
-                    line("newTimer", "Start a new timer")?,
-                    line("togglePopover", "Show Zebu")?,
-                    line("toggleInsights", "Show Insights")?,
-                    line("quit", "Quit Zebu")?,
+                let line = |id: &'static str, text: &str, key: Option<&str>| {
+                    let key = key.filter(|_| cfg!(target_os = "macos"));
+                    MenuItem::with_id(app, id, menu_text(id, text), id != "status", key).map(|item| (id, item))
+                };
+                let wanted: &[(&'static str, &str, Option<&str>)] = &[
+                    #[cfg(target_os = "linux")]
+                    ("status", "Zebu", None),
+                    ("toggleTimer", "Start the timer", None),
+                    ("newTimer", "Start a new timer", None),
+                    #[cfg(target_os = "linux")]
+                    ("togglePopover", "Show Zebu", None),
+                    ("dashboard", "Open dashboard", None),
+                    ("toggleInsights", "Show Insights", None),
+                    ("settings", "Settings", Some("Cmd+,")),
+                    ("quit", "Quit Zebu", Some("Cmd+Q")),
                 ];
+                let lines = wanted.iter().map(|(id, text, key)| line(id, text, *key)).collect::<Result<Vec<_>, _>>()?;
                 let menu = Menu::new(app)?;
-                for (id, item) in &lines {
-                    if *id == "toggleTimer" || *id == "quit" {
+                for (at, (id, item)) in lines.iter().enumerate() {
+                    if at > 0 && matches!(*id, "toggleTimer" | "dashboard" | "quit") {
                         menu.append(&PredefinedMenuItem::separator(app)?)?;
                     }
                     menu.append(item)?;
                 }
                 let _ = TRAY_MENU.set(lines);
-                tray_builder = tray_builder.menu(&menu).on_menu_event(|app, event| match event.id().as_ref() {
-                    "quit" => app.exit(0),
-                    id => {
-                        if let Some(action) = ShortcutAction::parse(id) {
-                            action.perform(app);
+                tray_builder = tray_builder
+                    .menu(&menu)
+                    // on macOS the left click is the pill's two controls
+                    .show_menu_on_left_click(cfg!(target_os = "linux"))
+                    .on_menu_event(|app, event| match event.id().as_ref() {
+                        "quit" => app.exit(0),
+                        "settings" => open_settings_window(app, None),
+                        // the popover knows which workspace that is
+                        "dashboard" => {
+                            let _ = app.emit_to("main", "open-dashboard", ());
                         }
-                    }
-                });
+                        id => {
+                            if let Some(action) = ShortcutAction::parse(id) {
+                                action.perform(app);
+                            }
+                        }
+                    });
             }
 
             let tray = tray_builder.build(app)?;
@@ -1970,6 +2068,13 @@ mod popover_place_tests {
         // a second display to the left of the main one, no panel at all
         let full = ScreenRect { x: 1280.0, y: 0.0, width: 1920.0, height: 1080.0 };
         assert_eq!(popover_position(panel_end(full, full), POPOVER, full), (3200.0 - 475.0, 0.0));
+    }
+
+    #[test]
+    fn only_the_line_that_opens_a_window_is_marked_and_only_on_a_mac() {
+        use super::menu_text;
+        assert_eq!(menu_text("quit", "Quit Zebu"), "Quit Zebu");
+        assert_eq!(menu_text("settings", "Settings"), if cfg!(target_os = "macos") { "Settings…" } else { "Settings" });
     }
 
     #[test]
