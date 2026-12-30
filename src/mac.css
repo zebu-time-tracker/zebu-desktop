@@ -67,15 +67,10 @@ html[data-platform='mac'][data-window='settings'] .bar-title {
 }
 
 /* ==== controls (board #631) ==================================================
-   The popover had the system's font but a web page's controls: fields and
-   buttons twice the height of a Mac's, bars of colour for buttons, green for
-   whatever was selected. Sizes here are AppKit's (a 28px large control, 6px
-   corners). The colour is still Zebu's: green marks what is selected, hovered
-   and focused, as it does on every other platform. */
-html[data-platform='mac'] {
-    --mac-hover: color-mix(in srgb, var(--text) 8%, transparent);
-    --mac-push-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.12);
-}
+   The popover keeps the shared design's controls: its field and button sizes,
+   the sheet that rises from the bottom, the Stop and Resume bars. What is
+   Mac-only here is small: the focus ring, one mark for the day on show, and
+   type no smaller than 11px. */
 /* A focused field has the system's ring, in Zebu's green: the popover is the
    product, and its green is what makes it Zebu's. Settings is a system
    window, and takes the accent colour the person chose for their Mac. */
@@ -86,80 +81,12 @@ html[data-platform='mac'] .picker-button:focus {
     border-color: var(--accent);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
 }
-@[data-window='settings'] input:focus,
-@[data-window='settings'] select:focus,
-@[data-window='settings'] textarea:focus,
-@[data-window='settings'] .picker-button:focus {
+html[data-platform='mac'][data-window='settings'] input:focus,
+html[data-platform='mac'][data-window='settings'] select:focus,
+html[data-platform='mac'][data-window='settings'] textarea:focus,
+html[data-platform='mac'][data-window='settings'] .picker-button:focus {
     border-color: AccentColor;
     box-shadow: 0 0 0 3px color-mix(in srgb, AccentColor 35%, transparent);
-}
-
-/* ---- push buttons ---- */
-html[data-platform='mac'] .btn-primary,
-html[data-platform='mac'] .btn-outline {
-    height: 28px;
-    min-width: 76px;
-    padding: 0 14px;
-    border-radius: 6px;
-    font-weight: 500;
-}
-html[data-platform='mac'] .btn-outline {
-    background: var(--bg-raised);
-    box-shadow: var(--mac-push-shadow);
-}
-html[data-platform='mac'] .btn-outline:hover {
-    border-color: var(--border);
-    color: var(--text);
-    background: color-mix(in srgb, var(--text) 5%, var(--bg-raised));
-}
-
-/* ---- sheets: they come down from the top edge of the popover ---- */
-html[data-platform='mac'] .sheet-overlay {
-    align-items: flex-start;
-    padding: 0 14px 14px;
-    background: rgba(0, 0, 0, 0.22);
-}
-html[data-platform='mac'] .sheet {
-    border-top: none;
-    border-radius: 0 0 12px 12px;
-    padding: 14px 16px;
-    gap: 8px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
-}
-
-/* ---- the entry sheet's fields ---- */
-html[data-platform='mac'] .entry-fields .picker > .picker-button,
-html[data-platform='mac'] .entry-fields .picker > input,
-html[data-platform='mac'] .entry-fields .sheet-row > input {
-    height: auto;
-    min-height: 28px;
-    padding: 4px 8px;
-    border-radius: 6px;
-}
-html[data-platform='mac'] .entry-fields .picker > .picker-button {
-    padding-right: 26px;
-    background-position: right 8px center;
-}
-/* the project is two lines, name over client, open or closed: the field does not jump when it opens */
-html[data-platform='mac'] .entry-fields .project-field > .picker-button,
-html[data-platform='mac'] .entry-fields .project-field > input {
-    min-height: 42px;
-}
-html[data-platform='mac'] .entry-fields .sheet-date-field .sheet-date {
-    height: 28px;
-    font-size: 13px;
-}
-html[data-platform='mac'] .entry-fields .sheet-notes {
-    padding: 5px 8px;
-    border-radius: 6px;
-    min-height: 48px;
-}
-html[data-platform='mac'] .entry-fields .sheet-actions > .btn-primary,
-html[data-platform='mac'] .entry-fields .sheet-actions > .btn-outline {
-    height: 28px;
-}
-html[data-platform='mac'] .picker-list {
-    border-radius: 8px;
 }
 
 /* ---- week strip: one mark for the day on show, the green disc, not a disc and a rule ---- */
@@ -171,44 +98,6 @@ html[data-platform='mac'] .week-nav {
     padding: 0 10px;
 }
 
-/* ---- the timer card: buttons, not bars ---- */
-html[data-platform='mac'] .last-timer-actions {
-    justify-content: flex-end;
-    gap: 8px;
-    padding: 0 12px 10px;
-    border-top: none;
-}
-html[data-platform='mac'] .last-timer-actions button {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    flex: none;
-    min-height: 0;
-    height: 26px;
-    padding: 0 12px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    background: var(--bg-raised);
-    box-shadow: var(--mac-push-shadow);
-    font-weight: 500;
-}
-html[data-platform='mac'] .last-timer-actions button:hover,
-html[data-platform='mac'] .last-timer.is-running .last-timer-actions button:hover {
-    background: color-mix(in srgb, var(--text) 5%, var(--bg-raised));
-}
-/* the likelier one is green and, as the default button is on a Mac, rightmost */
-html[data-platform='mac'] .last-timer-actions .last-timer-main {
-    order: 2;
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff;
-}
-html[data-platform='mac'] .last-timer-actions .last-timer-main:hover {
-    background: var(--header-from);
-}
-html[data-platform='mac'] .last-timer-head {
-    text-align: left;
-}
 html[data-platform='mac'] .running-elsewhere-time {
     font-family: inherit;
 }
@@ -232,64 +121,6 @@ html[data-platform='mac'] .preset-icon {
     opacity: 0.75;
 }
 
-/* ---- footer ---- */
-html[data-platform='mac'] .footer button.new-timer {
-    gap: 5px;
-    height: 24px;
-    padding: 0 10px;
-    border-radius: 6px;
-    background: var(--bg-raised);
-    box-shadow: var(--mac-push-shadow);
-}
-html[data-platform='mac'] .footer button.new-timer:hover {
-    background: color-mix(in srgb, var(--text) 5%, var(--bg-raised));
-}
-
-/* ---- sign-in: a button the size of its word, under the field ---- */
-html[data-platform='mac'] .connect {
-    gap: 8px;
-    padding: 18px 28px;
-}
-html[data-platform='mac'] .connect .btn-primary {
-    flex: none;
-    width: auto;
-    min-width: 120px;
-}
-
-/* ---- insights ---- */
-
-/* ---- the idle prompt: a panel with a column of buttons, as an alert with four answers is ---- */
-html[data-platform='mac'] .idle {
-    border-color: var(--border);
-    border-radius: 10px;
-}
-html[data-platform='mac'] .idle-pointer {
-    border-color: var(--border);
-}
-html[data-platform='mac'] .idle-choice {
-    height: 28px;
-    padding: 0 12px;
-    border-radius: 6px;
-    background: var(--bg-raised);
-    box-shadow: var(--mac-push-shadow);
-}
-html[data-platform='mac'] .idle-choice.primary {
-    background: var(--accent);
-    border-color: var(--accent);
-    font-weight: 500;
-}
-html[data-platform='mac'] .idle-choice.quiet {
-    border-color: transparent;
-    background: transparent;
-    box-shadow: none;
-}
-
-/* The sheet is now shorter than a project list is long: the list hangs over
-   the sheet's edge, as a menu does, instead of being cut off inside it. */
-html[data-platform='mac'] .entry-fields {
-    max-height: none;
-    overflow: visible;
-}
 /* what cannot be undone is red */
 html[data-platform='mac'] .link.danger {
     color: var(--danger);
