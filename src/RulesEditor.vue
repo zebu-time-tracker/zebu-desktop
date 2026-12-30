@@ -39,7 +39,8 @@ const ruleProjects = computed(() =>
 const rows = computed(() =>
     orderRules(filterRules(narrowRules(props.rules, { app: onlyApp.value, project: onlyProject.value }), query.value, projectName), sort.value, projectName),
 );
-const picked = computed(() => props.rules.filter((r) => selected.value.has(idOf(r))));
+/** What Assign and Remove act on, and what the count says: the ticked rows on show. A tick a filter has hidden is kept, but nothing is done to a row nobody can see. */
+const picked = computed(() => rows.value.filter((r) => selected.value.has(idOf(r))));
 const allShown = computed(() => rows.value.length > 0 && rows.value.every((r) => selected.value.has(idOf(r))));
 
 // a rule that has gone (removed here, or by the Insights window) is not still selected
