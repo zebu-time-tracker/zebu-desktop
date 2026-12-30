@@ -217,6 +217,11 @@
         "edit": "Bewerken",
         "logged": "Vastgelegd",
         "rules": "Regels",
-        "removeRule": "Verwijderen"
+        "removeRule": "Verwijderen",
+        "editRules": "Regels bewerken…",
+        "searchRules": "Regels zoeken…",
+        "rulePlace": "Site of app",
+        "ruleProject": "Project",
+        "selected": "{count} geselecteerd"
     }
 }

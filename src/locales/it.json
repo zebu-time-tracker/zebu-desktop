@@ -217,6 +217,11 @@
         "edit": "Modifica",
         "logged": "Registrato",
         "rules": "Regole",
-        "removeRule": "Rimuovi"
+        "removeRule": "Rimuovi",
+        "editRules": "Modifica regole…",
+        "searchRules": "Cerca regole…",
+        "rulePlace": "Sito o app",
+        "ruleProject": "Progetto",
+        "selected": "{count} selezionate"
     }
 }

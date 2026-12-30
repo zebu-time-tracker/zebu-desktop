@@ -14,12 +14,12 @@ import { getCurrentWindow, LogicalSize } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import ProjectPicker from './ProjectPicker.vue';
+import RulesEditor from './RulesEditor.vue';
 import { api, auth, CENTRAL_URL, toDateString, type ProjectOption } from './api';
 import { isApplePlatform } from './entryForm';
 import { contentHeight } from './fitWindow';
 import { focusAccessNote, type FocusAccess } from './focusAccess';
-import { loadRules, putRule, removeRule, RULES_KEY, rulesFor, sortedRules, storeRules, type FocusRule } from './focusRules';
+import { loadRules, putRules, removeRules, RULES_KEY, rulesFor, sortedRules, storeRules, type FocusRule } from './focusRules';
 import { intlLocale, LOCALE_NAMES, SUPPORTED_LOCALES } from './i18n';
 import { shortcutLabels, useShortcutRows } from './shortcutRows';
 import { accelerator, formatAccelerator, SHORTCUT_ACTIONS, shortcutCommand, superKeyName, type ShortcutAction } from './shortcuts';
@@ -89,8 +89,11 @@ const fit = async () => {
     }
 };
 
+/** The rules editor, shown in place of the Focus pane the way a sheet would cover it. */
+const rulesOpen = ref(false);
+
 // As in any Mac settings window, the title is the pane on show.
-const title = computed(() => t(TAB_LABELS[tab.value]));
+const title = computed(() => (tab.value === 'focus' && rulesOpen.value ? t('focus.rules') : t(TAB_LABELS[tab.value])));
 watch(
     title,
     (now) => {
@@ -186,10 +189,12 @@ const saveFocusRules = (next: FocusRule[]) => {
     focusRules.value = next;
     storeRules(next);
 };
-const changeFocusRule = (rule: FocusRule, projectId: string) => {
-    if (projectId) saveFocusRules(putRule(loadRules(), { ...rule, project_id: projectId }));
-};
-const dropFocusRule = (rule: FocusRule) => saveFocusRules(removeRule(loadRules(), rule));
+const assignFocusRules = (rules: FocusRule[], projectId: string) => saveFocusRules(putRules(loadRules(), rules, projectId, auth.workspace));
+const dropFocusRules = (rules: FocusRule[]) => saveFocusRules(removeRules(loadRules(), rules));
+// nothing left to edit: back to the pane
+watch(focusRuleRows, (rows) => {
+    if (!rows.length) rulesOpen.value = false;
+});
 const onStored = (e: StorageEvent) => {
     if (e.key === null || e.key === RULES_KEY) focusRules.value = loadRules();
 };
@@ -214,10 +219,13 @@ const shortcutSupport = ref<{ supported: boolean; command: string }>({ supported
 const shortcutText = (accel: string): string => formatAccelerator(accel, appleKeys ? undefined : { ctrl: t('form.ctrlKey'), super: superKeyName(platformName) });
 
 // leaving the tab the recorder is on abandons a recording rather than leaving it swallowing every keypress
-watch(tab, () => (recording.value = null));
+watch(tab, () => {
+    recording.value = null;
+    rulesOpen.value = false;
+});
 
 // every height the window can have: the tab, what a tab grows by, the language
-watch([tab, focusRules, focusAsk, focusSupported, shortcutSupport, shortcutTaken, shortcutRefused, me, updateStatus, intlLocale], fit, { flush: 'post' });
+watch([tab, rulesOpen, focusRules, focusAsk, focusSupported, shortcutSupport, shortcutTaken, shortcutRefused, me, updateStatus, intlLocale], fit, { flush: 'post' });
 
 const onKeydown = (e: KeyboardEvent) => {
     const action = recording.value;
@@ -238,6 +246,10 @@ const onKeydown = (e: KeyboardEvent) => {
     if (command && e.key.toLowerCase() === 'q') {
         e.preventDefault();
         invoke('quit').catch(() => {});
+    } else if (e.key === 'Escape' && rulesOpen.value) {
+        // the editor is a sheet over the pane: Escape puts it away, not the window
+        e.preventDefault();
+        rulesOpen.value = false;
     } else if (e.key === 'Escape' || (command && e.key.toLowerCase() === 'w')) {
         e.preventDefault();
         close();
@@ -382,6 +394,17 @@ onUnmounted(() => {
         </div>
 
         <!-- focus tracking (board #401): opt-in, local only; Rust samples, the Insights window shows it -->
+        <RulesEditor
+            v-else-if="tab === 'focus' && rulesOpen"
+            id="settings-panel-focus"
+            role="tabpanel"
+            aria-labelledby="settings-tab-focus"
+            :rules="focusRuleRows"
+            :projects="projects"
+            @assign="assignFocusRules"
+            @remove="dropFocusRules"
+            @close="rulesOpen = false"
+        />
         <div v-else-if="tab === 'focus'" id="settings-panel-focus" class="pane form" role="tabpanel" aria-labelledby="settings-tab-focus">
             <!-- the pane is one feature, so it opens with that feature's switch: on or off, and what follows is how -->
             <div class="form-wide master">
@@ -407,34 +430,12 @@ onUnmounted(() => {
             <div class="form-control">
                 <textarea id="pref-focus-exclude" v-model="prefs.focusExclude" rows="4" class="exclude" spellcheck="false"></textarea>
             </div>
-            <template v-if="focusRuleRows.length">
-                <!-- a place, a project and a remove button need the window's whole width -->
-                <div class="form-wide rules">
-                    <span class="muted">{{ t('focus.rules') }}</span>
-                    <!-- rules accumulate, one per site or app ever assigned: past a few the list scrolls inside the pane -->
-                    <div class="rule-list">
-                        <div v-for="rule in focusRuleRows" :key="`${rule.app}\n${rule.key}`" class="focus-rule">
-                            <span class="focus-rule-place" :title="rule.key ? `${rule.key} (${rule.app})` : rule.app">
-                                {{ rule.key || rule.app }}<span v-if="rule.key" class="focus-rule-app">{{ rule.app }}</span>
-                            </span>
-                            <ProjectPicker
-                                class="focus-rule-project"
-                                :model-value="rule.project_id"
-                                :projects="projects"
-                                :placeholder="t('form.addProject')"
-                                :search-placeholder="t('form.searchProject')"
-                                :empty="t('form.noProjects')"
-                                :no-client="t('form.noClient')"
-                                create-label=""
-                                @update:model-value="changeFocusRule(rule, $event)"
-                            />
-                            <button class="focus-rule-remove" :title="t('focus.removeRule')" :aria-label="t('focus.removeRule')" @click="dropFocusRule(rule)">×</button>
-                        </div>
-                    </div>
-                </div>
-            </template>
             <!-- about what has been recorded, not how to record: at the pane's foot, where a window keeps what cannot be undone -->
             <div class="form-wide foot">
+                <!-- the rules are a list of their own, however long it has grown: the count says how long -->
+                <button class="push" :disabled="!focusRuleRows.length" @click="rulesOpen = true">
+                    {{ t('focus.editRules') }}<span class="count">{{ focusRuleRows.length }}</span>
+                </button>
                 <button class="push" :class="{ danger: focusDelete === 'confirm' }" :disabled="focusDelete === 'done'" @click="deleteFocusHistory">
                     {{ focusDelete === 'confirm' ? t('focus.deleteConfirm') : focusDelete === 'done' ? t('focus.deleted') : t('focus.delete') }}
                 </button>
@@ -719,36 +720,21 @@ html[data-window='settings'] body {
     opacity: 0.5;
     cursor: default;
 }
-.rule-list {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    /* six rows and the top of a seventh, which says there are more */
-    max-height: 186px;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    margin-right: -6px;
-    padding-right: 6px;
-}
-/* an open project list needs the room the cap takes away */
-.rule-list:has(.picker-list) {
-    max-height: 320px;
-}
 .foot {
     display: flex;
-    justify-content: flex-end;
+    justify-content: space-between;
     margin-top: 6px;
     padding-top: 12px;
     border-top: 1px solid var(--border);
 }
-.rules {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    text-align: left;
-    margin-top: 4px;
-    padding-top: 12px;
-    border-top: 1px solid var(--border);
+.count {
+    margin-left: 7px;
+    padding: 0 6px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--text) 10%, transparent);
+    color: var(--muted);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
 }
 
 .account {

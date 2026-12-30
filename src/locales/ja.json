@@ -217,6 +217,11 @@
         "edit": "編集",
         "logged": "記録済み",
         "rules": "ルール",
-        "removeRule": "削除"
+        "removeRule": "削除",
+        "editRules": "ルールを編集…",
+        "searchRules": "ルールを検索…",
+        "rulePlace": "サイトまたはアプリ",
+        "ruleProject": "プロジェクト",
+        "selected": "{count}件を選択中"
     }
 }

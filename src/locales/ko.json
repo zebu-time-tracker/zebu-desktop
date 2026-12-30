@@ -217,6 +217,11 @@
         "edit": "편집",
         "logged": "기록됨",
         "rules": "규칙",
-        "removeRule": "제거"
+        "removeRule": "제거",
+        "editRules": "규칙 편집…",
+        "searchRules": "규칙 검색…",
+        "rulePlace": "사이트 또는 앱",
+        "ruleProject": "프로젝트",
+        "selected": "{count}개 선택됨"
     }
 }

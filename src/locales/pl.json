@@ -217,6 +217,11 @@
         "edit": "Edytuj",
         "logged": "Dodano",
         "rules": "Reguły",
-        "removeRule": "Usuń"
+        "removeRule": "Usuń",
+        "editRules": "Edytuj reguły…",
+        "searchRules": "Szukaj reguł…",
+        "rulePlace": "Witryna lub aplikacja",
+        "ruleProject": "Projekt",
+        "selected": "Zaznaczono: {count}"
     }
 }

@@ -217,6 +217,11 @@
         "edit": "编辑",
         "logged": "已记录",
         "rules": "规则",
-        "removeRule": "移除"
+        "removeRule": "移除",
+        "editRules": "编辑规则…",
+        "searchRules": "搜索规则…",
+        "rulePlace": "网站或应用",
+        "ruleProject": "项目",
+        "selected": "已选择 {count} 项"
     }
 }

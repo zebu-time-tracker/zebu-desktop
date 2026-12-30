@@ -36,65 +36,6 @@
     text-align: center;
     font-size: 12px;
 }
-.focus-rule {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 11px;
-}
-.focus-rule-place {
-    flex: 1 1 0;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.focus-rule-app {
-    margin-left: 5px;
-    color: var(--muted);
-}
-.focus-rule-project {
-    flex: 0 0 48%;
-    width: 48%;
-}
-.focus-rule-project .picker-button,
-.focus-rule-project input {
-    font-size: 11px;
-    padding-top: 3px;
-    padding-bottom: 3px;
-}
-/* the row is narrow: the button names the project, the list has the rest */
-.focus-rule-project .picker-button .picker-code,
-.focus-rule-project .picker-button .picker-client {
-    display: none;
-}
-/* The popout scrolls, so a floating list would be cut at its edge: open, the
-   picker takes a line of its own and its list pushes the rows below down. */
-.focus-rule:has(.picker-list) {
-    flex-wrap: wrap;
-}
-.focus-rule:has(.picker-list) .focus-rule-project {
-    order: 3;
-    flex-basis: 100%;
-    width: 100%;
-}
-.focus-rule-project .picker-list {
-    position: static;
-    margin-top: 4px;
-    box-shadow: none;
-}
-.focus-rule-remove {
-    flex: none;
-    color: var(--muted);
-    font-size: 15px;
-    line-height: 1;
-    padding: 0 4px;
-    border-radius: 5px;
-}
-.focus-rule-remove:hover {
-    color: var(--danger);
-}
-
 /* ---- keyboard shortcuts (settings) ---- */
 /* Tighter than the other panel: these are five rows of one kind, and the 8px
    the preferences use between unlike rows only makes the list longer. The tab

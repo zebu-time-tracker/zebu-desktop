@@ -56,3 +56,31 @@ test('settings list rules by app, the app-wide rule first', () => {
         ['Code/zebu', 'Safari/', 'Safari/GitHub'],
     );
 });
+
+test('the rules editor filters by every word, across place, app and project', async () => {
+    const { filterRules } = await import('../src/focusRules.ts');
+    const rules = [
+        { app: 'Safari', key: 'github.com', project_id: 'p1', workspace: 'w' },
+        { app: 'Figma', key: '', project_id: 'p2', workspace: 'w' },
+    ];
+    const name = (id: string) => (id === 'p1' ? 'Waffle Site' : 'Pancake App');
+    assert.equal(filterRules(rules, '', name).length, 2);
+    assert.deepEqual(filterRules(rules, 'safari waffle', name).map((r) => r.key), ['github.com']);
+    assert.deepEqual(filterRules(rules, 'PANCAKE', name).map((r) => r.app), ['Figma']);
+    assert.equal(filterRules(rules, 'safari pancake', name).length, 0);
+});
+
+test('the rules editor sorts by place or by project, either way round', async () => {
+    const { orderRules, removeRules } = await import('../src/focusRules.ts');
+    const rules = [
+        { app: 'Safari', key: 'zoom.us', project_id: 'p1', workspace: 'w' },
+        { app: 'Figma', key: '', project_id: 'p2', workspace: 'w' },
+        { app: 'Safari', key: 'airtable.com', project_id: 'p2', workspace: 'w' },
+    ];
+    const name = (id: string) => (id === 'p1' ? 'Alpha' : 'Beta');
+    const places = (list: typeof rules) => list.map((r) => r.key || r.app);
+    assert.deepEqual(places(orderRules(rules, { by: 'place', desc: false }, name)), ['airtable.com', 'Figma', 'zoom.us']);
+    assert.deepEqual(places(orderRules(rules, { by: 'place', desc: true }, name)), ['zoom.us', 'Figma', 'airtable.com']);
+    assert.deepEqual(places(orderRules(rules, { by: 'project', desc: false }, name)), ['zoom.us', 'airtable.com', 'Figma']);
+    assert.deepEqual(places(removeRules(rules, [rules[0], rules[2]])), ['Figma']);
+});
