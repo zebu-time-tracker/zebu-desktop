@@ -1799,7 +1799,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                         autocorrect="off"
                         autocomplete="off"
                         spellcheck="false"
-                        placeholder="studio"
+                        placeholder="nord-studio"
                         @keyup.enter="connect"
                     />
                     <!-- the fixed part of the address; hidden once someone pastes a full one -->

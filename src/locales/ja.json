@@ -14,7 +14,7 @@
         "denied": "ブラウザでアクセスが拒否されました。",
         "expired": "リクエストの期限が切れました。もう一度お試しください。",
         "workspace": "ワークスペース",
-        "workspaceHint": "ワークスペース名 (例: studio)、そのアドレス (studio.zebu.work)、または完全な URL を入力します。",
+        "workspaceHint": "ワークスペース名 (例: nord-studio)",
         "invalidWorkspace": "有効なワークスペースのアドレスではありません。",
         "notAWorkspace": "それは Zebu のメインサイトです。ワークスペース名を入力してください。",
         "insecureWorkspace": "ワークスペースのアドレスは https を使用する必要があります。",

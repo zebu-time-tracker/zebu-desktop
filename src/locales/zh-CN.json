@@ -14,7 +14,7 @@
         "denied": "浏览器中拒绝了访问。",
         "expired": "请求已过期，请重试。",
         "workspace": "工作区",
-        "workspaceHint": "输入你的工作区名称（如 studio）、其地址（studio.zebu.work）或完整 URL。",
+        "workspaceHint": "你的工作区名称（如 nord-studio）",
         "invalidWorkspace": "这不是有效的工作区地址。",
         "notAWorkspace": "那是 Zebu 主站。请输入你的工作区名称。",
         "insecureWorkspace": "工作区地址必须使用 https。",
