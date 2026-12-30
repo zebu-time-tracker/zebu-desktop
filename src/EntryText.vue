@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import type { ProjectStats } from './api';
 import { budgetLevel, formatHours } from './entryStats';
 import { vFullText } from './fullText';
+import Icon from './Icon.vue';
 import { intlLocale } from './i18n';
 
 // What an entry is about: [code] project, client, task — notes, totals. The
@@ -44,9 +45,14 @@ const { t } = useI18n();
         <span v-if="client" class="entry-client">{{ client }}</span>
         <span v-full-text="[task, notes].filter(Boolean).join(' — ')" class="entry-sub clamp2">{{ [task, notes].filter(Boolean).join(' — ') || '&nbsp;' }}</span>
         <span v-if="stats" class="entry-stats">
-            <span class="entry-stats-dim">{{ t('entry.uninvoiced') }}: {{ formatHours(stats.uninvoiced_minutes, intlLocale, t('units.hour')) }}</span>
+            <!-- a symbol and a number each; the words are in the tooltip -->
+            <span class="entry-stat" :title="`${t('entry.uninvoiced')}: ${formatHours(stats.uninvoiced_minutes, intlLocale, t('units.hour'))}`">
+                <Icon name="invoice" :size="11" />{{ formatHours(stats.uninvoiced_minutes, intlLocale, t('units.hour')) }}
+            </span>
             <!-- only projects with a budget get a budget part -->
-            <span v-if="stats.budget_pct !== null" class="budget-pill" :class="budgetLevel(stats.budget_pct)">{{ t('entry.budget') }}: {{ stats.budget_pct }}%</span>
+            <span v-if="stats.budget_pct !== null" class="entry-stat budget" :class="budgetLevel(stats.budget_pct)" :title="`${t('entry.budget')}: ${stats.budget_pct}%`">
+                <span class="budget-bar"><span class="budget-fill" :style="{ width: `${Math.min(100, Math.max(0, stats.budget_pct))}%` }"></span></span>{{ stats.budget_pct }}%
+            </span>
         </span>
     </div>
 </template>
@@ -100,41 +106,58 @@ const { t } = useI18n();
     text-decoration: underline;
 }
 .entry-stats {
+    display: flex;
+    align-items: center;
+    gap: 12px;
     color: var(--muted);
     font-size: 10px;
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
     overflow: hidden;
-    text-overflow: ellipsis;
     margin-top: 4px;
 }
-.budget-pill {
-    display: inline-block;
-}
-/* the budget follows the uninvoiced hours: set apart by space, not by a separator character */
-.entry-stats-dim + .budget-pill {
-    margin-left: 8px;
-}
-.entry-stats-dim {
-    opacity: 0.55;
+/* quiet until the row is pointed at: the list is about the work, not its totals */
+.entry-stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    opacity: 0.5;
     transition: opacity 0.15s ease;
 }
-.entry:hover .entry-stats-dim {
+.entry:hover .entry-stat,
+.last-timer:hover .entry-stat {
     opacity: 1;
 }
-.budget-pill.ok {
-    color: inherit; /* below 60%: nothing to call out */
+.budget-bar {
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: color-mix(in srgb, currentColor 22%, transparent);
+    overflow: hidden;
 }
-.budget-pill.warn {
+.budget-fill {
+    display: block;
+    height: 100%;
+    border-radius: 2px;
+    background: currentColor;
+}
+/* a budget that is running out is never quiet */
+.entry-stat.budget.warn {
     color: #d97706; /* amber: from 60% of the budget */
+    opacity: 1;
 }
-.budget-pill.alarm {
+.entry-stat.budget.alarm {
     color: var(--danger); /* from 80% */
+    opacity: 1;
 }
 /* "open in browser" at the end of the project name (board #445) */
 .entry-open {
     display: inline-flex;
     align-items: center;
-    vertical-align: -1px;
+    /* the line is set on the baseline, where a drawing stands on its bottom
+       edge: this brings its middle down to the middle of the capitals */
+    position: relative;
+    top: 2px;
     margin-left: 4px;
     padding: 1px;
     color: var(--muted);

@@ -211,10 +211,16 @@ textarea:focus {
 .entry-fields .sheet-row > input { min-width: 0; }
 .entry-fields .picker > .picker-button,
 .entry-fields .picker > input,
-.entry-fields .sheet-row > input,
+.entry-fields .sheet-row > input {
+    height: 52px;
+    box-sizing: border-box;
+    flex-shrink: 0;
+}
+/* the buttons are shorter than the fields, level with Stop and Resume */
 .entry-fields .sheet-actions > .btn-primary,
 .entry-fields .sheet-actions > .btn-outline {
-    height: 52px;
+    height: 34px;
+    padding-block: 0;
     box-sizing: border-box;
     flex-shrink: 0;
 }

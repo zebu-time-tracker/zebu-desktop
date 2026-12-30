@@ -2496,11 +2496,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 .last-timer.asking .last-timer-time {
     color: var(--warn-text);
 }
-.last-timer.is-running .last-timer-actions {
-    border-top-color: rgba(22, 163, 74, 0.4);
+.last-timer.is-running .last-timer-actions button {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
 }
 .last-timer.is-running .last-timer-actions button:hover {
-    background: rgba(22, 163, 74, 0.3);
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 8%, var(--bg-raised));
 }
 .last-timer-head {
     padding: 8px 12px 0;
@@ -2525,22 +2526,37 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     font-weight: 600;
     font-variant-numeric: tabular-nums;
 }
+/* buttons, each with its own edge and shadow: a strip across the foot of the
+   card read as part of the card, not as something to press */
 .last-timer-actions {
     display: flex;
-    border-top: 1px solid var(--border);
+    gap: 8px;
+    padding: 0 10px 10px;
 }
 .last-timer-actions button {
     flex: 1;
-    min-height: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 34px;
     padding: 6px 12px;
-    text-align: center;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg-raised);
+    box-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.08);
     font-weight: 600;
 }
 .last-timer-actions button:hover {
-    background: var(--accent-soft);
+    background: color-mix(in srgb, var(--accent) 8%, var(--bg-raised));
+}
+.last-timer-actions button:active {
+    box-shadow: none;
+    transform: translateY(0.5px);
 }
 .last-timer-actions .last-timer-main {
     background: var(--accent);
+    border-color: var(--accent);
     color: #fff;
 }
 .last-timer-actions .last-timer-main:hover {
@@ -2551,7 +2567,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 }
 .last-timer-actions button:focus-visible {
     outline: 2px solid var(--text);
-    outline-offset: -4px;
+    outline-offset: 2px;
 }
 .sheet-close {
     display: flex;
@@ -2991,26 +3007,36 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 }
 .sheet-actions .btn-primary,
 .sheet-actions .btn-outline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     width: auto;
 }
 /* a shortcut inside its button (board #398): a soft filled pill, no outline
    (board #501, #511), tinted from the button's own text colour */
 /* one keycap per key, side by side (board #517) */
+/* the button centres them, and each cap centres its own glyph: a nudge by
+   eye sat differently beside every label */
 .kbd-keys {
     display: inline-flex;
+    align-items: center;
     gap: 2px;
     margin-left: 6px;
-    vertical-align: 1px;
 }
 .kbd-hint {
-    padding: 0 5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 17px;
+    height: 16px;
+    padding: 0 4px;
     border-radius: 4px;
     background: color-mix(in srgb, currentColor 16%, transparent);
     font: inherit;
     font-size: 10px;
     font-weight: 500;
-    line-height: 16px;
-    vertical-align: 1px;
+    line-height: 1;
     white-space: nowrap;
 }
 .sheet-error {
