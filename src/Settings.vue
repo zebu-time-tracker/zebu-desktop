@@ -368,7 +368,7 @@ onUnmounted(() => {
         </div>
 
         <!-- system-wide hotkeys; Rust registers them (src-tauri: set_shortcut) -->
-        <div v-else-if="tab === 'shortcuts'" id="settings-panel-shortcuts" class="pane form" role="tabpanel" aria-labelledby="settings-tab-shortcuts">
+        <div v-else-if="tab === 'shortcuts'" id="settings-panel-shortcuts" class="pane form hug" role="tabpanel" aria-labelledby="settings-tab-shortcuts">
             <template v-if="!shortcutSupport.supported">
                 <template v-for="action in SHORTCUT_ACTIONS" :key="action">
                     <span class="form-label">{{ t(shortcutLabels[action]) }}</span>
@@ -559,6 +559,12 @@ html[data-window='settings'] body {
     grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
     align-items: center;
     gap: 9px 10px;
+}
+/* Long labels beside narrow controls: columns as wide as what is in them, and the pair centred in the pane.
+   With the shared 38% split the recorders stopped well short of the right edge and the pane read left-heavy. */
+.form.hug {
+    grid-template-columns: auto auto;
+    justify-content: center;
 }
 .form-label {
     grid-column: 1;
