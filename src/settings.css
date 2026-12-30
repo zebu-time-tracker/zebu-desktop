@@ -1,77 +1,10 @@
-/* The settings window's panel (src/Settings.vue), and the pieces of it the
-   popover's first-run card borrows: the shortcut rows and their recorders.
-   Global rather than scoped, because two components draw from it. */
-.settings-head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
-}
-.settings-user {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    padding: 2px 2px 0;
-}
-.settings-dashboard {
-    flex: none;
-    margin-left: auto;
-    padding-top: 3px;
-    font-size: 12px;
-}
-.settings-user .muted {
-    font-size: 11px;
-}
+/* What the Settings window (src/Settings.vue) and the popover's first-run
+   card both draw: the shortcut rows and their recorders, and the Focus
+   rules. Global rather than scoped, because two components use it. */
 .sep {
     border: none;
     border-top: 1px solid var(--border);
     margin: 2px 0;
-}
-/* ---- settings tabs ---- */
-/* The week strip's selected-day treatment, borrowed rather than reinvented:
-   muted labels, an accent underline on the one showing, accent-soft on hover.
-   Two equal halves of the popout's width — 173px each, which fits all ten
-   locales on one line at 12px, the longest being "Scorciatoie da tastiera" and
-   "キーボードショートカット". Nothing is truncated: a label longer than any of
-   the ten wraps onto a second line (both tabs stretch together), because a tab
-   that cannot be read is worse than a tab that is two lines tall. */
-.pref-tabs {
-    display: flex;
-    align-items: stretch;
-    border-bottom: 1px solid var(--border);
-    margin: -2px -4px 0;
-}
-.pref-tab {
-    flex: 1 1 0;
-    min-width: 0;
-    padding: 5px 6px 6px;
-    font-size: 12px;
-    line-height: 1.3;
-    text-align: center;
-    color: var(--muted);
-    border-bottom: 2px solid transparent;
-    margin-bottom: -1px;
-}
-.pref-tab:hover {
-    background: var(--accent-soft);
-    color: var(--text);
-}
-.pref-tab.selected {
-    color: var(--accent);
-    font-weight: 600;
-    border-bottom-color: var(--accent);
-}
-.pref-tab:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
-    border-radius: 6px;
-}
-/* the popout's own 8px gap separates the sections; inside a panel the rows are
-   their own rhythm */
-.pref-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
 }
 .pref-row {
     display: flex;
@@ -102,30 +35,6 @@
     padding: 3px 6px;
     text-align: center;
     font-size: 12px;
-}
-
-/* ---- focus tracking (settings) ---- */
-.pref-note {
-    font-size: 11px;
-    line-height: 1.4;
-    padding: 0 2px;
-}
-.focus-permission .link {
-    font-size: 11px;
-    margin-left: 2px;
-}
-.pref-stack {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    font-size: 12px;
-    padding: 1px 2px;
-}
-.pref-exclude {
-    font-size: 11px;
-    line-height: 1.4;
-    padding: 4px 8px;
-    resize: none;
 }
 .focus-rule {
     display: flex;
@@ -192,9 +101,6 @@
    above is the heading the section used to carry inside it. */
 .pref-shortcuts {
     gap: 3px;
-}
-.shortcuts-hint {
-    margin-bottom: 4px;
 }
 /* The first-run card: the Settings tab's rows on a sheet of their own, with
    more air between them — three rows are the whole card, not a list to scan. */
@@ -334,32 +240,6 @@
     fill: currentColor;
     display: block;
 }
-.build-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 4px 12px;
-    min-width: 0;
-}
-.build-left,
-.build-right {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    min-width: 0;
-}
-.build-right {
-    margin-left: auto;
-}
-.small-link {
-    font-size: 10px;
-    white-space: nowrap;
-}
-.small-link:hover,
-.settings-dashboard:hover {
-    text-decoration: underline;
-}
 /* pushes are arriving: the pill follows the workspace within a blink */
 .live-dot {
     display: inline-block;
@@ -369,19 +249,4 @@
     border-radius: 50%;
     background: var(--accent);
     vertical-align: middle;
-}
-
-.build-line,
-.update-status,
-.update-link {
-    color: var(--muted);
-    font-size: 10px;
-    margin: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-.update-link {
-    color: var(--accent);
-    flex: none;
 }

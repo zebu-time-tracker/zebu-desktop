@@ -39,11 +39,10 @@ html[data-platform='mac'] .header-actions button.active {
     color: var(--text);
 }
 
-/* the system's own checkbox and pop-up button */
+/* the system's own checkbox, in the system's accent colour */
 html[data-platform='mac'] input[type='checkbox'] {
     -webkit-appearance: auto;
     appearance: auto;
-    accent-color: var(--accent);
     width: 14px;
     height: 14px;
     border: none;
@@ -52,15 +51,23 @@ html[data-platform='mac'] input[type='checkbox'] {
 html[data-platform='mac'] input[type='checkbox']:checked::before {
     content: none;
 }
-/* Both pop-up buttons are one width, so they line up at both edges whatever
-   the longest choice in each happens to be. */
-html[data-platform='mac'] select,
-html[data-platform='mac'] .pref-row .pref-select {
-    -webkit-appearance: auto;
-    appearance: auto;
-    background: none;
-    border: none;
-    padding: 0;
-    width: 150px;
-    font-size: inherit;
+
+/* Settings: the bar is the window's title bar (an overlay, see
+   `open_settings_window`), so it carries the pane's name itself and leaves
+   room for the traffic lights. What is selected or focused takes the accent
+   colour the person chose for their Mac, as in every other settings window. */
+html[data-platform='mac'][data-window='settings'] .settings-window {
+    --pane-accent: AccentColor;
+}
+html[data-platform='mac'][data-window='settings'] .bar {
+    padding-top: 6px;
+}
+html[data-platform='mac'][data-window='settings'] .bar-title {
+    display: block;
+}
+html[data-platform='mac'][data-window='settings'] input:focus,
+html[data-platform='mac'][data-window='settings'] select:focus,
+html[data-platform='mac'][data-window='settings'] textarea:focus {
+    border-color: AccentColor;
+    box-shadow: 0 0 0 3px color-mix(in srgb, AccentColor 35%, transparent);
 }
