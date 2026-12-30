@@ -175,7 +175,11 @@
         "upToDate": "已是最新版本",
         "bySystem": "随系统更新",
         "restart": "重启以更新",
-        "failed": "检查更新失败"
+        "failed": "检查更新失败",
+        "whatsNew": "新功能",
+        "updated": "已更新到 Zebu {version}。",
+        "installed": "已安装",
+        "close": "关闭"
     },
     "tray": {
         "tooltipRunning": "{detail}，{time}",

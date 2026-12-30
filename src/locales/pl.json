@@ -175,7 +175,11 @@
         "upToDate": "Aktualna wersja",
         "bySystem": "Aktualizuje się z systemem",
         "restart": "Uruchom ponownie, aby zaktualizować",
-        "failed": "Sprawdzanie aktualizacji nie powiodło się"
+        "failed": "Sprawdzanie aktualizacji nie powiodło się",
+        "whatsNew": "Co nowego",
+        "updated": "Zaktualizowano do Zebu {version}.",
+        "installed": "Zainstalowana",
+        "close": "Zamknij"
     },
     "tray": {
         "tooltipRunning": "{detail}, {time}",
