@@ -153,6 +153,11 @@ version = "9.9.9"
 [workspace]
 TOML
     echo 'fn main() {}' > "$dir/src-tauri/src/main.rs"
+    mkdir -p "$dir/src"
+    # notes for every version the tests release; 9.9.9 has none
+    local v log=""
+    for v in 0.1.5 0.1.6 0.2.0 0.3.0 1.0.0 3.4.5; do log="$log,{\"version\": \"$v\", \"notes\": [\"x\"]}"; done
+    printf '[%s]\n' "${log#,}" > "$dir/src/releases.json"
     echo 'target/' > "$dir/src-tauri/.gitignore"
     echo 'node_modules/' > "$dir/.gitignore"
 
@@ -222,6 +227,9 @@ for f in package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml; do
 done
 
 # --- refusals ---------------------------------------------------------------
+repo=$(make_repo nonotes 0.1.4)
+refuses "refuses a version without release notes" "$repo" "has no notes for 9.9.9" 9.9.9 --skip-checks --dry-run
+
 repo=$(make_repo dirty 0.1.4)
 echo 'scratch' > "$repo/scratch.txt"
 refuses "refuses a dirty tree" "$repo" "working tree is dirty" --skip-checks --dry-run

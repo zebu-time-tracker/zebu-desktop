@@ -32,6 +32,7 @@ TAURI_JSON="src-tauri/tauri.conf.json"
 CARGO_TOML="src-tauri/Cargo.toml"
 NPM_LOCK="package-lock.json"
 CARGO_LOCK="src-tauri/Cargo.lock"
+RELEASE_LOG="src/releases.json"
 
 DRY_RUN=0
 SKIP_CHECKS=0
@@ -315,6 +316,11 @@ preflight() {
     if git -C "$ROOT" rev-parse --verify --quiet "refs/tags/v$version" >/dev/null; then
         die "tag v$version already exists locally — delete it (git tag -d v$version) or pick another version"
     fi
+
+    # People read these notes in the app, and the workflow refuses a release
+    # without them, which would be after the tag is public.
+    grep -qF "\"version\": \"$version\"" "$ROOT/$RELEASE_LOG" 2>/dev/null \
+        || die "$RELEASE_LOG has no notes for $version — say what is new first"
 }
 
 # run_checks — the same gate the release workflow runs, before anything is
