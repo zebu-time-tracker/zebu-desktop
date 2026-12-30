@@ -475,7 +475,7 @@ const relearnLive = () => {
 };
 
 // The pill is the server's `active` entry: the running timer, or — so a timer
-// stopped elsewhere leaves the work on screen rather than "zzzz" — the entry
+// stopped elsewhere leaves the work on screen rather than the idle "0:00" — the entry
 // touched most recently. Not a guess made here: see src/active.ts.
 const trayEntry = computed(() => activeEntry.value);
 
@@ -1264,7 +1264,7 @@ const onTrayToggle = () => {
     const paused = activeEntry.value;
     // No entry after all (Rust's view of the pill can be a beat behind this
     // window's), or one that has been invoiced and cannot run again: the
-    // new-entry sheet, as on the "zzzz" pill.
+    // new-entry sheet, as on the idle "0:00" pill.
     if (!paused || paused.locked) {
         showPopover();
         openForm();
@@ -1273,7 +1273,7 @@ const onTrayToggle = () => {
     resumeEntry(paused.id, paused.project_id).then(showFailure);
 };
 
-/** The idle pill ("zzzz"): nothing to resume, so land in the same new-entry sheet the ＋ button opens. */
+/** The idle pill ("0:00"): nothing to resume, so land in the same new-entry sheet the ＋ button opens. */
 const onTrayPlay = () => {
     // Rust has already shown the popover; on the connect screen, or a week the
     // server has locked, that is all there is to offer — there is nothing to

@@ -1212,7 +1212,7 @@ fn tray_frame(entry: Option<&TrayEntry>, now_ms: u64) -> TrayFrame {
 }
 
 /// Paint a frame onto the tray: the rendered pill (green pause bars + elapsed
-/// while running, play + "zzzz" when idle) and the hover tooltip. Linux gets
+/// while running, play + "0:00" when nothing is tracked today) and the hover tooltip. Linux gets
 /// the tooltip as a disabled menu line instead (see TRAY_STATUS_ITEM).
 fn paint_tray(app: &tauri::AppHandle, frame: &TrayFrame) {
     let Some(tray) = app.tray_by_id("main") else {
@@ -1280,7 +1280,7 @@ fn set_tray_state(app: tauri::AppHandle, entry: Option<TrayEntry>) {
 }
 
 /// Whether anything is on the clock today — a running or a paused pill, as
-/// opposed to "zzzz".
+/// opposed to the idle "0:00".
 fn tray_has_entry() -> bool {
     TRAY_STATE.lock().map(|s| s.is_some()).unwrap_or(false)
 }
@@ -1309,7 +1309,7 @@ fn pill_zone(click_x: f64, rect_width: f64, pill_width: f64, scale: f64) -> Pill
 /// Play or pause whatever the pill shows. Rust can't act on a timer itself
 /// (auth and HTTP live in the frontend's api.ts), so the main window is told
 /// what was pressed and owns what it means, the same round-trip the idle
-/// prompt's answers take through `idle-choice`. Nothing on the clock ("zzzz")
+/// prompt's answers take through `idle-choice`. Nothing tracked today ("0:00")
 /// means there is nothing to resume, so this lands in the new-entry sheet
 /// instead. Both the pill's play/pause artwork and the "start or stop the
 /// timer" hotkey come through here.
@@ -1321,7 +1321,7 @@ fn toggle_timer(app: &tauri::AppHandle) {
     let _ = app.emit_to("main", "tray-toggle-timer", ());
 }
 
-/// The new-entry sheet: what the idle ("zzzz") pill lands on when there is no
+/// The new-entry sheet: what the idle ("0:00") pill lands on when there is no
 /// timer to resume, and what the "start a new timer" hotkey does outright.
 /// Show the popover first so the sheet opens into a window that is already
 /// placed; the main webview runs whether or not the window is visible, so the
@@ -1339,7 +1339,7 @@ fn show_presets(app: &tauri::AppHandle) {
     let _ = app.emit_to("main", "open-presets", ());
 }
 
-/// A left click on the pill. Nothing on the clock ("zzzz"): the whole pill
+/// A left click on the pill. Nothing tracked today ("0:00"): the whole pill
 /// is a play button and opens the popover on a new timer. Otherwise the
 /// press is placed: on the play/pause artwork it plays or pauses the entry
 /// the pill shows, on the clock it opens or closes the popover — so the week,

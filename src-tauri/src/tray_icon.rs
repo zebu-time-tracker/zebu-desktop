@@ -1,12 +1,13 @@
-//! Renders the menubar widget as an image: a small grey pill containing a
-//! play glyph + "zzzz" when idle, or pause bars + the elapsed time while a
-//! timer runs (on Windows and Linux only the button, see SQUARE). Text is set in SF
-//! Rounded (loaded from the system on macOS; bundled Varela Round elsewhere) —
-//! menubar titles can't do custom fonts or pill backgrounds, so the whole
-//! widget is drawn as the tray icon.
+//! Renders the menubar widget as an image: a play glyph + the day's time, or
+//! pause bars + the elapsed time while a timer runs (on Windows and Linux only
+//! the button, see SQUARE). On macOS it is drawn the way the menu bar draws
+//! its own items (board #626): no ground behind it, no colour, the system
+//! font, and always a template image, so the menu bar inks it for light and
+//! dark and its own highlight is the only shape around it. The one exception
+//! is the idle question, which sits on amber so it is seen without being read.
 //!
-//! Every character is laid out in a fixed-width cell (the widest digit), so
-//! ticking time and the idle "zzzz"→"zebu" hover roll never shift around.
+//! Every digit is laid out in a fixed-width cell (the widest digit), so a
+//! ticking clock never shifts around.
 
 use ab_glyph::{Font, FontVec, PxScale, PxScaleFont, ScaleFont};
 use std::sync::OnceLock;
@@ -16,13 +17,16 @@ use tiny_skia::{Color, ColorU8, FillRule, Paint, PathBuilder, Pixmap, Transform}
 /// pixel twice over keeps text and edges crisp on Retina displays.
 pub const SCALE: f32 = 2.0;
 const HEIGHT: u32 = 18;
-const MIN_WIDTH: f32 = 52.0;
-const RADIUS: f32 = 2.0;
+/// The amber ground's corners, close to the menu bar's own highlight.
+const RADIUS: f32 = 4.0;
 const TEXT_SIZE: f32 = 13.0;
-const GLYPH_END: f32 = 15.0; // play/pause artwork lives left of this
+/// Where the clock starts, and the room after it, in points. The play/pause
+/// artwork lives left of 15.
+const TEXT_START: f32 = 20.0;
+const TEXT_END: f32 = 5.0;
 /// Where the play/pause button ends and the clock begins, in points from the
-/// pill's left edge: midway between the artwork (ends at 15) and the text
-/// (starts at 22). The click handler in lib.rs splits the pill here.
+/// image's left edge: midway between the artwork (ends at 15) and the text
+/// (starts at 20). The click handler in lib.rs splits the pill here.
 pub const BUTTON_END: f32 = 18.0;
 
 /// Windows draws every notification-area icon in a fixed square (16 px at
@@ -47,13 +51,13 @@ static FONT: OnceLock<FontVec> = OnceLock::new();
 
 fn font() -> &'static FontVec {
     FONT.get_or_init(|| {
+        // the system font, at the weight the menu bar's own clock is set in
         #[cfg(target_os = "macos")]
-        for path in [
-            "/System/Library/Fonts/SFRounded.ttf",
-            "/System/Library/Fonts/SFNSRounded.ttf",
-        ] {
+        for path in ["/System/Library/Fonts/SFNS.ttf", "/System/Library/Fonts/SFNSRounded.ttf"] {
             if let Ok(bytes) = std::fs::read(path) {
-                if let Ok(f) = FontVec::try_from_vec(bytes) {
+                if let Ok(mut f) = FontVec::try_from_vec(bytes) {
+                    use ab_glyph::VariableFont;
+                    f.set_variation(b"wght", 510.0);
                     return f;
                 }
             }
@@ -64,31 +68,32 @@ fn font() -> &'static FontVec {
     })
 }
 
+/// What the clock reads when nothing is tracked today.
+const IDLE_TEXT: &str = "0:00";
+
 /// The widget image: `Some("1:20")` renders the running state, `None` idle.
 ///
 /// On macOS this is a template image (black + alpha only): the menubar
-/// recolors it per appearance — black on a light menubar, a subdued white in
-/// dark mode — which is the HIG-sanctioned way to adapt. The 15%-alpha pill
-/// renders as exactly the design's #d9d9d9 on a light menubar. Other
-/// platforms get the literal grey pill.
+/// recolors it per appearance — black on a light menubar, white on a dark
+/// one — which is the HIG-sanctioned way to adapt. Running and stopped are
+/// told apart by the glyph, not by colour.
 pub fn render(elapsed: Option<&str>, running: bool, asking: bool) -> Option<(tauri::image::Image<'static>, bool)> {
     if SQUARE {
         return to_image(render_square(elapsed, running, asking)?, false);
     }
     match (elapsed, running) {
         // idle time waits for an answer: the whole pill is amber, so it is seen without being read
-        (Some(t), true) if asking => render_custom(Glyph::Asking, t, false, false),
-        // running is drawn in colour (green pause bars), so no template mode
-        (Some(t), true) => render_custom(Glyph::Pause, t, false, false),
-        // stopped, but there's time on the clock today: a quiet paused pill
-        (Some(t), false) => render_custom(Glyph::Play, t, false, cfg!(target_os = "macos")),
+        (Some(t), true) if asking => render_custom(Glyph::Asking, t, false),
+        (Some(t), true) => render_custom(Glyph::Pause, t, true),
+        // stopped, with time on the clock today
+        (Some(t), false) => render_custom(Glyph::Play, t, true),
         // nothing tracked today at all
-        (None, _) => render_custom(Glyph::Play, "zzzz", true, cfg!(target_os = "macos")),
+        (None, _) => render_custom(Glyph::Play, IDLE_TEXT, true),
     }
 }
 
-fn render_custom(glyph: Glyph, text: &str, centered: bool, template: bool) -> Option<(tauri::image::Image<'static>, bool)> {
-    to_image(render_pixmap(glyph, text, centered, template)?, template)
+fn render_custom(glyph: Glyph, text: &str, template: bool) -> Option<(tauri::image::Image<'static>, bool)> {
+    to_image(render_pixmap(glyph, text)?, template)
 }
 
 fn to_image(pixmap: Pixmap, template: bool) -> Option<(tauri::image::Image<'static>, bool)> {
@@ -106,48 +111,34 @@ fn to_image(pixmap: Pixmap, template: bool) -> Option<(tauri::image::Image<'stat
     Some((tauri::image::Image::new_owned(rgba, width, height), template))
 }
 
-fn render_pixmap(glyph: Glyph, text: &str, centered: bool, template: bool) -> Option<Pixmap> {
+fn render_pixmap(glyph: Glyph, text: &str) -> Option<Pixmap> {
     let scaled = font().as_scaled(PxScale::from(TEXT_SIZE));
-    let cell = digit_cell(&scaled);
     let raster = font().as_scaled(PxScale::from(TEXT_SIZE * SCALE));
-    let text_width = cell * text.chars().count() as f32;
+    let text_width: f32 = text.chars().map(|ch| char_cell(&scaled, ch)).sum();
 
-    // idle text is centered in a fixed-width pill; the running time grows
-    // the pill only when it gains a digit
-    let width = if centered {
-        MIN_WIDTH
-    } else {
-        MIN_WIDTH.max(22.0 + text_width + 6.0).ceil()
-    };
+    // the clock widens the image only when it gains a digit
+    let width = (TEXT_START + text_width + TEXT_END).ceil();
 
     let mut pixmap = Pixmap::new((width * SCALE) as u32, (HEIGHT as f32 * SCALE) as u32)?;
     let scale = Transform::from_scale(SCALE, SCALE);
 
-    // the pill: as a template, 15% black — which the menubar renders as
-    // #d9d9d9 on light, and a faint white in dark mode
-    let mut paint = Paint::default();
-    paint.set_color(if template {
-        Color::from_rgba8(0x00, 0x00, 0x00, 38)
-    } else if matches!(glyph, Glyph::Asking) {
-        Color::from_rgba8(0xfb, 0xbf, 0x24, 0xff)
-    } else {
-        Color::from_rgba8(0xd9, 0xd9, 0xd9, 0xff)
-    });
-    paint.anti_alias = true;
-    let pill = rounded_rect(0.0, 0.0, width, HEIGHT as f32, RADIUS)?;
-    pixmap.fill_path(&pill, &paint, FillRule::Winding, scale, None);
+    // No ground of our own: the menu bar's highlight is the shape around the
+    // item. Only the idle question gets one, the same size as the image so
+    // the clock does not move when it appears.
+    if matches!(glyph, Glyph::Asking) {
+        let mut paint = Paint::default();
+        paint.set_color(Color::from_rgba8(0xfb, 0xbf, 0x24, 0xff));
+        paint.anti_alias = true;
+        let ground = rounded_rect(0.0, 0.0, width, HEIGHT as f32, RADIUS)?;
+        pixmap.fill_path(&ground, &paint, FillRule::Winding, scale, None);
+    }
 
     let mut ink = Paint::default();
     ink.set_color(Color::BLACK);
     ink.anti_alias = true;
     draw_glyph(&mut pixmap, glyph, ink, scale)?;
 
-    let text_x = if centered {
-        GLYPH_END + ((width - 4.0 - GLYPH_END) - text_width) / 2.0
-    } else {
-        22.0
-    };
-    draw_text(&mut pixmap, &raster, text, text_x * SCALE, cell * SCALE);
+    draw_text(&mut pixmap, &raster, text, TEXT_START * SCALE);
 
     Some(pixmap)
 }
@@ -157,8 +148,9 @@ fn render_pixmap(glyph: Glyph, text: &str, centered: bool, template: bool) -> Op
 fn draw_glyph(pixmap: &mut Pixmap, glyph: Glyph, mut ink: Paint, at: Transform) -> Option<()> {
     match glyph {
         Glyph::Pause | Glyph::Asking => {
-            // branding green — the reason the running pill skips template mode; black on amber
-            if matches!(glyph, Glyph::Pause) {
+            // Windows and Linux keep the branding green on their grey tile; the
+            // macOS item takes the menu bar's ink (see `render`)
+            if SQUARE && matches!(glyph, Glyph::Pause) {
                 ink.set_color(Color::from_rgba8(0x16, 0xa3, 0x4a, 0xff));
             }
             for x in [5.0f32, 9.0] {
@@ -180,7 +172,7 @@ fn draw_glyph(pixmap: &mut Pixmap, glyph: Glyph, mut ink: Paint, at: Transform) 
 
 /// The Windows icon (see SQUARE): the pill's grey with its button on it —
 /// green pause bars while running, a black play glyph when the day has time
-/// on the clock, and a faded one when nothing is tracked today ("zzzz").
+/// on the clock, and a faded one when nothing is tracked today.
 fn render_square(elapsed: Option<&str>, running: bool, asking: bool) -> Option<Pixmap> {
     let side = (SQUARE_SIZE * SCALE) as u32;
     let mut pixmap = Pixmap::new(side, side)?;
@@ -229,7 +221,18 @@ fn rounded_rect(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<tiny_skia::Pat
     pb.finish()
 }
 
-/// The fixed advance every character gets: the widest digit.
+/// The room a character gets: the widest digit for anything that changes as
+/// the clock ticks, and its own advance for the colon, which never does (a
+/// colon alone in a digit's cell reads as "1 : 20").
+fn char_cell(scaled: &PxScaleFont<&'static FontVec>, ch: char) -> f32 {
+    if ch == ':' {
+        scaled.h_advance(scaled.glyph_id(ch))
+    } else {
+        digit_cell(scaled)
+    }
+}
+
+/// The widest digit's advance.
 fn digit_cell(scaled: &PxScaleFont<&'static FontVec>) -> f32 {
     "0123456789"
         .chars()
@@ -237,9 +240,8 @@ fn digit_cell(scaled: &PxScaleFont<&'static FontVec>) -> f32 {
         .fold(0.0, f32::max)
 }
 
-fn draw_text(pixmap: &mut Pixmap, scaled: &PxScaleFont<&'static FontVec>, text: &str, x: f32, cell: f32) {
-    // measure the actual ink extents at a zero baseline, then centre exactly —
-    // "zzzz" (x-height) and "1:20" (cap height) both land dead centre
+fn draw_text(pixmap: &mut Pixmap, scaled: &PxScaleFont<&'static FontVec>, text: &str, x: f32) {
+    // measure the actual ink extents at a zero baseline, then centre exactly
     let mut min_y = f32::MAX;
     let mut max_y = f32::MIN;
     for ch in text.chars() {
@@ -259,10 +261,13 @@ fn draw_text(pixmap: &mut Pixmap, scaled: &PxScaleFont<&'static FontVec>, text: 
     let height = pixmap.height() as i32;
     let pixels = pixmap.pixels_mut();
 
-    for (i, ch) in text.chars().enumerate() {
+    let mut cell_x = x;
+    for ch in text.chars() {
         let id = scaled.glyph_id(ch);
-        // centre each glyph inside its fixed cell
-        let caret = x + cell * i as f32 + (cell - scaled.h_advance(id)) / 2.0;
+        // centre each glyph inside its cell
+        let cell = char_cell(scaled, ch);
+        let caret = cell_x + (cell - scaled.h_advance(id)) / 2.0;
+        cell_x += cell;
         let glyph = id.with_scale_and_position(scaled.scale(), ab_glyph::point(caret, baseline));
         if let Some(outlined) = font().outline_glyph(glyph) {
             let bounds = outlined.px_bounds();
@@ -297,21 +302,29 @@ mod tests {
         let dir = std::env::temp_dir().join("zebu-tray-preview");
         std::fs::create_dir_all(&dir).unwrap();
 
-        let idle = render_pixmap(Glyph::Play, "zzzz", true, false).unwrap();
+        let idle = render_pixmap(Glyph::Play, IDLE_TEXT).unwrap();
         // drawn at SCALE x for Retina: the backing store is twice the 18pt menubar height
         assert_eq!(idle.height(), (HEIGHT as f32 * SCALE) as u32);
-        assert_eq!(idle.width(), (MIN_WIDTH * SCALE) as u32);
         idle.save_png(dir.join("idle.png")).unwrap();
 
-        let running = render_pixmap(Glyph::Pause, "1:20", false, false).unwrap();
+        let running = render_pixmap(Glyph::Pause, "1:20").unwrap();
+        // starting the day's first timer changes the glyph and nothing else
+        assert_eq!(idle.width(), running.width());
         running.save_png(dir.join("running.png")).unwrap();
 
-        render_pixmap(Glyph::Pause, "12:45", false, false)
-            .unwrap()
-            .save_png(dir.join("long.png"))
-            .unwrap();
+        let long = render_pixmap(Glyph::Pause, "12:45").unwrap();
+        assert!(long.width() > running.width());
+        long.save_png(dir.join("long.png")).unwrap();
 
-        let asking = render_pixmap(Glyph::Asking, "1:20", false, false).unwrap();
+        // No ground and no colour of our own (board #626): a corner is clear,
+        // and every drawn pixel is black, so the menu bar can ink it itself.
+        for image in [&idle, &running, &long] {
+            assert_eq!(image.pixel(0, 0).unwrap().alpha(), 0);
+            assert!(image.pixels().iter().any(|p| p.alpha() == 255));
+            assert!(image.pixels().iter().all(|p| p.red() == 0 && p.green() == 0 && p.blue() == 0));
+        }
+
+        let asking = render_pixmap(Glyph::Asking, "1:20").unwrap();
         // the same size as the running pill, so the clock never moves; only the ground changes
         assert_eq!((asking.width(), asking.height()), (running.width(), running.height()));
         let ground = asking.pixel(asking.width() / 2, 2).unwrap().demultiply();
