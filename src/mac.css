@@ -65,9 +65,255 @@ html[data-platform='mac'][data-window='settings'] .bar {
 html[data-platform='mac'][data-window='settings'] .bar-title {
     display: block;
 }
-html[data-platform='mac'][data-window='settings'] input:focus,
-html[data-platform='mac'][data-window='settings'] select:focus,
-html[data-platform='mac'][data-window='settings'] textarea:focus {
+
+/* ==== controls (board #631) ==================================================
+   The popover had the system's font but a web page's controls: fields and
+   buttons twice the height of a Mac's, bars of colour for buttons, green for
+   whatever was selected. Sizes here are AppKit's (a 28px large control, 6px
+   corners), hover and selection are neutral, a focused field takes the
+   person's own accent colour, and green is left for two things: what is
+   running, and the one action a surface is for. */
+html[data-platform='mac'] {
+    --mac-hover: color-mix(in srgb, var(--text) 8%, transparent);
+    --mac-push-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.12);
+}
+html[data-platform='mac'] input:focus,
+html[data-platform='mac'] select:focus,
+html[data-platform='mac'] textarea:focus,
+html[data-platform='mac'] .picker-button:focus {
     border-color: AccentColor;
     box-shadow: 0 0 0 3px color-mix(in srgb, AccentColor 35%, transparent);
+}
+html[data-platform='mac'] .link:not(.danger) {
+    color: AccentColor;
+}
+
+/* ---- push buttons ---- */
+html[data-platform='mac'] .btn-primary,
+html[data-platform='mac'] .btn-outline {
+    height: 28px;
+    min-width: 76px;
+    padding: 0 14px;
+    border-radius: 6px;
+    font-weight: 500;
+}
+html[data-platform='mac'] .btn-outline {
+    background: var(--bg-raised);
+    box-shadow: var(--mac-push-shadow);
+}
+html[data-platform='mac'] .btn-outline:hover {
+    border-color: var(--border);
+    color: var(--text);
+    background: color-mix(in srgb, var(--text) 5%, var(--bg-raised));
+}
+/* a shortcut is in the tooltip and the menu, not printed on the button */
+html[data-platform='mac'] .sheet .kbd-keys,
+html[data-platform='mac'] .footer .kbd-keys {
+    display: none;
+}
+
+/* ---- sheets: they come down from the top edge of the popover ---- */
+html[data-platform='mac'] .sheet-overlay {
+    align-items: flex-start;
+    padding: 0 14px 14px;
+    background: rgba(0, 0, 0, 0.22);
+}
+html[data-platform='mac'] .sheet {
+    border-top: none;
+    border-radius: 0 0 12px 12px;
+    padding: 14px 16px;
+    gap: 8px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+}
+
+/* ---- the entry sheet's fields ---- */
+html[data-platform='mac'] .entry-fields .picker > .picker-button,
+html[data-platform='mac'] .entry-fields .picker > input,
+html[data-platform='mac'] .entry-fields .sheet-row > input {
+    height: auto;
+    min-height: 28px;
+    padding: 4px 8px;
+    border-radius: 6px;
+}
+html[data-platform='mac'] .entry-fields .picker > .picker-button {
+    padding-right: 26px;
+    background-position: right 8px center;
+}
+/* the project is two lines, name over client, open or closed: the field does not jump when it opens */
+html[data-platform='mac'] .entry-fields .project-field > .picker-button,
+html[data-platform='mac'] .entry-fields .project-field > input {
+    min-height: 42px;
+}
+html[data-platform='mac'] .entry-fields .sheet-date-field .sheet-date {
+    height: 28px;
+    font-size: 13px;
+}
+html[data-platform='mac'] .entry-fields .sheet-notes {
+    padding: 5px 8px;
+    border-radius: 6px;
+    min-height: 48px;
+}
+html[data-platform='mac'] .entry-fields .sheet-actions > .btn-primary,
+html[data-platform='mac'] .entry-fields .sheet-actions > .btn-outline {
+    height: 28px;
+}
+html[data-platform='mac'] .sheet-today {
+    background: var(--mac-hover);
+    color: var(--text);
+    font-weight: 500;
+}
+html[data-platform='mac'] .sheet-today:hover {
+    background: color-mix(in srgb, var(--text) 16%, transparent);
+    color: var(--text);
+}
+html[data-platform='mac'] .picker-list {
+    border-radius: 8px;
+}
+
+/* ---- week strip: one mark for the day on show, and it is not green ---- */
+html[data-platform='mac'] .day {
+    border-bottom: none;
+    padding-bottom: 11px;
+}
+html[data-platform='mac'] .day:hover {
+    background: var(--mac-hover);
+}
+html[data-platform='mac'] .day.selected .day-letter {
+    background: var(--text);
+    color: var(--bg-raised);
+}
+html[data-platform='mac'] .day.selected .day-total {
+    color: var(--text);
+}
+html[data-platform='mac'] .week-nav {
+    padding: 0 10px;
+}
+
+/* ---- the timer card: buttons, not bars ---- */
+html[data-platform='mac'] .last-timer-actions {
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 0 12px 10px;
+    border-top: none;
+}
+html[data-platform='mac'] .last-timer-actions button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex: none;
+    min-height: 0;
+    height: 26px;
+    padding: 0 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg-raised);
+    box-shadow: var(--mac-push-shadow);
+    font-weight: 500;
+}
+html[data-platform='mac'] .last-timer-actions button:hover,
+html[data-platform='mac'] .last-timer.is-running .last-timer-actions button:hover {
+    background: color-mix(in srgb, var(--text) 5%, var(--bg-raised));
+}
+/* the likelier one is green and, as the default button is on a Mac, rightmost */
+html[data-platform='mac'] .last-timer-actions .last-timer-main {
+    order: 2;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+}
+html[data-platform='mac'] .last-timer-actions .last-timer-main:hover {
+    background: var(--header-from);
+}
+html[data-platform='mac'] .last-timer-head {
+    text-align: left;
+}
+html[data-platform='mac'] .entry-btn.play:hover {
+    background: var(--mac-hover);
+    border-color: var(--border);
+    color: var(--text);
+}
+html[data-platform='mac'] .running-elsewhere-time {
+    font-family: inherit;
+}
+html[data-platform='mac'] .entry-time.editable:focus-visible {
+    outline-color: AccentColor;
+}
+
+/* ---- type no smaller than 11px ---- */
+html[data-platform='mac'] .entry-stats,
+html[data-platform='mac'] .entry-client,
+html[data-platform='mac'] .preset-sub,
+html[data-platform='mac'] .preset-confirm,
+html[data-platform='mac'] .shortcut-taken {
+    font-size: 11px;
+}
+html[data-platform='mac'] .preset-name {
+    font-size: 13px;
+}
+
+/* ---- presets ---- */
+html[data-platform='mac'] .preset-row.active {
+    background: var(--mac-hover);
+}
+html[data-platform='mac'] .preset-icon {
+    width: 24px;
+    height: 24px;
+    opacity: 0.75;
+}
+
+/* ---- footer ---- */
+html[data-platform='mac'] .footer button:hover,
+html[data-platform='mac'] .footer button.active {
+    background: var(--mac-hover);
+}
+html[data-platform='mac'] .footer button.new-timer {
+    gap: 5px;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 6px;
+    background: var(--bg-raised);
+    box-shadow: var(--mac-push-shadow);
+}
+html[data-platform='mac'] .footer button.new-timer:hover {
+    background: color-mix(in srgb, var(--text) 5%, var(--bg-raised));
+}
+
+/* ---- sign-in: a button the size of its word, under the field ---- */
+html[data-platform='mac'] .connect .btn-primary {
+    width: auto;
+    min-width: 120px;
+}
+
+/* ---- insights ---- */
+html[data-platform='mac'] .insights-close:hover {
+    background: var(--mac-hover);
+}
+
+/* ---- the idle prompt: a panel with a column of buttons, as an alert with four answers is ---- */
+html[data-platform='mac'] .idle {
+    border-color: var(--border);
+    border-radius: 10px;
+}
+html[data-platform='mac'] .idle-pointer {
+    border-color: var(--border);
+}
+html[data-platform='mac'] .idle-later:hover {
+    background: var(--mac-hover);
+}
+html[data-platform='mac'] .idle-choice {
+    height: 28px;
+    padding: 0 12px;
+    border-radius: 6px;
+    background: var(--bg-raised);
+    box-shadow: var(--mac-push-shadow);
+}
+html[data-platform='mac'] .idle-choice.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    font-weight: 500;
+}
+html[data-platform='mac'] .idle-choice.quiet {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
 }
