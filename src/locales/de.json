@@ -133,7 +133,8 @@
         "idleAfter": "Inaktivität erkennen nach",
         "min": "Min.",
         "language": "Sprache",
-        "tabSettings": "Einstellungen",
+        "tabGeneral": "Allgemein",
+        "tabAccount": "Konto",
         "tabShortcuts": "Tastaturkurzbefehle",
         "shortcutsHint": "Funktionieren in jeder App, auch wenn Zebu ausgeblendet ist.",
         "shortcutsTurnOn": "Aktivieren",
@@ -220,6 +221,15 @@
         "edit": "Bearbeiten",
         "logged": "Erfasst",
         "rules": "Regeln",
-        "removeRule": "Entfernen"
+        "removeRule": "Entfernen",
+        "editRules": "Regeln bearbeiten…",
+        "searchRules": "Regeln durchsuchen…",
+        "rulePlace": "Website oder App",
+        "ruleProject": "Projekt",
+        "allApps": "Alle Apps",
+        "searchApps": "Apps suchen …",
+        "noApps": "Keine passende App.",
+        "allProjects": "Alle Projekte",
+        "selected": "{count} ausgewählt"
     }
 }

@@ -133,7 +133,8 @@
         "idleAfter": "無操作を検出:",
         "min": "分",
         "language": "言語",
-        "tabSettings": "設定",
+        "tabGeneral": "一般",
+        "tabAccount": "アカウント",
         "tabShortcuts": "キーボードショートカット",
         "shortcutsHint": "どのアプリからでも使えます。Zebu を隠していても動作します。",
         "shortcutsTurnOn": "オンにする",
@@ -220,6 +221,15 @@
         "edit": "編集",
         "logged": "記録済み",
         "rules": "ルール",
-        "removeRule": "削除"
+        "removeRule": "削除",
+        "editRules": "ルールを編集…",
+        "searchRules": "ルールを検索…",
+        "rulePlace": "サイトまたはアプリ",
+        "ruleProject": "プロジェクト",
+        "allApps": "すべてのアプリ",
+        "searchApps": "アプリを検索…",
+        "noApps": "一致するアプリがありません。",
+        "allProjects": "すべてのプロジェクト",
+        "selected": "{count}件を選択中"
     }
 }

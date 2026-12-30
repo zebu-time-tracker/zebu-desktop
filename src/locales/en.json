@@ -133,7 +133,8 @@
         "idleAfter": "Detect idle after",
         "min": "min",
         "language": "Language",
-        "tabSettings": "Settings",
+        "tabGeneral": "General",
+        "tabAccount": "Account",
         "tabShortcuts": "Keyboard shortcuts",
         "shortcutsHint": "These work from any app, even while Zebu is hidden.",
         "shortcutsTurnOn": "Turn on",
@@ -220,6 +221,15 @@
         "edit": "Edit",
         "logged": "Logged",
         "rules": "Rules",
-        "removeRule": "Remove"
+        "removeRule": "Remove",
+        "editRules": "Edit rules…",
+        "searchRules": "Search rules…",
+        "rulePlace": "Site or app",
+        "ruleProject": "Project",
+        "allApps": "All apps",
+        "searchApps": "Search apps…",
+        "noApps": "No matching app.",
+        "allProjects": "All projects",
+        "selected": "{count} selected"
     }
 }

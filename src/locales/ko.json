@@ -133,7 +133,8 @@
         "idleAfter": "유휴 감지 시간",
         "min": "분",
         "language": "언어",
-        "tabSettings": "설정",
+        "tabGeneral": "일반",
+        "tabAccount": "계정",
         "tabShortcuts": "키보드 단축키",
         "shortcutsHint": "Zebu가 숨겨져 있어도 어떤 앱에서든 작동합니다.",
         "shortcutsTurnOn": "켜기",
@@ -220,6 +221,15 @@
         "edit": "편집",
         "logged": "기록됨",
         "rules": "규칙",
-        "removeRule": "제거"
+        "removeRule": "제거",
+        "editRules": "규칙 편집…",
+        "searchRules": "규칙 검색…",
+        "rulePlace": "사이트 또는 앱",
+        "ruleProject": "프로젝트",
+        "allApps": "모든 앱",
+        "searchApps": "앱 검색…",
+        "noApps": "일치하는 앱이 없습니다.",
+        "allProjects": "모든 프로젝트",
+        "selected": "{count}개 선택됨"
     }
 }

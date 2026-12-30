@@ -151,14 +151,25 @@ publishes `latest.json` for the in-app updater. See `docs/release.md`.
 - Settings are a window of their own (`open_settings`, label `settings`,
   `src/Settings.vue`, board #627): an ordinary titled window, opened by the
   gear, ⌘, or the menu bar item's menu, built when asked for and gone when
-  closed. Do not move them back into the popover. It is three tabs over one
-  panel, with the account line and the build row outside them, and it sizes
-  itself to the tab on show. Both windows keep a copy of the preferences
+  closed. Do not move them back into the popover. It is laid out as a system
+  settings window, not a web form: a bar of four panes (General, Keyboard
+  shortcuts, Focus, Account) that on macOS is the title bar itself, a form
+  whose labels are right-aligned against their controls, push buttons rather
+  than links, and the system's accent colour on a Mac. It sizes itself to the
+  pane on show. Both windows keep a copy of the preferences
   (`src/usePrefs.ts`): each stores on change and reads again on the other's
   `storage` event, and only the popover hands them to Rust. Signing out and
   the live dot stay the popover's, over the `settings-disconnect` and
   `live-state` events. The shortcut recorders are shared with the first-run
   card (`src/shortcutRows.ts`, styles in `src/settings.css`).
+- On macOS the windows are drawn the way the system draws its own (board
+  #628): `main.ts` stamps `data-platform="mac"` and `src/mac.css` holds every
+  difference — the system font, a plain header instead of the green banner,
+  the system's checkbox and pop-up button, and a see-through ground over the
+  popover material `tauri.macos.conf.json` asks for. That file restates the
+  whole `main` window (a platform config replaces the array), so a change to
+  the window in `tauri.conf.json` goes in both. Green is for what is running
+  and the primary action, not for chrome. Windows and Linux are untouched.
 - Presets (a saved project + task) are a list and a picker, not a management
   screen: they live in `localStorage` under `zebu.presets`, filed by
   workspace, and every rule worth testing is in `src/presets.ts`. The ☆ in the

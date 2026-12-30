@@ -133,7 +133,8 @@
         "idleAfter": "Detectar inatividade após",
         "min": "min",
         "language": "Idioma",
-        "tabSettings": "Configurações",
+        "tabGeneral": "Geral",
+        "tabAccount": "Conta",
         "tabShortcuts": "Atalhos de teclado",
         "shortcutsHint": "Funcionam em qualquer app, mesmo com o Zebu oculto.",
         "shortcutsTurnOn": "Ativar",
@@ -220,6 +221,15 @@
         "edit": "Editar",
         "logged": "Registrado",
         "rules": "Regras",
-        "removeRule": "Remover"
+        "removeRule": "Remover",
+        "editRules": "Editar regras…",
+        "searchRules": "Buscar regras…",
+        "rulePlace": "Site ou app",
+        "ruleProject": "Projeto",
+        "allApps": "Todos os apps",
+        "searchApps": "Buscar apps…",
+        "noApps": "Nenhum app correspondente.",
+        "allProjects": "Todos os projetos",
+        "selected": "{count} selecionadas"
     }
 }

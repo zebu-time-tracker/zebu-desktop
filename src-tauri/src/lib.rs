@@ -1051,7 +1051,7 @@ fn fit_insights(app: tauri::AppHandle, height: f64) {
 // the tab on show.
 
 const SETTINGS_LABEL: &str = "settings";
-const SETTINGS_WIDTH: f64 = 480.0;
+const SETTINGS_WIDTH: f64 = 520.0;
 /// Until the page has measured itself; about the height of the first tab.
 const SETTINGS_HEIGHT: f64 = 330.0;
 
@@ -1075,15 +1075,20 @@ pub(crate) fn open_settings_window(app: &tauri::AppHandle, tab: Option<&str>) {
         None => "index.html#settings".to_string(),
     };
     // hidden until the page has sized it (see `fit` in Settings.vue)
-    let built = WebviewWindowBuilder::new(app, SETTINGS_LABEL, WebviewUrl::App(url.into()))
+    let window = WebviewWindowBuilder::new(app, SETTINGS_LABEL, WebviewUrl::App(url.into()))
         .title("Zebu")
         .inner_size(SETTINGS_WIDTH, SETTINGS_HEIGHT)
         .resizable(false)
         .maximizable(false)
         .minimizable(false)
         .center()
-        .visible(false)
-        .build();
+        .visible(false);
+    // On a Mac the page's bar of panes is the title bar, as in the system's
+    // own settings windows: it is drawn under the traffic lights, names the
+    // pane and drags the window (`.bar` in Settings.vue).
+    #[cfg(target_os = "macos")]
+    let window = window.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
+    let built = window.build();
     if built.is_err() {
         return;
     }

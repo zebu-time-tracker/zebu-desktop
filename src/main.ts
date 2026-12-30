@@ -4,9 +4,11 @@ import App from './App.vue';
 import IdlePrompt from './IdlePrompt.vue';
 import Insights from './Insights.vue';
 import Settings from './Settings.vue';
+import { isApplePlatform } from './entryForm';
 import { i18n } from './i18n';
 import './style.css';
 import './settings.css';
+import './mac.css';
 
 // One bundle, four windows: the idle prompt, the insights panel and Settings
 // are their own windows (created in src-tauri/src/lib.rs) so none is clipped
@@ -28,6 +30,9 @@ const route =
             ? 'settings'
             : 'main';
 if (route !== 'main') document.documentElement.dataset.window = route;
+// src/mac.css: on a Mac the windows are drawn the way the system draws its own
+const platform = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform || navigator.platform;
+if (isApplePlatform(platform)) document.documentElement.dataset.platform = 'mac';
 
 createApp(route === 'idle' ? IdlePrompt : route === 'insights' ? Insights : route === 'settings' ? Settings : App)
     .use(i18n)

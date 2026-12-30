@@ -133,7 +133,8 @@
         "idleAfter": "Detecteer inactiviteit na",
         "min": "min",
         "language": "Taal",
-        "tabSettings": "Instellingen",
+        "tabGeneral": "Algemeen",
+        "tabAccount": "Account",
         "tabShortcuts": "Sneltoetsen",
         "shortcutsHint": "Werken vanuit elke app, ook als Zebu verborgen is.",
         "shortcutsTurnOn": "Inschakelen",
@@ -220,6 +221,15 @@
         "edit": "Bewerken",
         "logged": "Vastgelegd",
         "rules": "Regels",
-        "removeRule": "Verwijderen"
+        "removeRule": "Verwijderen",
+        "editRules": "Regels bewerken…",
+        "searchRules": "Regels zoeken…",
+        "rulePlace": "Site of app",
+        "ruleProject": "Project",
+        "allApps": "Alle apps",
+        "searchApps": "Apps zoeken…",
+        "noApps": "Geen overeenkomende app.",
+        "allProjects": "Alle projecten",
+        "selected": "{count} geselecteerd"
     }
 }

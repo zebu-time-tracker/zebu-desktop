@@ -133,7 +133,8 @@
         "idleAfter": "Wykryj bezczynność po",
         "min": "min",
         "language": "Język",
-        "tabSettings": "Ustawienia",
+        "tabGeneral": "Ogólne",
+        "tabAccount": "Konto",
         "tabShortcuts": "Skróty klawiszowe",
         "shortcutsHint": "Działają w każdej aplikacji, także gdy Zebu jest ukryte.",
         "shortcutsTurnOn": "Włącz",
@@ -220,6 +221,15 @@
         "edit": "Edytuj",
         "logged": "Dodano",
         "rules": "Reguły",
-        "removeRule": "Usuń"
+        "removeRule": "Usuń",
+        "editRules": "Edytuj reguły…",
+        "searchRules": "Szukaj reguł…",
+        "rulePlace": "Witryna lub aplikacja",
+        "ruleProject": "Projekt",
+        "allApps": "Wszystkie aplikacje",
+        "searchApps": "Szukaj aplikacji…",
+        "noApps": "Brak pasującej aplikacji.",
+        "allProjects": "Wszystkie projekty",
+        "selected": "Zaznaczono: {count}"
     }
 }

@@ -85,6 +85,38 @@ export const ruleIndex = (rules: FocusRule[], projectIds?: Iterable<string>): Ru
 export const sortedRules = (rules: FocusRule[]): FocusRule[] =>
     [...rules].sort((a, b) => a.app.localeCompare(b.app) || a.key.localeCompare(b.key));
 
+/** What a rule is listed as: its site or document, or the app when it covers all of it. */
+export const rulePlace = (rule: Pick<FocusRule, 'app' | 'key'>): string => rule.key || rule.app;
+
+/** The rules whose place, app or project holds every word of `query`. */
+export const filterRules = (rules: FocusRule[], query: string, projectName: (id: string) => string): FocusRule[] => {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return rules;
+    return rules.filter((r) => {
+        const text = `${r.key} ${r.app} ${projectName(r.project_id)}`.toLowerCase();
+        return words.every((word) => text.includes(word));
+    });
+};
+
+/** The rules of one app, of one project, or of both; an empty value does not narrow. */
+export const narrowRules = (rules: FocusRule[], only: { app?: string; project?: string }): FocusRule[] =>
+    rules.filter((r) => (!only.app || r.app === only.app) && (!only.project || r.project_id === only.project));
+
+export interface RuleSort {
+    by: 'place' | 'project';
+    desc: boolean;
+}
+
+/** The rules in the order a column header asks for; the place settles ties, so the order is the same every time. */
+export const orderRules = (rules: FocusRule[], sort: RuleSort, projectName: (id: string) => string): FocusRule[] => {
+    const byPlace = (a: FocusRule, b: FocusRule) => rulePlace(a).localeCompare(rulePlace(b)) || a.app.localeCompare(b.app);
+    const ordered = [...rules].sort((a, b) => (sort.by === 'project' ? projectName(a.project_id).localeCompare(projectName(b.project_id)) : 0) || byPlace(a, b));
+    return sort.desc ? ordered.reverse() : ordered;
+};
+
+/** Several rules dropped at once. */
+export const removeRules = (rules: FocusRule[], gone: Pick<FocusRule, 'app' | 'key' | 'workspace'>[]): FocusRule[] => gone.reduce(removeRule, rules);
+
 /** Every workspace's rules from localStorage; [] when storage cannot be read. */
 export const loadRules = (): FocusRule[] => {
     try {
