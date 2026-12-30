@@ -78,7 +78,8 @@ const fit = async () => {
     await nextTick();
     try {
         const win = getCurrentWindow();
-        await win.setSize(new LogicalSize(WIDTH, contentHeight()));
+        // never taller than the display: past that the page scrolls
+        await win.setSize(new LogicalSize(WIDTH, Math.min(contentHeight(), window.screen.availHeight - 60)));
         if (shown) return;
         shown = true;
         await win.show();
@@ -410,22 +411,25 @@ onUnmounted(() => {
                 <!-- a place, a project and a remove button need the window's whole width -->
                 <div class="form-wide rules">
                     <span class="muted">{{ t('focus.rules') }}</span>
-                    <div v-for="rule in focusRuleRows" :key="`${rule.app}\n${rule.key}`" class="focus-rule">
-                        <span class="focus-rule-place" :title="rule.key ? `${rule.key} (${rule.app})` : rule.app">
-                            {{ rule.key || rule.app }}<span v-if="rule.key" class="focus-rule-app">{{ rule.app }}</span>
-                        </span>
-                        <ProjectPicker
-                            class="focus-rule-project"
-                            :model-value="rule.project_id"
-                            :projects="projects"
-                            :placeholder="t('form.addProject')"
-                            :search-placeholder="t('form.searchProject')"
-                            :empty="t('form.noProjects')"
-                            :no-client="t('form.noClient')"
-                            create-label=""
-                            @update:model-value="changeFocusRule(rule, $event)"
-                        />
-                        <button class="focus-rule-remove" :title="t('focus.removeRule')" :aria-label="t('focus.removeRule')" @click="dropFocusRule(rule)">×</button>
+                    <!-- rules accumulate, one per site or app ever assigned: past a few the list scrolls inside the pane -->
+                    <div class="rule-list">
+                        <div v-for="rule in focusRuleRows" :key="`${rule.app}\n${rule.key}`" class="focus-rule">
+                            <span class="focus-rule-place" :title="rule.key ? `${rule.key} (${rule.app})` : rule.app">
+                                {{ rule.key || rule.app }}<span v-if="rule.key" class="focus-rule-app">{{ rule.app }}</span>
+                            </span>
+                            <ProjectPicker
+                                class="focus-rule-project"
+                                :model-value="rule.project_id"
+                                :projects="projects"
+                                :placeholder="t('form.addProject')"
+                                :search-placeholder="t('form.searchProject')"
+                                :empty="t('form.noProjects')"
+                                :no-client="t('form.noClient')"
+                                create-label=""
+                                @update:model-value="changeFocusRule(rule, $event)"
+                            />
+                            <button class="focus-rule-remove" :title="t('focus.removeRule')" :aria-label="t('focus.removeRule')" @click="dropFocusRule(rule)">×</button>
+                        </div>
                     </div>
                 </div>
             </template>
@@ -480,6 +484,7 @@ html[data-window='settings'] #app {
 html[data-window='settings'] body {
     background: var(--bg);
     border-radius: 0;
+    overflow-y: auto;
 }
 </style>
 
@@ -713,6 +718,21 @@ html[data-window='settings'] body {
 .settings-window .master .switch:disabled {
     opacity: 0.5;
     cursor: default;
+}
+.rule-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    /* six rows and the top of a seventh, which says there are more */
+    max-height: 186px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin-right: -6px;
+    padding-right: 6px;
+}
+/* an open project list needs the room the cap takes away */
+.rule-list:has(.picker-list) {
+    max-height: 320px;
 }
 .foot {
     display: flex;
