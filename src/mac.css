@@ -112,11 +112,6 @@ html[data-platform='mac'] .btn-outline:hover {
     color: var(--text);
     background: color-mix(in srgb, var(--text) 5%, var(--bg-raised));
 }
-/* a shortcut is in the tooltip and the menu, not printed on the button */
-html[data-platform='mac'] .sheet .kbd-keys,
-html[data-platform='mac'] .footer .kbd-keys {
-    display: none;
-}
 
 /* ---- sheets: they come down from the top edge of the popover ---- */
 html[data-platform='mac'] .sheet-overlay {

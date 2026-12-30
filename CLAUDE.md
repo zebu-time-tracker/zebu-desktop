@@ -171,7 +171,7 @@ publishes `latest.json` for the in-app updater. See `docs/release.md`.
   the window in `tauri.conf.json` goes in both. Green is for what is running
   and the primary action, not for chrome. Windows and Linux are untouched.
   The controls follow (board #631): 28px fields and push buttons, sheets from
-  the top edge, shortcuts in tooltips, nothing under 11px. The popover's
+  the top edge, nothing under 11px. The key hints stay on the buttons. The popover's
   selection, hover and focus stay Zebu's green; only the Settings window
   takes the system accent colour. A new control gets its
   Mac shape there too.
