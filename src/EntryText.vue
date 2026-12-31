@@ -4,8 +4,8 @@ import { useI18n } from 'vue-i18n';
 import type { ProjectStats } from './api';
 import { budgetLevel, formatHours } from './entryStats';
 import { vFullText } from './fullText';
-import Icon from './Icon.vue';
 import { intlLocale } from './i18n';
+import { vTip } from './tip';
 
 // What an entry is about: [code] project, client, task — notes, totals. The
 // same on a row of the list and on the card above it, which stands for a row.
@@ -48,12 +48,10 @@ const { t } = useI18n();
         <span v-full-text="[task, notes].filter(Boolean).join(' — ')" class="entry-sub clamp2">{{ [task, notes].filter(Boolean).join(' — ') || '&nbsp;' }}</span>
         <span v-if="stats || ended" class="entry-stats">
             <span v-if="ended">{{ ended }}</span>
-            <!-- a symbol and a number each; the words are in the tooltip -->
-            <span v-if="stats" class="entry-stat" :title="`${t('entry.uninvoiced')}: ${formatHours(stats.uninvoiced_minutes, intlLocale, t('units.hour'))}`">
-                <Icon name="invoice" :size="11" />{{ formatHours(stats.uninvoiced_minutes, intlLocale, t('units.hour')) }}
-            </span>
+            <!-- a number each; the words are in the tooltip, which the dotted line points to -->
+            <span v-if="stats" v-tip="`${t('entry.uninvoiced')}: ${formatHours(stats.uninvoiced_minutes, intlLocale, t('units.hour'))}`" class="entry-stat hinted">{{ formatHours(stats.uninvoiced_minutes, intlLocale, t('units.hour')) }}</span>
             <!-- only projects with a budget get a budget part -->
-            <span v-if="stats && stats.budget_pct !== null" class="entry-stat budget" :class="budgetLevel(stats.budget_pct)" :title="`${t('entry.budget')}: ${stats.budget_pct}%`">
+            <span v-if="stats && stats.budget_pct !== null" class="entry-stat budget" :class="budgetLevel(stats.budget_pct)" v-tip="`${t('entry.budget')}: ${stats.budget_pct}%`">
                 <span class="budget-bar"><span class="budget-fill" :style="{ width: `${Math.min(100, Math.max(0, stats.budget_pct))}%` }"></span></span>{{ stats.budget_pct }}%
             </span>
         </span>
@@ -114,10 +112,11 @@ const { t } = useI18n();
     gap: 12px;
     color: var(--muted);
     font-size: 10px;
+    line-height: 16px; /* whole pixels, so the bar and the numbers share one middle */
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
     overflow: hidden;
-    margin-top: 4px;
+    margin-top: 1px;
 }
 /* quiet until the row is pointed at: the list is about the work, not its totals */
 .entry-stat {
@@ -130,6 +129,19 @@ const { t } = useI18n();
 .entry:hover .entry-stat,
 .last-timer:hover .entry-stat {
     opacity: 1;
+}
+/* a dotted line under a number says there are words behind it. Drawn as a
+   border: WebKit ignores `text-decoration: underline dotted 1px` */
+.entry-stat.hinted {
+    position: relative;
+}
+.entry-stat.hinted::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    border-bottom: 1px dotted currentColor;
 }
 .budget-bar {
     width: 36px;
@@ -160,7 +172,7 @@ const { t } = useI18n();
     /* the line is set on the baseline, where a drawing stands on its bottom
        edge: this brings its middle down to the middle of the capitals */
     position: relative;
-    top: 2px;
+    top: 1px;
     margin-left: 4px;
     padding: 1px;
     color: var(--muted);

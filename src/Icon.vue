@@ -18,8 +18,6 @@ const ICONS = {
     plus: { fill: false, d: 'M8 3v10M3 8h10' },
     /** "Go there": to today, or to the day a timer is running on. */
     jump: { fill: false, d: 'M5 11l6-6M6 5h5v5' },
-    /** What is not invoiced yet: a bill with its torn edge. */
-    invoice: { fill: false, d: 'M4.5 2.5h7v11l-1.75-1.1L8 13.5l-1.75-1.1-1.75 1.1v-11ZM6.6 5.8h2.8M6.6 8.3h2.8' },
     lock: { fill: true, d: 'M5.5 7V5.5a2.5 2.5 0 0 1 5 0V7h.4a1.1 1.1 0 0 1 1.1 1.1v4.3a1.1 1.1 0 0 1-1.1 1.1H5.1A1.1 1.1 0 0 1 4 12.4V8.1A1.1 1.1 0 0 1 5.1 7h.4Zm1.3 0h2.4V5.5a1.2 1.2 0 0 0-2.4 0V7Z' },
 } as const;
 export type IconName = keyof typeof ICONS;

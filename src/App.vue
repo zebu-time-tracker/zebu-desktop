@@ -2002,7 +2002,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                 </button>
                 <span v-else class="entry-time">{{ formatMinutes(elapsed(entry)) }}</span>
                 <!-- the idle prompt hangs from this button, in its own window (src-tauri: show_idle_prompt) -->
-                <button v-if="entry.timer_started_at" class="entry-btn stop" :title="t('timer.stop')" @click="stopTimer"><Icon name="stop" :size="11" /></button>
+                <button v-if="entry.timer_started_at" class="entry-btn stop" :title="t('timer.stop')" @click="stopTimer"><Icon name="stop" :size="12" /></button>
                 <button
                     v-else-if="!entry.locked && !sheet?.week_locked"
                     class="entry-btn play"
@@ -2010,7 +2010,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                     :title="t('timer.startHint')"
                     @click="resumeEntry(entry.id, entry.project_id)"
                 >
-                    <Icon name="play" :size="11" />
+                    <Icon name="play" :size="12" />
                 </button>
                 <span v-if="entry.locked" class="entry-lock" :title="t('entry.invoiced')"><Icon name="lock" /></span>
             </div>
@@ -2628,7 +2628,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 .entry-time {
     font-variant-numeric: tabular-nums;
     font-size: 14px;
+    line-height: 18px;
     font-weight: 600;
+    /* digits sit a little under the middle of their line: level with the button beside them */
+    position: relative;
+    top: -0.5px;
 }
 .entry-time.editable {
     padding: 0;
