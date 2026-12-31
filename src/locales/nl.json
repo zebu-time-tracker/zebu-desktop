@@ -35,6 +35,12 @@
         "today": "Vandaag",
         "insights": "Inzichten"
     },
+    "calendar": {
+        "title": "Kalender",
+        "previousMonth": "Vorige maand",
+        "nextMonth": "Volgende maand",
+        "noTime": "Geen tijd geregistreerd"
+    },
     "summary": {
         "hoursToday": "Uren vandaag",
         "hoursYesterday": "Uren gisteren",
@@ -49,8 +55,6 @@
         "hoursPerMonth": "Uren per maand, {year}"
     },
     "timer": {
-        "resume": "Hervatten",
-        "startNew": "Nieuwe starten",
         "runningSince": "Timer loopt sinds {date}",
         "stop": "Stoppen",
         "startHint": "Starten (stopt andere timers)",
@@ -130,6 +134,7 @@
         "dark": "Donker",
         "light": "Licht",
         "dock": "Toon in Dock",
+        "showCodes": "Projectcodes tonen",
         "hideOnBlur": "Verbergen bij focuswissel",
         "idleAfter": "Detecteer inactiviteit na",
         "min": "min",

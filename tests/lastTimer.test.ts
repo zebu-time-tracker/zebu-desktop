@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ProjectOption } from '../src/api.ts';
-import { cardFor, clientOf, relativeDay } from '../src/lastTimer.ts';
+import { clientOf, offersLastTimer, relativeDay } from '../src/lastTimer.ts';
 
 const project = (over: Partial<ProjectOption> = {}): ProjectOption => ({
     id: 'proj-1',
@@ -39,15 +39,14 @@ test('relativeDay speaks the app locale', () => {
     assert.equal(relativeDay('2026-09-23', '2026-09-24', 'fr'), 'hier');
 });
 
-test('the card takes its entry out of the list, so nothing is there twice (board #450)', () => {
-    const e1 = { id: 'e1', locked: false };
-    const e2 = { id: 'e2', locked: false };
-    assert.deepEqual(cardFor('e1', [e1, e2], false), { row: e1, card: true });
-    assert.deepEqual(cardFor('e1', [e1], false), { row: e1, card: true });
-    // on another day, or an empty one, the card stands by itself
-    assert.deepEqual(cardFor('e1', [e2], false), { row: null, card: true });
-    assert.deepEqual(cardFor('e1', [], false), { row: null, card: true });
-    // a locked entry keeps its row, and has no card
-    assert.deepEqual(cardFor('e1', [{ ...e1, locked: true }, e2], false), { row: null, card: false });
-    assert.deepEqual(cardFor('e1', [e1], true), { row: null, card: false });
+test('the last timer is offered only while today is empty', () => {
+    const [yesterday, today] = ['2026-12-30', '2026-12-31'];
+    assert.equal(offersLastTimer(yesterday, today, today, 0), true);
+    // rows have their own play buttons
+    assert.equal(offersLastTimer(yesterday, today, today, 1), false);
+    // another day on show, however empty
+    assert.equal(offersLastTimer(yesterday, '2026-12-29', today, 0), false);
+    // today's own, but its row is gone: deleted
+    assert.equal(offersLastTimer(today, today, today, 0), false);
+    assert.equal(offersLastTimer(undefined, today, today, 0), false);
 });

@@ -1,4 +1,4 @@
-// The card above the list: the running timer, or the last managed one.
+// The card that offers an earlier day's timer while today is empty.
 import type { ProjectOption } from './api';
 
 /** The project's client from the timesheet's projects, if the project is there and has one. */
@@ -6,15 +6,12 @@ export const clientOf = (projects: ProjectOption[] | undefined, projectId: strin
     projects?.find((p) => p.id === projectId)?.client ?? null;
 
 /**
- * What the card above the list does about a timer that is also in the day on
- * show. The card stands for the row, which leaves the list, so nothing is
- * there twice (board #450). A locked one keeps its row, and has no card.
+ * Whether the day on show offers the last timer: today, with nothing in it
+ * yet. A day with rows has a ▶ on each, and a timer dated today without a row
+ * is one that was deleted.
  */
-export const cardFor = <E extends { id: string; locked: boolean }>(entryId: string | undefined, dayEntries: E[], weekLocked: boolean): { row: E | null; card: boolean } => {
-    const row = dayEntries.find((e) => e.id === entryId) ?? null;
-    if (!row) return { row: null, card: true };
-    return row.locked || weekLocked ? { row: null, card: false } : { row, card: true };
-};
+export const offersLastTimer = (lastDate: string | undefined, shown: string, today: string, rows: number): boolean =>
+    !!lastDate && lastDate !== today && shown === today && rows === 0;
 
 const dayNumber = (date: string): number => {
     const [y, m, d] = date.split('-').map(Number);

@@ -35,6 +35,12 @@
         "today": "Dziś",
         "insights": "Statystyki"
     },
+    "calendar": {
+        "title": "Kalendarz",
+        "previousMonth": "Poprzedni miesiąc",
+        "nextMonth": "Następny miesiąc",
+        "noTime": "Brak zarejestrowanego czasu"
+    },
     "summary": {
         "hoursToday": "Godziny dziś",
         "hoursYesterday": "Godziny wczoraj",
@@ -49,8 +55,6 @@
         "hoursPerMonth": "Godziny miesięcznie, {year}"
     },
     "timer": {
-        "resume": "Wznów",
-        "startNew": "Zacznij nowy",
         "runningSince": "Stoper działa od {date}",
         "stop": "Zatrzymaj",
         "startHint": "Start (zatrzymuje inne stopery)",
@@ -130,6 +134,7 @@
         "dark": "Ciemny",
         "light": "Jasny",
         "dock": "Pokaż w Docku",
+        "showCodes": "Pokazuj kody projektów",
         "hideOnBlur": "Ukryj przy zmianie okna",
         "idleAfter": "Wykryj bezczynność po",
         "min": "min",

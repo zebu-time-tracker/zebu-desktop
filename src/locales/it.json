@@ -35,6 +35,12 @@
         "today": "Oggi",
         "insights": "Statistiche"
     },
+    "calendar": {
+        "title": "Calendario",
+        "previousMonth": "Mese precedente",
+        "nextMonth": "Mese successivo",
+        "noTime": "Nessun tempo registrato"
+    },
     "summary": {
         "hoursToday": "Ore oggi",
         "hoursYesterday": "Ore ieri",
@@ -49,8 +55,6 @@
         "hoursPerMonth": "Ore al mese, {year}"
     },
     "timer": {
-        "resume": "Riprendi",
-        "startNew": "Avvia nuovo",
         "runningSince": "Timer attivo dal {date}",
         "stop": "Ferma",
         "startHint": "Avvia (ferma gli altri timer)",
@@ -130,6 +134,7 @@
         "dark": "Scuro",
         "light": "Chiaro",
         "dock": "Mostra nel Dock",
+        "showCodes": "Mostra i codici progetto",
         "hideOnBlur": "Nascondi al cambio app",
         "idleAfter": "Rileva inattività dopo",
         "min": "min",

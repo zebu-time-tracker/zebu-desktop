@@ -6,6 +6,7 @@ import Insights from './Insights.vue';
 import Settings from './Settings.vue';
 import { isApplePlatform } from './entryForm';
 import { i18n } from './i18n';
+import './fonts.css';
 import './style.css';
 import './settings.css';
 import './mac.css';

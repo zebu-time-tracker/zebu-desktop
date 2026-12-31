@@ -35,6 +35,12 @@
         "today": "Today",
         "insights": "Insights"
     },
+    "calendar": {
+        "title": "Calendar",
+        "previousMonth": "Previous month",
+        "nextMonth": "Next month",
+        "noTime": "No time tracked"
+    },
     "summary": {
         "hoursToday": "Hours today",
         "hoursYesterday": "Hours yesterday",
@@ -49,8 +55,6 @@
         "hoursPerMonth": "Hours per month, {year}"
     },
     "timer": {
-        "resume": "Resume",
-        "startNew": "Start new",
         "runningSince": "Timer running since {date}",
         "stop": "Stop",
         "startHint": "Start (stops any other timer)",
@@ -130,6 +134,7 @@
         "dark": "Dark",
         "light": "Light",
         "dock": "Show in Dock",
+        "showCodes": "Show project codes",
         "hideOnBlur": "Hide when changing focus",
         "idleAfter": "Detect idle after",
         "min": "min",

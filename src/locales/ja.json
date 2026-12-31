@@ -35,6 +35,12 @@
         "today": "今日",
         "insights": "統計"
     },
+    "calendar": {
+        "title": "カレンダー",
+        "previousMonth": "前の月",
+        "nextMonth": "次の月",
+        "noTime": "記録された時間はありません"
+    },
     "summary": {
         "hoursToday": "今日の時間",
         "hoursYesterday": "昨日の時間",
@@ -49,8 +55,6 @@
         "hoursPerMonth": "月別の時間、{year}"
     },
     "timer": {
-        "resume": "再開",
-        "startNew": "新しく開始",
         "runningSince": "{date} からタイマー実行中",
         "stop": "停止",
         "startHint": "開始 (他のタイマーは停止)",
@@ -130,6 +134,7 @@
         "dark": "ダーク",
         "light": "ライト",
         "dock": "Dock に表示",
+        "showCodes": "プロジェクトコードを表示",
         "hideOnBlur": "フォーカスが外れたら隠す",
         "idleAfter": "無操作を検出:",
         "min": "分",

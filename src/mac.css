@@ -6,7 +6,7 @@
    Green stays for what is running and for the one primary action. It is not
    the colour of the chrome. */
 
-html[data-platform='mac'] body {
+html[data-platform='mac'][data-window] body {
     font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
 
@@ -37,6 +37,43 @@ html[data-platform='mac'] .header-actions button:hover,
 html[data-platform='mac'] .header-actions button.active {
     background: color-mix(in srgb, var(--text) 10%, transparent);
     color: var(--text);
+}
+
+/* the footer: plain items in one row, as in the system's own popovers, and the
+   shortcut as grey text, as in its menus */
+html[data-platform='mac'] .footer {
+    padding: 6px 5px;
+}
+html[data-platform='mac'] .footer button {
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    padding: 0 7px;
+}
+html[data-platform='mac'] .footer button.new-timer {
+    gap: 5px;
+    border: none;
+    border-radius: 6px;
+}
+/* it starts timers as its neighbour does, so it has the same ink */
+html[data-platform='mac'] .footer .footer-icon {
+    color: var(--text);
+}
+html[data-platform='mac'] .footer .kbd-keys {
+    display: inline;
+    margin-left: 4px;
+}
+html[data-platform='mac'] .footer .kbd-hint {
+    display: inline; /* text like the words beside it, on their line */
+    padding: 0;
+    background: none;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: inherit;
+}
+html[data-platform='mac'] .footer button:hover,
+html[data-platform='mac'] .footer button.active {
+    background: color-mix(in srgb, var(--text) 10%, transparent);
 }
 
 /* the system's own checkbox, in the system's accent colour */
@@ -98,13 +135,7 @@ html[data-platform='mac'] .week-nav {
     padding: 0 10px;
 }
 
-html[data-platform='mac'] .running-elsewhere-time {
-    font-family: inherit;
-}
-
 /* ---- type no smaller than 11px ---- */
-html[data-platform='mac'] .entry-stats,
-html[data-platform='mac'] .entry-client,
 html[data-platform='mac'] .preset-sub,
 html[data-platform='mac'] .preset-confirm,
 html[data-platform='mac'] .shortcut-taken {

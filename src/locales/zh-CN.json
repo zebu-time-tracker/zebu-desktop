@@ -35,6 +35,12 @@
         "today": "今天",
         "insights": "统计"
     },
+    "calendar": {
+        "title": "日历",
+        "previousMonth": "上个月",
+        "nextMonth": "下个月",
+        "noTime": "没有记录时间"
+    },
     "summary": {
         "hoursToday": "今日时长",
         "hoursYesterday": "昨日时长",
@@ -49,8 +55,6 @@
         "hoursPerMonth": "每月时长，{year}"
     },
     "timer": {
-        "resume": "继续",
-        "startNew": "新建计时",
         "runningSince": "计时器自 {date} 运行中",
         "stop": "停止",
         "startHint": "开始 (将停止其他计时器)",
@@ -130,6 +134,7 @@
         "dark": "深色",
         "light": "浅色",
         "dock": "在 Dock 中显示",
+        "showCodes": "显示项目代码",
         "hideOnBlur": "失去焦点时隐藏",
         "idleAfter": "闲置检测时间",
         "min": "分钟",

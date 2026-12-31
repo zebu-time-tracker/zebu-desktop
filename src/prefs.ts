@@ -15,6 +15,8 @@ export interface Prefs {
     hideOnBlur: boolean;
     idleEnabled: boolean;
     idleMinutes: number;
+    /** The project's code before its name, on rows and in the calendar. */
+    showCodes: boolean;
     language: string; // 'system' or a locale code from SUPPORTED_LOCALES
     shortcuts: Shortcuts; // system-wide hotkeys, one accelerator per action ('' = unbound)
     /** Which first-run offer of hotkeys this install has answered; 0 before any (src/shortcuts.ts). */
@@ -33,6 +35,7 @@ export const defaultPrefs = (): Prefs => ({
     hideOnBlur: true,
     idleEnabled: true,
     idleMinutes: 10,
+    showCodes: true,
     language: 'system',
     shortcuts: noShortcuts(),
     shortcutDefaults: 0,

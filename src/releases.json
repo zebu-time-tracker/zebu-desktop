@@ -1,5 +1,15 @@
 [
     {
+        "version": "0.2.20",
+        "date": "2026-12-31",
+        "notes": [
+            "A redesigned timer list.",
+            "A calendar to see your month and jump to a day.",
+            "A running timer stays in its place in the list.",
+            "Project codes, with a setting to hide them."
+        ]
+    },
+    {
         "version": "0.2.19",
         "date": "2026-12-31",
         "notes": ["Changelog wording can be updated without a new version."]

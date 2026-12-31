@@ -38,7 +38,7 @@ import {
     type Preset,
     type PresetRow,
 } from './presets';
-import { cardFor, clientOf, relativeDay } from './lastTimer';
+import { clientOf, offersLastTimer, relativeDay } from './lastTimer';
 import {
     accelerator,
     assignShortcut,
@@ -61,6 +61,7 @@ import { justUpdated, releasesBetween, shownReleases, type Release } from './rel
 import { loadSiteReleases, siteReleases } from './siteLog';
 import releases from './releases.json';
 import ReleaseNotes from './ReleaseNotes.vue';
+import Calendar from './Calendar.vue';
 import EntryText from './EntryText.vue';
 import { endedLabel } from './endedLabel';
 import { takesTimeOn } from './projectDates';
@@ -308,6 +309,14 @@ const goDate = (date: string) => {
     refresh();
 };
 
+// ---- calendar ----
+const calendarOpen = ref(false);
+const calendarEl = ref<HTMLElement | null>(null);
+const pickDay = (date: string) => {
+    calendarOpen.value = false;
+    if (date !== selectedDate.value) goDate(date);
+};
+
 const shiftWeek = (weeks: number) => {
     const d = new Date(selectedDate.value + 'T00:00:00');
     d.setDate(d.getDate() + weeks * 7);
@@ -538,14 +547,17 @@ interface LastTimer {
     workspace?: string; // the timer only means something on the workspace it came from
 }
 const lastTimer = ref<LastTimer | null>(null);
-// The card above the list: the running timer, or the last one. While its entry
-// is in the day on show the card stands for it, and the list leaves it out.
-const card = computed(() => cardFor(running.value ? running.value.id : lastTimer.value?.entry_id, dayEntries.value, !!sheet.value?.week_locked));
-const cardEntry = computed(() => card.value.row);
-const listEntries = computed(() => dayEntries.value.filter((e) => e.id !== cardEntry.value?.id));
-// a timer running on another day has its own banner
-const runningCard = computed(() => !!running.value && !!cardEntry.value);
-const showLastTimer = computed(() => !running.value && !!lastTimer.value && card.value.card);
+// Where today's list would be, while today has nothing in it: the earlier day's
+// timer, to go on with. Once there are rows, each has its own ▶ and ■, and no
+// row ever moves: a wrong one is stopped by a second click in the same place.
+const showLastTimer = computed(
+    () =>
+        !running.value &&
+        !sheet.value?.week_locked &&
+        // the sheet in hand may still be another week's
+        weekDays.value.some((d) => d.date === today.value) &&
+        offersLastTimer(lastTimer.value?.date, selectedDate.value, today.value, dayEntries.value.length),
+);
 const forgetLastTimer = () => {
     lastTimer.value = null;
     try {
@@ -616,16 +628,11 @@ const flashEntry = (id: string) => {
 };
 
 // "Last running timer", and from which day when that is not today.
-/** Today's timer offers Resume and Start new; an earlier day's, Resume old timer and Start today. */
-const lastTimerIsToday = computed(() => {
-    void now.value; // re-checked on each tick, so an open popover relabels at midnight
-    return lastTimer.value?.date === todayStr();
-});
 const lastTimerHeading = computed(() => {
     void now.value;
     const last = lastTimer.value;
     const today = todayStr();
-    return last && last.date !== today ? `${t('timer.lastActive')} · ${relativeDay(last.date, today, intlLocale.value)}` : t('timer.lastActive');
+    return last ? `${t('timer.lastActive')} · ${relativeDay(last.date, today, intlLocale.value)}` : '';
 });
 
 // Restart the old entry itself, on its own day — what Resume does for today's.
@@ -651,6 +658,8 @@ const runningExtra = computed(() => (running.value ? Math.max(0, elapsed(running
 // entry itself only carries the name, the rest comes from the sheet's projects.
 const projectById = (id: string) => sheet.value?.projects.find((p) => p.id === id) ?? null;
 const projectOf = (entry: Entry) => projectById(entry.project_id);
+/** The project's code, unless Settings hides them. */
+const codeOf = (projectId: string) => (prefs.value.showCodes ? projectById(projectId)?.code : null);
 /** "Ended Dec 23" when that keeps a timer from being started on the project today, else ''. */
 const cannotStart = (projectId: string): string => (takesTimeOn(projectById(projectId), today.value) ? '' : endedLabel(projectById(projectId), today.value));
 
@@ -669,7 +678,7 @@ const statsFor = (entry: Entry): ProjectStats | null => {
 /** What a row, or the card standing for it, says about an entry. */
 const entryTextProps = (entry: Entry) => ({
     project: entry.project,
-    code: projectOf(entry)?.code,
+    code: codeOf(entry.project_id),
     client: projectOf(entry)?.client,
     task: entry.task,
     notes: entry.notes,
@@ -746,7 +755,7 @@ const runningStopButton = async (timeoutMs = 1500): Promise<HTMLElement | null> 
     const deadline = Date.now() + timeoutMs;
     for (;;) {
         await nextTick();
-        const button = document.querySelector<HTMLElement>('.last-timer-stop, .entry.running .entry-btn.stop');
+        const button = document.querySelector<HTMLElement>('.entry.running .entry-btn.stop');
         if (button) return button;
         if (Date.now() > deadline) return null;
         await new Promise((resolve) => setTimeout(resolve, 50));
@@ -1049,7 +1058,6 @@ const loggingIdle = ref(false);
 /** A bound hotkey as this platform writes it: ⇧⌘S on a Mac, Ctrl+Shift+S on Windows. */
 const shortcutText = (accel: string): string => formatAccelerator(accel, appleKeys ? undefined : { ctrl: t('form.ctrlKey'), super: superKeyName(platformName) });
 const saveKeys = computed(() => saveShortcutKeys(appleKeys, t('form.ctrlKey')));
-const newEntryKeys = computed(() => newEntryShortcutKeys(appleKeys, t('form.ctrlKey')));
 const onSheetKeydown = (e: KeyboardEvent) => {
     if (!isSaveShortcut(e, appleKeys)) return;
     e.preventDefault();
@@ -1309,11 +1317,14 @@ const fitPopover = async () => {
         Array.from(list.children)
             .filter((el) => !el.classList.contains('entry') && !el.classList.contains('empty'))
             .reduce((sum, el) => sum + outerHeight(el), 0) + parseFloat(getComputedStyle(list).paddingBottom);
-    const floor = Math.max(formOpen.value && entryFormEl.value ? entryFormEl.value.scrollHeight + 34 : 0, notesSheetEl.value ? notesSheetEl.value.scrollHeight + 34 : 0);
-    const key = [chrome, rowHeight, rows.length, extra, floor].map((n) => Math.round(n * 10)).join('|');
+    const floor = Math.max(calendarEl.value ? calendarEl.value.offsetTop + calendarEl.value.offsetHeight + 8 : 0, formOpen.value && entryFormEl.value ? entryFormEl.value.scrollHeight + 34 : 0, notesSheetEl.value ? notesSheetEl.value.scrollHeight + 34 : 0);
+    // The last timer's card says all an empty today has to say: no blank list
+    // under it, unless something opened over the window needs the room.
+    const compact = showLastTimer.value && !presetsOpen.value && !offerShown.value;
+    const key = [chrome, rowHeight, rows.length, extra, floor, Number(compact)].map((n) => Math.round(n * 10)).join('|');
     if (key === lastFit) return; // nothing that affects the height has changed
     lastFit = key;
-    invoke('fit_popover', { chrome, row: rowHeight, entries: rows.length, extra, floor }).catch(() => {});
+    invoke('fit_popover', { chrome, row: rowHeight, entries: rows.length, extra, floor, compact }).catch(() => {});
 };
 
 watch(
@@ -1336,7 +1347,7 @@ watch(
 // Every refresh replaces `sheet`, so this covers entries coming and going, a
 // timer starting or stopping, the running-elsewhere and resume banners, a
 // locked week and the stats lines; the rest changes the chrome or row text.
-watch([sheet, lastTimer, showLastTimer, errorMessage, loading, intlLocale, releaseLogOpen, updatedNote, updatePromptOpen, listHeld, formOpen, formError, draftRestored, () => form.value.notes], fitPopover, { flush: 'post' });
+watch([sheet, lastTimer, showLastTimer, errorMessage, loading, intlLocale, releaseLogOpen, updatedNote, updatePromptOpen, listHeld, formOpen, formError, draftRestored, calendarOpen, () => prefs.value.showCodes, () => form.value.notes], fitPopover, { flush: 'post' });
 
 // who's signed in: only the live socket's block is read from it here
 const me = ref<{ name: string; email: string; broadcast?: unknown } | null>(null);
@@ -1622,6 +1633,12 @@ const { recording, shortcutTaken, applyShortcut, setShortcut, startRecording } =
 /** Whether this desktop lets an app have system-wide hotkeys; where it does not, the commands to bind instead. */
 const shortcutSupport = ref<{ supported: boolean; command: string }>({ supported: true, command: '' });
 
+/** The hotkey someone gave an action, as text; '' while it has none that works. */
+const ownKeys = (action: ShortcutAction): string => (shortcutSupport.value.supported && !shortcutTaken.value[action] ? shortcutText(prefs.value.shortcuts[action]) : '');
+/** What the New timer button says to press: their own hotkey, else the window's ⌘N, which works either way. */
+const newTimerKeys = computed(() => (ownKeys('newTimer') ? [ownKeys('newTimer')] : newEntryShortcutKeys(appleKeys, t('form.ctrlKey'))));
+const presetsTitle = computed(() => (ownKeys('showPresets') ? `${t('footer.presets')} (${ownKeys('showPresets')})` : t('footer.presets')));
+
 let refusedUnlisten: UnlistenFn | null = null;
 onMounted(() => {
     listen<ShortcutAction[]>('shortcuts-refused', (e) => {
@@ -1671,6 +1688,8 @@ const offer = ref<ShortcutOffer | null>(null);
 const updatePromptShown = computed(() => updatePromptOpen.value && !listHeld.value);
 /** The card waits its turn behind anything else that has the window: a sheet, the update prompt, an idle question. */
 const offerShown = computed(() => !!offer.value && !formOpen.value && !releaseLogOpen.value && !updatePromptOpen.value && !listHeld.value);
+// both need the room an empty day gives up (`compact` in fitPopover)
+watch([presetsOpen, offerShown], fitPopover, { flush: 'post' });
 /** Whether "Turn on" has anything to bind. */
 const offerHasWork = computed(() => !!offer.value && offer.value.actions.some((action) => offer.value?.draft[action]));
 
@@ -1745,6 +1764,7 @@ const clearOverlays = (stash: boolean) => {
     editingEntry.value = null;
     releaseLogOpen.value = false;
     recording.value = null;
+    calendarOpen.value = false;
     closePresets();
 };
 
@@ -1831,6 +1851,7 @@ const onKeydown = (e: KeyboardEvent) => {
         e.preventDefault();
         if (view.value !== 'main' || sheet.value?.week_locked || formOpen.value) return;
         if (presetsOpen.value) closePresets();
+        calendarOpen.value = false;
         releaseLogOpen.value = false;
         openForm();
         return;
@@ -1844,6 +1865,7 @@ const onKeydown = (e: KeyboardEvent) => {
     }
     if (e.key !== 'Escape') return;
     if (releaseLogOpen.value) releaseLogOpen.value = false;
+    else if (calendarOpen.value) calendarOpen.value = false;
     else if (presetsOpen.value) closePresets();
     // the sheet, even from inside its project search, which opens with it (board #532)
     else if (formOpen.value) formOpen.value = false;
@@ -1899,6 +1921,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             <span class="header-title">{{ headerLabel }}</span>
             <div class="header-actions">
                 <button v-if="!isToday" :title="t('header.jumpToToday')" @click="goDate(todayStr())">{{ t('header.today') }} <Icon name="jump" :size="10" /></button>
+                <button :title="t('calendar.title')" :aria-label="t('calendar.title')" :aria-expanded="calendarOpen" :class="{ active: calendarOpen }" @click="calendarOpen = !calendarOpen"><Icon name="calendar" :size="14" /></button>
                 <!-- opens the insights panel in its own window (src-tauri: toggle_insights) -->
                 <button :title="t('header.insights')" :class="{ active: insightsOpen }" @click="toggleInsights">
                     <svg class="icon-chart" viewBox="0 0 14 14" width="13" height="13" aria-hidden="true">
@@ -1909,6 +1932,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                 </button>
             </div>
         </header>
+
+        <!-- the month, hanging from its button: point at a day to read it, click to go there -->
+        <div v-if="calendarOpen" class="popover-backdrop" @click="calendarOpen = false"></div>
+        <div v-if="calendarOpen && sheet" ref="calendarEl" class="calendar-popout">
+            <Calendar :selected="selectedDate" :today="today" :week-start="sheet.week_start" :week-entries="sheet.entries" :elapsed="elapsed" :code-of="codeOf" @pick="pickDay" @resized="fitPopover" />
+        </div>
 
         <!-- week strip -->
         <div class="week">
@@ -1926,33 +1955,16 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             <button class="week-nav" @click="shiftWeek(1)"><Icon name="chevronRight" :size="11" /></button>
         </div>
 
-        <!-- the running timer, or the last one with the two ways to go on. The same card for both, so
-             stopping only swaps the buttons; it stands for the entry's row, which leaves the list. -->
-        <section
-            v-if="runningCard || (showLastTimer && lastTimer)"
-            class="last-timer"
-            :class="{ 'is-running': runningCard, asking: runningCard && idleAsk?.entryId === cardEntry?.id, flash: cardEntry && cardEntry.id === flashId }"
-            :data-entry="cardEntry?.id"
-        >
-            <p class="last-timer-head">{{ runningCard ? t('form.timerRunning') : lastTimerHeading }}</p>
+        <!-- an earlier day's timer, offered while today is empty (see showLastTimer) -->
+        <section v-if="showLastTimer && lastTimer" class="last-timer">
+            <p class="last-timer-head">{{ lastTimerHeading }}</p>
             <div class="last-timer-work">
-                <template v-if="cardEntry">
-                    <EntryText v-bind="entryTextProps(cardEntry)" @edit="openEdit(cardEntry)" />
-                    <button class="entry-time editable last-timer-time" :title="t('entry.edit')" @click="openEdit(cardEntry, 'duration')">{{ formatMinutes(elapsed(cardEntry)) }}</button>
-                </template>
-                <template v-else-if="lastTimer">
-                    <EntryText :project="lastTimer.project" :client="lastTimer.client" :task="lastTimer.task" :notes="lastTimer.notes" :ended="cannotStart(lastTimer.project_id)" />
-                    <span v-if="lastTimer.minutes != null" class="last-timer-time">{{ formatMinutes(lastTimer.minutes) }}</span>
-                </template>
+                <EntryText :project="lastTimer.project" :code="codeOf(lastTimer.project_id)" :client="lastTimer.client" :task="lastTimer.task" :notes="lastTimer.notes" :ended="cannotStart(lastTimer.project_id)" />
+                <span v-if="lastTimer.minutes != null" class="last-timer-time">{{ formatMinutes(lastTimer.minutes) }}</span>
             </div>
             <div class="last-timer-actions">
-                <!-- the idle prompt hangs from this button, in its own window (src-tauri: show_idle_prompt) -->
-                <button v-if="runningCard" class="last-timer-stop" @click="stopTimer"><Icon name="stop" /> {{ t('timer.stop') }}</button>
-                <template v-else>
-                    <!-- green is the likelier one: going on with today's timer, or starting an earlier day's afresh -->
-                    <button :class="{ 'last-timer-main': lastTimerIsToday }" :disabled="cannotResumeLast" @click="resumeLastTimer"><Icon v-if="lastTimerIsToday" name="play" /> {{ lastTimerIsToday ? t('timer.resume') : t('newDay.resumeOld') }}</button>
-                    <button :class="{ 'last-timer-main': !lastTimerIsToday }" :disabled="!!lastTimer && !!cannotStart(lastTimer.project_id)" @click="startLastTimerAgain"><Icon v-if="!lastTimerIsToday" name="play" /> {{ lastTimerIsToday ? t('timer.startNew') : t('newDay.confirm') }}</button>
-                </template>
+                <button :disabled="cannotResumeLast" @click="resumeLastTimer">{{ t('newDay.resumeOld') }}</button>
+                <button class="last-timer-main" :disabled="!!cannotStart(lastTimer.project_id)" @click="startLastTimerAgain"><Icon name="play" /> {{ t('newDay.confirm') }}</button>
             </div>
         </section>
 
@@ -1975,7 +1987,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             <span class="re-entry">
                 <span class="re-text">
                     <span v-full-text="runningElsewhere.project" class="re-project clamp2">{{ runningElsewhere.project }}</span>
-                    <span v-full-text="[runningElsewhere.task, runningElsewhere.notes].filter(Boolean).join(' — ')" class="re-sub clamp2">{{ [runningElsewhere.task, runningElsewhere.notes].filter(Boolean).join(' — ') || '&nbsp;' }}</span>
+                    <span v-full-text="[runningElsewhere.task, runningElsewhere.notes].filter(Boolean).join(' - ')" class="re-sub clamp2">{{ [runningElsewhere.task, runningElsewhere.notes].filter(Boolean).join(' - ') || '&nbsp;' }}</span>
                 </span>
                 <span class="running-elsewhere-time">{{ formatMinutes(elapsed(runningElsewhere)) }}</span>
             </span>
@@ -1986,11 +1998,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             <p v-if="errorMessage" class="error">{{ errorMessage }}</p>
             <p v-if="sheet?.week_locked" class="muted locked-note">{{ t('entry.weekLocked') }}</p>
 
-            <div v-if="!listEntries.length && !loading" class="empty" :class="{ raised: running || showLastTimer }">
+            <div v-if="!dayEntries.length && !loading && !showLastTimer" class="empty" :class="{ raised: running }">
                 <button class="btn-outline" @click="openForm()">{{ isToday ? t('footer.newTimer') : t('timer.addEntry') }}</button>
             </div>
 
-            <div v-for="entry in listEntries" :key="entry.id" class="entry" :class="{ running: entry.timer_started_at, asking: entry.timer_started_at && idleAsk?.entryId === entry.id, flash: entry.id === flashId }" :data-entry="entry.id">
+            <div v-for="entry in dayEntries" :key="entry.id" class="entry" :class="{ running: entry.timer_started_at, asking: entry.timer_started_at && idleAsk?.entryId === entry.id, flash: entry.id === flashId }" :data-entry="entry.id">
                 <EntryText v-bind="entryTextProps(entry)" @edit="openEdit(entry)" />
                 <button
                     v-if="!entry.locked && !sheet?.week_locked"
@@ -2010,7 +2022,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                     :title="t('timer.startHint')"
                     @click="resumeEntry(entry.id, entry.project_id)"
                 >
-                    <Icon name="play" :size="11" />
+                    <Icon name="play" :size="14" />
                 </button>
                 <span v-if="entry.locked" class="entry-lock" :title="t('entry.invoiced')"><Icon name="lock" /></span>
             </div>
@@ -2149,11 +2161,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
         <!-- footer -->
         <footer class="footer">
             <div class="footer-left">
-                <button v-if="!sheet?.week_locked" class="new-timer" :title="`${t('footer.newEntry')} (${newEntryKeys.join(appleKeys ? '' : '+')})`" aria-keyshortcuts="Meta+N Control+N" @click="openForm()">
-                    <Icon name="plus" :size="11" /> {{ t('footer.newTimer') }}<span class="kbd-keys" aria-hidden="true"><kbd v-for="key in newEntryKeys" :key="key" class="kbd-hint">{{ key }}</kbd></span>
+                <button v-if="!sheet?.week_locked" class="new-timer" :title="`${t('footer.newEntry')} (${newTimerKeys.join(appleKeys ? '' : '+')})`" aria-keyshortcuts="Meta+N Control+N" @click="openForm()">
+                    <Icon name="plus" :size="11" /> {{ t('footer.newTimer') }}<span class="kbd-keys" aria-hidden="true"><kbd v-for="key in newTimerKeys" :key="key" class="kbd-hint">{{ key }}</kbd></span>
                 </button>
                 <!-- saved starting points; also reachable by hotkey (src-tauri: show_presets) -->
-                <button v-if="!sheet?.week_locked" :title="t('footer.presets')" class="footer-icon" :class="{ active: presetsOpen }" @click="togglePresets"><Icon name="star" :size="15" /></button>
+                <button v-if="!sheet?.week_locked" :title="presetsTitle" :aria-label="t('footer.presets')" class="footer-icon" :class="{ active: presetsOpen }" @click="togglePresets"><Icon name="star" :size="15" /></button>
             </div>
             <div class="footer-right">
                 <button :title="t('footer.settings')" aria-keyshortcuts="Meta+Comma" @click="openSettings">
@@ -2298,6 +2310,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     gap: 6px;
 }
 .header-actions button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 20px;
     color: rgba(255, 255, 255, 0.9);
     padding: 2px 7px;
     border-radius: 6px;
@@ -2313,7 +2329,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     display: flex;
     align-items: stretch;
     background: var(--bg-raised);
-    border-bottom: 1px solid var(--border);
+    border-bottom: 0.5px solid var(--rule);
     flex: none;
 }
 .week-nav {
@@ -2348,7 +2364,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 .day-total {
     color: var(--muted);
     font-size: 11px;
-    font-variant-numeric: tabular-nums;
 }
 .day.selected {
     border-bottom-color: var(--accent);
@@ -2364,10 +2379,17 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 }
 
 /* ---- entries ---- */
+/* No scroll bar: a Mac with a mouse keeps a strip free for one, and rows
+   stopped short of the edge. The row cut in half at the bottom says there is
+   more (fitPopover). */
 .entries {
     flex: 1;
     overflow-y: auto;
     padding: 0 0 8px;
+    scrollbar-width: none;
+}
+.entries::-webkit-scrollbar {
+    display: none;
 }
 .empty.raised {
     padding-bottom: 28px;
@@ -2383,12 +2405,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 .entry {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 9px 12px;
-    border-bottom: 1px solid var(--border);
+    gap: 16px;
+    padding: 12px 14px;
+    border-bottom: 0.5px solid var(--rule); /* a hairline; a whole pixel where the screen has no half */
 }
 .entry.running {
-    background: var(--accent-soft);
+    background: var(--running);
 }
 /* idle time waits for an answer: amber until it has one, as in the extension */
 .entry.asking {
@@ -2397,10 +2419,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 }
 .entry.running.asking .entry-time {
     color: var(--warn-text);
-    animation: none;
 }
-.entry.flash,
-.last-timer.flash {
+.entry.flash {
     animation: entry-flash 2s ease-out;
 }
 @keyframes entry-flash {
@@ -2468,7 +2488,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     border-radius: 50%;
     background: var(--accent);
     flex-shrink: 0;
-    animation: pulse-dot 1.6s ease-in-out infinite;
+    animation: pulse-dot 1s ease-in-out infinite;
 }
 @keyframes pulse-dot {
     0%,
@@ -2481,11 +2501,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 }
 .running-elsewhere-time {
     font-weight: 700;
-    font-variant-numeric: tabular-nums;
     color: var(--accent);
     white-space: nowrap;
-    font-family: ui-monospace, Menlo, monospace;
-    animation: pulse-dot 1.6s ease-in-out infinite;
+    animation: pulse-dot 1s ease-in-out infinite;
 }
 .running-elsewhere-text {
     flex: 1;
@@ -2511,29 +2529,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     background: var(--bg-raised);
     overflow: hidden;
 }
-/* The same card while its timer runs: nothing moves when it stops. */
-.last-timer.is-running {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-}
-.last-timer.is-running .last-timer-time {
-    color: var(--accent);
-}
-/* idle time waiting for an answer, as on a row */
-.last-timer.asking {
-    border-color: var(--warn);
-    background: var(--warn-soft);
-}
-.last-timer.asking .last-timer-time {
-    color: var(--warn-text);
-}
-.last-timer.is-running .last-timer-actions button {
-    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-}
-.last-timer.is-running .last-timer-actions button:hover {
-    border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 8%, var(--bg-raised));
-}
 .last-timer-head {
     padding: 8px 12px 0;
     text-align: center;
@@ -2544,18 +2539,13 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 4px 12px 10px;
+    padding: 10px 12px;
     font-size: 13px;
-}
-/* the client above the project */
-.last-timer-work :deep(.entry-client) {
-    order: -1;
 }
 .last-timer-work .last-timer-time {
     flex: none;
-    font-size: 15px;
+    font-size: 17px;
     font-weight: 600;
-    font-variant-numeric: tabular-nums;
 }
 /* buttons, each with its own edge and shadow: a strip across the foot of the
    card read as part of the card, not as something to press */
@@ -2626,9 +2616,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     opacity: 0.75;
 }
 .entry-time {
-    font-variant-numeric: tabular-nums;
-    font-size: 14px;
+    font-size: 17px; /* the project name's: the two things read first */
+    line-height: 22px;
     font-weight: 600;
+    /* level with the button beside it */
+    position: relative;
+    top: 0.5px;
 }
 .entry-time.editable {
     padding: 0;
@@ -2643,18 +2636,16 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 }
 .entry.running .entry-time {
     color: var(--accent);
-    animation: pulse-dot 1.6s ease-in-out infinite;
 }
 .entry-btn {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 26px;
-    height: 26px;
+    width: 34px;
+    height: 34px;
     border-radius: 50%;
-    border: 1px solid var(--border);
-    color: var(--muted);
-    font-size: 11px;
+    border: 1px solid color-mix(in srgb, var(--muted) 75%, transparent);
+    color: color-mix(in srgb, var(--muted) 45%, transparent);
     flex: none;
 }
 .entry-btn:disabled {
@@ -2673,6 +2664,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 }
 .entry-lock {
     display: flex;
+    justify-content: center;
+    flex: none;
+    width: 34px; /* the buttons', so the times above and below line up */
     color: var(--muted);
 }
 .locked-note {
@@ -2754,7 +2748,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 .duration {
     width: 74px;
     text-align: center;
-    font-variant-numeric: tabular-nums;
     flex: none;
 }
 .sheet-actions {
@@ -2823,7 +2816,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     border-radius: 50%;
     background: var(--accent);
     flex: none;
-    animation: pulse-dot 1.6s ease-in-out infinite;
+    animation: pulse-dot 1s ease-in-out infinite;
 }
 /* click-away closes the presets popout */
 .popover-backdrop {
@@ -2853,6 +2846,16 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     /* the window is only as tall as the day's list (see fit_popover), so the
        rows scroll rather than the popout running off the top edge */
     max-height: calc(100vh - 50px);
+}
+.calendar-popout {
+    position: absolute;
+    top: 40px;
+    right: 8px;
+    z-index: 30;
+    background: var(--bg-raised);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
 .presets-title {
     padding: 0 2px;

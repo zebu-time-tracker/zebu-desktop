@@ -347,9 +347,13 @@ const MAX_ROWS: f64 = 5.5;
 
 /// Height of the entries list for `entries` rows of `row` px plus `extra` px
 /// of non-row content (the list's padding, a locked-week note), clamped to
-/// the row band.
-fn list_height(entries: usize, row: f64, extra: f64) -> f64 {
+/// the row band. `compact` is a day whose only content is the last timer's
+/// card, which is chrome: the list under it takes no room.
+fn list_height(entries: usize, row: f64, extra: f64, compact: bool) -> f64 {
     let content = entries as f64 * row + extra;
+    if compact && entries == 0 {
+        return content;
+    }
     content.clamp(MIN_ROWS * row, MAX_ROWS * row)
 }
 
@@ -380,7 +384,7 @@ fn popover_height(chrome: f64, list: f64, floor: f64, work_height: f64) -> f64 {
 /// Resizes the window to fit; it stays hanging from the tray icon because
 /// growth keeps the top edge where it is.
 #[tauri::command]
-fn fit_popover(app: tauri::AppHandle, chrome: f64, row: f64, entries: usize, extra: f64, floor: f64) {
+fn fit_popover(app: tauri::AppHandle, chrome: f64, row: f64, entries: usize, extra: f64, floor: f64, compact: bool) {
     let Some(window) = app.get_webview_window("main") else {
         return;
     };
@@ -390,7 +394,7 @@ fn fit_popover(app: tauri::AppHandle, chrome: f64, row: f64, entries: usize, ext
     let scale = window.scale_factor().unwrap_or(1.0);
     let origin = window.outer_position().map(|p| (p.x as f64, p.y as f64)).unwrap_or((0.0, 0.0));
     let work = work_area(&app, origin.0 + MAIN_WIDTH * scale / 2.0, origin.1 + 1.0);
-    let height = popover_height(chrome, list_height(entries, row, extra), floor, work.height / scale).round();
+    let height = popover_height(chrome, list_height(entries, row, extra, compact), floor, work.height / scale).round();
     let current = window.inner_size().map(|s| (s.height as f64 / scale).round()).unwrap_or(0.0);
     if current == height {
         return;
@@ -2299,35 +2303,42 @@ mod popover_height_tests {
     #[test]
     fn a_short_or_empty_day_still_gets_three_and_a_half_rows() {
         for entries in 0..=3 {
-            assert_eq!(list_height(entries, ROW, PAD), 3.5 * ROW, "{entries} entries");
+            assert_eq!(list_height(entries, ROW, PAD, false), 3.5 * ROW, "{entries} entries");
         }
     }
 
     #[test]
+    fn a_day_with_only_the_last_timers_card_has_no_blank_list() {
+        assert_eq!(list_height(0, ROW, PAD, true), PAD);
+        // a row that turns up is a list again, whatever was asked for
+        assert_eq!(list_height(1, ROW, PAD, true), 3.5 * ROW);
+    }
+
+    #[test]
     fn four_and_five_entries_fit_exactly_with_no_scrolling() {
-        assert_eq!(list_height(4, ROW, PAD), 4.0 * ROW + PAD);
-        assert_eq!(list_height(5, ROW, PAD), 5.0 * ROW + PAD);
+        assert_eq!(list_height(4, ROW, PAD, false), 4.0 * ROW + PAD);
+        assert_eq!(list_height(5, ROW, PAD, false), 5.0 * ROW + PAD);
     }
 
     #[test]
     fn six_or_more_stop_at_five_and_a_half_rows_and_scroll() {
-        assert_eq!(list_height(6, ROW, PAD), 5.5 * ROW);
-        assert_eq!(list_height(10, ROW, PAD), 5.5 * ROW);
+        assert_eq!(list_height(6, ROW, PAD, false), 5.5 * ROW);
+        assert_eq!(list_height(10, ROW, PAD, false), 5.5 * ROW);
     }
 
     #[test]
     fn a_locked_week_note_counts_as_list_content() {
         // five rows plus a note would run past 5.5 rows, so the cap wins
-        assert_eq!(list_height(5, ROW, PAD + 30.0), 5.5 * ROW);
+        assert_eq!(list_height(5, ROW, PAD + 30.0, false), 5.5 * ROW);
         // three rows plus a note just outgrow 3.5 rows: the note stays visible
-        assert_eq!(list_height(3, ROW, PAD + 30.0), 3.0 * ROW + PAD + 30.0);
-        assert_eq!(list_height(2, ROW, PAD + 30.0), 3.5 * ROW);
+        assert_eq!(list_height(3, ROW, PAD + 30.0, false), 3.0 * ROW + PAD + 30.0);
+        assert_eq!(list_height(2, ROW, PAD + 30.0, false), 3.5 * ROW);
     }
 
     #[test]
     fn shorter_rows_make_a_shorter_window() {
         // a day whose projects carry no stats line renders shorter rows
-        assert_eq!(list_height(6, 52.0, PAD), 5.5 * 52.0);
+        assert_eq!(list_height(6, 52.0, PAD, false), 5.5 * 52.0);
     }
 
     #[test]
