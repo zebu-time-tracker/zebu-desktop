@@ -156,8 +156,8 @@ onMounted(() => {
             <p v-if="!minutesOn(shown) && !entriesOn?.length" class="muted cal-none">{{ t('calendar.noTime') }}</p>
             <template v-else-if="entriesOn">
                 <div v-for="entry in entriesOn.slice(0, MOST)" :key="entry.id" class="cal-item">
-                    <span class="cal-item-name"><span v-if="codeOf(entry.project_id)" class="cal-code">[{{ codeOf(entry.project_id) }}] </span>{{ entry.project }}</span>
-                    <span class="cal-item-sub">{{ [entry.task, entry.notes].filter(Boolean).join(' — ') }}</span>
+                    <span class="cal-item-name"><span v-if="codeOf(entry.project_id)" class="cal-code">{{ codeOf(entry.project_id) }}</span>{{ entry.project }}</span>
+                    <span class="cal-item-sub">{{ [entry.task, entry.notes].filter(Boolean).join(' - ') }}</span>
                     <span class="cal-item-time">{{ formatMinutes(elapsed(entry)) }}</span>
                 </div>
                 <p v-if="entriesOn.length > MOST" class="muted cal-none">+{{ entriesOn.length - MOST }}</p>
@@ -214,7 +214,6 @@ onMounted(() => {
     height: 28px;
     padding: 0;
     border-radius: 7px;
-    font-variant-numeric: tabular-nums;
 }
 .cal-number {
     font-size: 11px;
@@ -277,7 +276,6 @@ onMounted(() => {
     font-weight: 600;
     line-height: 23px;
     margin-bottom: 6px;
-    font-variant-numeric: tabular-nums;
 }
 .cal-item {
     display: grid;
@@ -300,13 +298,15 @@ onMounted(() => {
 .cal-code {
     color: var(--muted);
 }
+.cal-code {
+    margin-right: 4px;
+}
 .cal-item-sub {
     font-size: 11px;
 }
 .cal-item-time {
     font-size: 11px;
     font-weight: 600;
-    font-variant-numeric: tabular-nums;
 }
 .cal-none {
     font-size: 11px;

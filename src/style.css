@@ -9,6 +9,8 @@
     --muted: #9a9a9a;
     --accent: #16a34a;
     --accent-soft: rgba(22, 163, 74, 0.18);
+    --running: rgba(22, 163, 74, 0.18);
+    --rule: #707070;
     --hit: rgba(34, 197, 94, 0.3);
     --danger: #ef4444;
     /* idle time waiting for an answer; the text shade is readable on the tint */
@@ -31,6 +33,8 @@
     --text: #1a1a1a;
     --muted: #737373;
     --accent-soft: rgba(22, 163, 74, 0.12);
+    --running: #effff4;
+    --rule: #1a1a1a;
     --hit: rgba(22, 163, 74, 0.22);
     --warn-text: #92400e;
     }
@@ -45,6 +49,8 @@
     --text: #1a1a1a;
     --muted: #737373;
     --accent-soft: rgba(22, 163, 74, 0.12);
+    --running: #effff4;
+    --rule: #1a1a1a;
     --hit: rgba(22, 163, 74, 0.22);
     --warn-text: #92400e;
 }
@@ -70,6 +76,10 @@ body {
     border-radius: 12px;
     user-select: none;
     -webkit-user-select: none;
+}
+/* the timer's own window is set in Zebu's typeface on every system */
+html:not([data-window]) body {
+    font-family: 'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 button {

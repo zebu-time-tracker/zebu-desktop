@@ -18,8 +18,12 @@ const ICONS = {
     plus: { fill: false, d: 'M8 3v10M3 8h10' },
     /** "Go there": to today, or to the day a timer is running on. */
     jump: { fill: false, d: 'M5 11l6-6M6 5h5v5' },
-    /** Still open, not invoiced yet: a circle of ten dots. */
-    open: { fill: true, d: 'M7.05 2.40a0.95 0.95 0 1 0 1.9 0a0.95 0.95 0 1 0 -1.9 0ZM10.34 3.47a0.95 0.95 0 1 0 1.9 0a0.95 0.95 0 1 0 -1.9 0ZM12.38 6.27a0.95 0.95 0 1 0 1.9 0a0.95 0.95 0 1 0 -1.9 0ZM12.38 9.73a0.95 0.95 0 1 0 1.9 0a0.95 0.95 0 1 0 -1.9 0ZM10.34 12.53a0.95 0.95 0 1 0 1.9 0a0.95 0.95 0 1 0 -1.9 0ZM7.05 13.60a0.95 0.95 0 1 0 1.9 0a0.95 0.95 0 1 0 -1.9 0ZM3.76 12.53a0.95 0.95 0 1 0 1.9 0a0.95 0.95 0 1 0 -1.9 0ZM1.72 9.73a0.95 0.95 0 1 0 1.9 0a0.95 0.95 0 1 0 -1.9 0ZM1.72 6.27a0.95 0.95 0 1 0 1.9 0a0.95 0.95 0 1 0 -1.9 0ZM3.76 3.47a0.95 0.95 0 1 0 1.9 0a0.95 0.95 0 1 0 -1.9 0Z' },
+    /** Hours not invoiced yet: a dotted hourglass. */
+    hourglass: {
+        fill: false,
+        thin: true,
+        d: 'M2.13 0.75H1.25L1.95 1.48M3.88 0.75H5.63M7.38 0.75H9.13M10.88 0.75H12.63M14.38 0.75H15.25L14.53 1.48M13.08 2.92L11.63 4.38M10.18 5.83L8.73 7.28M7.28 8.72L5.83 10.18M4.38 11.62L2.93 13.07M1.48 14.53L0.75 15.25H1.66M3.47 15.25H5.28M7.09 15.25H8.91M10.72 15.25H12.53M14.34 15.25H15.25L14.55 14.53M13.15 13.07L11.75 11.62M10.35 10.18L8.95 8.72M7.55 7.28L6.15 5.83M4.75 4.38L3.35 2.92',
+    },
     calendar: { fill: false, d: 'M3.6 3.4h8.8a1.1 1.1 0 0 1 1.1 1.1v7.9a1.1 1.1 0 0 1-1.1 1.1H3.6a1.1 1.1 0 0 1-1.1-1.1V4.5a1.1 1.1 0 0 1 1.1-1.1ZM2.5 6.8h11M5.4 1.9v2.4M10.6 1.9v2.4' },
     lock: { fill: true, d: 'M5.5 7V5.5a2.5 2.5 0 0 1 5 0V7h.4a1.1 1.1 0 0 1 1.1 1.1v4.3a1.1 1.1 0 0 1-1.1 1.1H5.1A1.1 1.1 0 0 1 4 12.4V8.1A1.1 1.1 0 0 1 5.1 7h.4Zm1.3 0h2.4V5.5a1.2 1.2 0 0 0-2.4 0V7Z' },
 } as const;
@@ -32,8 +36,8 @@ export type IconName = keyof typeof ICONS;
             :d="ICONS[name].d"
             :fill="ICONS[name].fill ? 'currentColor' : 'none'"
             :stroke="ICONS[name].fill ? 'none' : 'currentColor'"
-            stroke-width="1.7"
-            stroke-linecap="round"
+            :stroke-width="'thin' in ICONS[name] ? 1.1 : 1.7"
+            :stroke-linecap="'thin' in ICONS[name] ? 'butt' : 'round'"
             stroke-linejoin="round"
         />
     </svg>

@@ -6,7 +6,7 @@
    Green stays for what is running and for the one primary action. It is not
    the colour of the chrome. */
 
-html[data-platform='mac'] body {
+html[data-platform='mac'][data-window] body {
     font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
 
@@ -133,10 +133,6 @@ html[data-platform='mac'] .day {
 }
 html[data-platform='mac'] .week-nav {
     padding: 0 10px;
-}
-
-html[data-platform='mac'] .running-elsewhere-time {
-    font-family: inherit;
 }
 
 /* ---- type no smaller than 11px ---- */

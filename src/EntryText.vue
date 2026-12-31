@@ -4,11 +4,12 @@ import { useI18n } from 'vue-i18n';
 import type { ProjectStats } from './api';
 import { budgetLevel, formatHours } from './entryStats';
 import { vFullText } from './fullText';
+import BudgetPie from './BudgetPie.vue';
 import Icon from './Icon.vue';
 import { intlLocale } from './i18n';
 import { vTip } from './tip';
 
-// What an entry is about: [code] project, client, task — notes, totals. The
+// What an entry is about: code and project, task - notes, client, totals. The
 // same on a row of the list and on the card above it, which stands for a row.
 defineProps<{
     project: string | null;
@@ -35,7 +36,7 @@ const { t } = useI18n();
         <span v-full-text="`${code ? `[${code}] ` : ''}${project ?? ''}`" class="entry-project">
             <!-- the code, the name (two lines at most, then "…", issue 531), the link -->
             <span class="entry-project-line">
-                <span class="entry-name clamp2"><span v-if="code" class="entry-code">[{{ code }}] </span>{{ project }}</span>
+                <span class="entry-name clamp2"><span v-if="code" class="entry-code">{{ code }}</span>{{ project }}</span>
                 <!-- opens the project in the browser, never the edit sheet -->
                 <button v-if="projectUrl" class="entry-open" :title="t('entry.viewProject')" :aria-label="t('entry.viewProject')" @click.stop="openUrl(projectUrl)">
                     <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true">
@@ -45,7 +46,7 @@ const { t } = useI18n();
             </span>
             <span v-if="waiting" class="entry-waiting" :class="{ live: waitingNow }">⏳ {{ waiting }}</span>
         </span>
-        <span v-if="task || notes" v-full-text="[task, notes].filter(Boolean).join(' — ')" class="entry-sub clamp2">{{ [task, notes].filter(Boolean).join(' — ') }}</span>
+        <span v-if="task || notes" v-full-text="[task, notes].filter(Boolean).join(' - ')" class="entry-sub clamp2">{{ [task, notes].filter(Boolean).join(' - ') }}</span>
         <!-- one quiet line for what is about the project rather than the work -->
         <span v-if="client || ended" class="entry-about">
             <span v-if="client" v-full-text="client" class="entry-client">{{ client }}</span>
@@ -55,11 +56,11 @@ const { t } = useI18n();
         <span v-if="stats" class="entry-about entry-stats">
             <!-- a symbol and a number each; the words are in the tooltip -->
             <span v-tip="`${t('entry.uninvoiced')}: ${formatHours(stats.uninvoiced_minutes, intlLocale, t('units.hour'))}`" class="entry-stat">
-                <Icon name="open" :size="12" />{{ formatHours(stats.uninvoiced_minutes, intlLocale, t('units.hour')) }}
+                <Icon name="hourglass" :size="13" />{{ formatHours(stats.uninvoiced_minutes, intlLocale, t('units.hour')) }}
             </span>
             <!-- only projects with a budget get a budget part -->
             <span v-if="stats.budget_pct !== null" class="entry-stat budget" :class="budgetLevel(stats.budget_pct)" v-tip="`${t('entry.budget')}: ${stats.budget_pct}%`">
-                <span class="budget-bar"><span class="budget-fill" :style="{ width: `${Math.min(100, Math.max(0, stats.budget_pct))}%` }"></span></span>{{ stats.budget_pct }}%
+                <BudgetPie :pct="stats.budget_pct" />{{ stats.budget_pct }}%
             </span>
         </span>
     </div>
@@ -71,7 +72,7 @@ const { t } = useI18n();
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 1px;
 }
 .entry-client {
     min-width: 0;
@@ -79,8 +80,8 @@ const { t } = useI18n();
     text-overflow: ellipsis;
 }
 .entry-project {
-    font-size: 15px;
-    line-height: 19px;
+    font-size: 17px;
+    line-height: 22px;
     font-weight: 600;
     white-space: nowrap;
     overflow: hidden;
@@ -101,10 +102,23 @@ const { t } = useI18n();
     min-width: 0;
 }
 .entry-code {
+    display: inline-block;
+    max-width: 100%;
+    margin-right: 7px;
+    padding: 1px 5px 0;
+    border: 1px solid color-mix(in srgb, var(--muted) 75%, transparent);
+    border-radius: 4px;
     color: var(--muted);
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-    margin-right: 2px;
+    font-size: 10px;
+    font-weight: 400;
+    line-height: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    /* its middle on the middle of the capitals beside it */
+    vertical-align: middle;
+    position: relative;
+    top: -1.5px;
 }
 .entry-text.editable {
     cursor: pointer;
@@ -112,38 +126,26 @@ const { t } = useI18n();
 .entry-text.editable:hover .entry-project {
     text-decoration: underline;
 }
-.entry-stats {
-    margin-top: 5px;
-}
 .entry-about {
     display: flex;
     align-items: center;
     gap: 12px;
     color: var(--muted);
-    font-size: 11px;
-    line-height: 16px; /* whole pixels, so the bar and the numbers share one middle */
-    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    line-height: 16px;
     white-space: nowrap;
     overflow: hidden;
+}
+.entry-stats {
+    margin-top: 6px;
+    gap: 10px;
+    font-size: 11px;
 }
 .entry-stat {
     flex: none;
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-}
-.budget-bar {
-    width: 36px;
-    height: 4px;
-    border-radius: 2px;
-    background: color-mix(in srgb, currentColor 22%, transparent);
-    overflow: hidden;
-}
-.budget-fill {
-    display: block;
-    height: 100%;
-    border-radius: 2px;
-    background: currentColor;
+    gap: 5px;
 }
 .entry-stat.budget.warn {
     color: #d97706; /* amber: from 60% of the budget */
@@ -163,10 +165,13 @@ const { t } = useI18n();
     padding: 1px;
     color: var(--muted);
     border-radius: 3px;
+    opacity: 0; /* until the row is pointed at: at rest a row is only its words */
+}
+.entry-text:hover .entry-open {
     opacity: 0.7;
 }
-.entry-open:hover,
-.entry-open:focus-visible {
+.entry-text .entry-open:hover,
+.entry-text .entry-open:focus-visible {
     color: var(--accent);
     opacity: 1;
 }

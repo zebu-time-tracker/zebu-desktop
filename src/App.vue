@@ -1987,7 +1987,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             <span class="re-entry">
                 <span class="re-text">
                     <span v-full-text="runningElsewhere.project" class="re-project clamp2">{{ runningElsewhere.project }}</span>
-                    <span v-full-text="[runningElsewhere.task, runningElsewhere.notes].filter(Boolean).join(' — ')" class="re-sub clamp2">{{ [runningElsewhere.task, runningElsewhere.notes].filter(Boolean).join(' — ') || '&nbsp;' }}</span>
+                    <span v-full-text="[runningElsewhere.task, runningElsewhere.notes].filter(Boolean).join(' - ')" class="re-sub clamp2">{{ [runningElsewhere.task, runningElsewhere.notes].filter(Boolean).join(' - ') || '&nbsp;' }}</span>
                 </span>
                 <span class="running-elsewhere-time">{{ formatMinutes(elapsed(runningElsewhere)) }}</span>
             </span>
@@ -2004,7 +2004,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 
             <div v-for="entry in dayEntries" :key="entry.id" class="entry" :class="{ running: entry.timer_started_at, asking: entry.timer_started_at && idleAsk?.entryId === entry.id, flash: entry.id === flashId }" :data-entry="entry.id">
                 <EntryText v-bind="entryTextProps(entry)" @edit="openEdit(entry)" />
-                <span v-if="entry.timer_started_at" class="live-dot" role="img" :aria-label="t('form.timerRunning')" :title="t('form.timerRunning')"></span>
                 <button
                     v-if="!entry.locked && !sheet?.week_locked"
                     class="entry-time editable"
@@ -2015,7 +2014,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                 </button>
                 <span v-else class="entry-time">{{ formatMinutes(elapsed(entry)) }}</span>
                 <!-- the idle prompt hangs from this button, in its own window (src-tauri: show_idle_prompt) -->
-                <button v-if="entry.timer_started_at" class="entry-btn stop" :title="t('timer.stop')" @click="stopTimer"><Icon name="stop" :size="12" /></button>
+                <button v-if="entry.timer_started_at" class="entry-btn stop" :title="t('timer.stop')" @click="stopTimer"><Icon name="stop" :size="11" /></button>
                 <button
                     v-else-if="!entry.locked && !sheet?.week_locked"
                     class="entry-btn play"
@@ -2023,7 +2022,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                     :title="t('timer.startHint')"
                     @click="resumeEntry(entry.id, entry.project_id)"
                 >
-                    <Icon name="play" :size="12" />
+                    <Icon name="play" :size="14" />
                 </button>
                 <span v-if="entry.locked" class="entry-lock" :title="t('entry.invoiced')"><Icon name="lock" /></span>
             </div>
@@ -2330,7 +2329,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     display: flex;
     align-items: stretch;
     background: var(--bg-raised);
-    border-bottom: 1px solid var(--border);
+    border-bottom: 0.5px solid var(--rule);
     flex: none;
 }
 .week-nav {
@@ -2365,7 +2364,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 .day-total {
     color: var(--muted);
     font-size: 11px;
-    font-variant-numeric: tabular-nums;
 }
 .day.selected {
     border-bottom-color: var(--accent);
@@ -2407,12 +2405,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 .entry {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 9px 12px;
-    border-bottom: 1px solid var(--border);
+    gap: 16px;
+    padding: 12px 14px;
+    border-bottom: 0.5px solid var(--rule); /* a hairline; a whole pixel where the screen has no half */
 }
 .entry.running {
-    background: var(--accent-soft);
+    background: var(--running);
 }
 /* idle time waits for an answer: amber until it has one, as in the extension */
 .entry.asking {
@@ -2503,10 +2501,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 }
 .running-elsewhere-time {
     font-weight: 700;
-    font-variant-numeric: tabular-nums;
     color: var(--accent);
     white-space: nowrap;
-    font-family: ui-monospace, Menlo, monospace;
     animation: pulse-dot 1s ease-in-out infinite;
 }
 .running-elsewhere-text {
@@ -2546,24 +2542,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     padding: 10px 12px;
     font-size: 13px;
 }
-/* once a second, as a clock ticks */
-.live-dot {
-    flex: none;
-    width: 8px;
-    height: 8px;
-    margin-right: -4px; /* it belongs to the time beside it */
-    border-radius: 50%;
-    background: var(--accent);
-    animation: pulse-dot 1s ease-in-out infinite;
-}
-.entry.asking .live-dot {
-    background: var(--warn);
-}
 .last-timer-work .last-timer-time {
     flex: none;
-    font-size: 15px;
+    font-size: 17px;
     font-weight: 600;
-    font-variant-numeric: tabular-nums;
 }
 /* buttons, each with its own edge and shadow: a strip across the foot of the
    card read as part of the card, not as something to press */
@@ -2634,13 +2616,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     opacity: 0.75;
 }
 .entry-time {
-    font-variant-numeric: tabular-nums;
-    font-size: 15px; /* the project name's: the two things read first */
-    line-height: 19px;
+    font-size: 17px; /* the project name's: the two things read first */
+    line-height: 22px;
     font-weight: 600;
-    /* digits sit a little under the middle of their line: level with the button beside them */
+    /* level with the button beside it */
     position: relative;
-    top: -0.5px;
+    top: 0.5px;
 }
 .entry-time.editable {
     padding: 0;
@@ -2660,12 +2641,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 26px;
-    height: 26px;
+    width: 34px;
+    height: 34px;
     border-radius: 50%;
-    border: 1px solid var(--border);
-    color: var(--muted);
-    font-size: 11px;
+    border: 1px solid color-mix(in srgb, var(--muted) 75%, transparent);
+    color: color-mix(in srgb, var(--muted) 45%, transparent);
     flex: none;
 }
 .entry-btn:disabled {
@@ -2684,6 +2664,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 }
 .entry-lock {
     display: flex;
+    justify-content: center;
+    flex: none;
+    width: 34px; /* the buttons', so the times above and below line up */
     color: var(--muted);
 }
 .locked-note {
@@ -2765,7 +2748,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 .duration {
     width: 74px;
     text-align: center;
-    font-variant-numeric: tabular-nums;
     flex: none;
 }
 .sheet-actions {
