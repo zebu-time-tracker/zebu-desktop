@@ -1,23 +1,27 @@
 [
     {
+        "version": "0.2.19",
+        "date": "2026-12-31",
+        "notes": ["Changelog wording can be updated without a new version."]
+    },
+    {
         "version": "0.2.18",
         "date": "2026-12-31",
         "notes": [
-            "Projects past their end date say so, and those that block time after it can't be picked.",
-            "Entries show uninvoiced time as an icon and the budget as a small bar, and Stop and Resume are real buttons.",
-            "Mac: a plainer menu bar item with a right-click menu, and a popover that looks more like the rest of your Mac.",
-            "Settings open in their own window."
+            "Supports for projects with end dates.",
+            "Mac: a plainer mac oriented design.",
+            "Improved settings panel."
         ]
     },
     {
         "version": "0.2.17",
         "date": "2026-12-30",
-        "notes": ["What's new in each release, next to the update check in the settings, in the update prompt and after an update."]
+        "notes": ["Changelog visibility in app."]
     },
     {
         "version": "0.2.16",
         "date": "2026-12-30",
-        "notes": ["Linux: the window takes the keyboard every time it opens, so you can type a project straight after \"Start a new timer\"."]
+        "notes": ["Linux: small ux fixes for keyboard focus when starting new timer."]
     },
     {
         "version": "0.2.15",

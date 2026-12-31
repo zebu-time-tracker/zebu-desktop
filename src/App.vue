@@ -57,7 +57,8 @@ import { trayEntry as describeTray } from './tray';
 import { shortcutLabels, useShortcutRows } from './shortcutRows';
 import { usePrefs } from './usePrefs';
 import { checkForUpdates, dismissUpdate, installUpdate, maybeCheckForUpdates, updateBehind, updateCurrentVersion, updatePromptOpen, updateReleases, updateVersion } from './updater';
-import { justUpdated, mergeReleases, releasesBetween, type Release } from './releaseLog';
+import { justUpdated, releasesBetween, shownReleases, type Release } from './releaseLog';
+import { loadSiteReleases, siteReleases } from './siteLog';
 import releases from './releases.json';
 import ReleaseNotes from './ReleaseNotes.vue';
 import EntryText from './EntryText.vue';
@@ -1348,13 +1349,18 @@ const me = ref<{ name: string; email: string; broadcast?: unknown } | null>(null
 // new timer, and news must not take the keyboard from it.
 
 const SEEN_VERSION_KEY = 'zebu.seenVersion';
-const releaseLog = computed<Release[]>(() => mergeReleases(updateReleases.value, releases));
+const releaseLog = computed<Release[]>(() => shownReleases(siteReleases.value, updateReleases.value, releases));
 /** What the update on offer would bring; empty when the manifest has no notes. */
 const offeredReleases = computed(() => releasesBetween(releaseLog.value, updateCurrentVersion.value, updateVersion.value));
+
+watch(updateVersion, (version) => {
+    if (version) void loadSiteReleases();
+});
 
 const openReleaseLog = () => {
     updatedNote.value = false;
     releaseLogOpen.value = true;
+    void loadSiteReleases();
 };
 
 const appVersion = ref('');
