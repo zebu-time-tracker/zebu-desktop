@@ -1,5 +1,14 @@
 [
     {
+        "version": "0.2.21",
+        "date": "2026-12-31",
+        "notes": [
+            "Settings to show or hide uninvoiced hours and budgets.",
+            "Uninvoiced amounts beside the hours, off until you turn them on.",
+            "A new icon for uninvoiced time."
+        ]
+    },
+    {
         "version": "0.2.20",
         "date": "2026-12-31",
         "notes": [

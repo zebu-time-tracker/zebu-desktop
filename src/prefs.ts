@@ -17,6 +17,12 @@ export interface Prefs {
     idleMinutes: number;
     /** The project's code before its name, on rows and in the calendar. */
     showCodes: boolean;
+    /** The hours not invoiced yet, under a row's project. */
+    showUninvoiced: boolean;
+    /** What those hours are worth, beside them. Off until turned on. */
+    showAmounts: boolean;
+    /** How much of the project's budget is used, under a row's project. */
+    showBudgets: boolean;
     language: string; // 'system' or a locale code from SUPPORTED_LOCALES
     shortcuts: Shortcuts; // system-wide hotkeys, one accelerator per action ('' = unbound)
     /** Which first-run offer of hotkeys this install has answered; 0 before any (src/shortcuts.ts). */
@@ -36,6 +42,9 @@ export const defaultPrefs = (): Prefs => ({
     idleEnabled: true,
     idleMinutes: 10,
     showCodes: true,
+    showUninvoiced: true,
+    showAmounts: false,
+    showBudgets: true,
     language: 'system',
     shortcuts: noShortcuts(),
     shortcutDefaults: 0,

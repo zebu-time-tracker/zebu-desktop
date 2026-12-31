@@ -369,9 +369,13 @@ onUnmounted(() => {
                 </select>
             </div>
             <label class="form-control check gap"><input v-model="prefs.showCodes" type="checkbox" /> {{ t('settings.showCodes') }}</label>
+            <label class="form-control check"><input v-model="prefs.showUninvoiced" type="checkbox" /> {{ t('settings.showUninvoiced') }}</label>
+            <label class="form-control check"><input v-model="prefs.showAmounts" type="checkbox" /> {{ t('settings.showAmounts') }}</label>
+            <label class="form-control check"><input v-model="prefs.showBudgets" type="checkbox" /> {{ t('settings.showBudgets') }}</label>
             <!-- the Dock is macOS's; Windows has no taskbar button for a hidden tray popover to bring back -->
             <label v-if="appleKeys" class="form-control check"><input v-model="prefs.dock" type="checkbox" /> {{ t('settings.dock') }}</label>
             <label class="form-control check"><input v-model="prefs.hideOnBlur" type="checkbox" /> {{ t('settings.hideOnBlur') }}</label>
+            <hr class="form-control rule" />
             <div class="form-control check">
                 <label class="check"><input v-model="prefs.idleEnabled" type="checkbox" /> {{ t('settings.idleAfter') }}</label>
                 <input v-model.number="prefs.idleMinutes" type="number" min="1" max="120" class="num" :disabled="!prefs.idleEnabled" :aria-label="t('settings.idleAfter')" />
