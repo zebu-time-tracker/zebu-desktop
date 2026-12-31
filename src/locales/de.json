@@ -136,6 +136,7 @@
         "dock": "Im Dock anzeigen",
         "showCodes": "Projektcodes anzeigen",
         "showUninvoiced": "Offene Stunden anzeigen",
+        "showAmounts": "Offene Beträge anzeigen",
         "showBudgets": "Budgets anzeigen",
         "hideOnBlur": "Bei Fokuswechsel ausblenden",
         "idleAfter": "Inaktivität erkennen nach",

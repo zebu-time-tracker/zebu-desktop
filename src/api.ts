@@ -75,8 +75,14 @@ export interface ProjectOption extends ProjectDates {
 
 export interface ProjectStats {
     total_minutes: number;
-    uninvoiced_minutes: number;
-    budget_pct: number | null;
+    /** Absent, like the amount, for someone who may not see it. */
+    uninvoiced_minutes?: number;
+    /** What is left to invoice, in minor units of `currency`; null without a rate, absent from an older server. */
+    uninvoiced_amount?: number | null;
+    currency?: string;
+    /** What an hour of the running timer adds to the amount; null when nothing. */
+    running_rate_amount?: number | null;
+    budget_pct?: number | null;
     /** Set when the minutes include running timers (no ?banked=1): nothing is added on top. */
     live_included?: boolean;
 }

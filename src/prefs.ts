@@ -19,6 +19,8 @@ export interface Prefs {
     showCodes: boolean;
     /** The hours not invoiced yet, under a row's project. */
     showUninvoiced: boolean;
+    /** What those hours are worth, beside them. Off until turned on. */
+    showAmounts: boolean;
     /** How much of the project's budget is used, under a row's project. */
     showBudgets: boolean;
     language: string; // 'system' or a locale code from SUPPORTED_LOCALES
@@ -41,6 +43,7 @@ export const defaultPrefs = (): Prefs => ({
     idleMinutes: 10,
     showCodes: true,
     showUninvoiced: true,
+    showAmounts: false,
     showBudgets: true,
     language: 'system',
     shortcuts: noShortcuts(),

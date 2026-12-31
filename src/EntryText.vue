@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { useI18n } from 'vue-i18n';
-import { budgetLevel, formatHours, type ShownStats } from './entryStats';
+import { budgetLevel, uninvoicedText, type ShownStats } from './entryStats';
 import { vFullText } from './fullText';
 import BudgetPie from './BudgetPie.vue';
 import Icon from './Icon.vue';
@@ -54,8 +54,8 @@ const { t } = useI18n();
         <!-- where the project stands: its own line, so a long client moves nothing -->
         <span v-if="stats" class="entry-about entry-stats">
             <!-- a symbol and a number each; the words are in the tooltip -->
-            <span v-if="stats.uninvoiced_minutes !== null" v-tip="`${t('entry.uninvoiced')}: ${formatHours(stats.uninvoiced_minutes, intlLocale, t('units.hour'))}`" class="entry-stat">
-                <Icon name="stack" :size="10" />{{ formatHours(stats.uninvoiced_minutes, intlLocale, t('units.hour')) }}
+            <span v-if="stats.uninvoiced_minutes !== null || stats.uninvoiced_amount !== null" v-tip="`${t('entry.uninvoiced')}: ${uninvoicedText(stats, intlLocale, t('units.hour'))}`" class="entry-stat">
+                <Icon name="stack" :size="10" />{{ uninvoicedText(stats, intlLocale, t('units.hour')) }}
             </span>
             <!-- only projects with a budget get a budget part -->
             <span v-if="stats.budget_pct !== null" class="entry-stat budget" :class="budgetLevel(stats.budget_pct)" v-tip="`${t('entry.budget')}: ${stats.budget_pct}%`">

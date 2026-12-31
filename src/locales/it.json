@@ -136,6 +136,7 @@
         "dock": "Mostra nel Dock",
         "showCodes": "Mostra i codici progetto",
         "showUninvoiced": "Mostra le ore non fatturate",
+        "showAmounts": "Mostra gli importi non fatturati",
         "showBudgets": "Mostra i budget",
         "hideOnBlur": "Nascondi al cambio app",
         "idleAfter": "Rileva inattività dopo",

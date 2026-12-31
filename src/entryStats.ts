@@ -22,19 +22,56 @@ export const formatHours = (minutes: number, locale: string, unit = 'h'): string
     return `${n}${unit}`;
 };
 
+/** An amount in whole units of its own currency: what is left to bill at a glance, not an invoice. */
+export const formatAmount = (minor: number, currency: string, locale: string): string =>
+    new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(minor / 100);
+
+/** The server's totals of a project; it leaves out what a person may not see, and an older one the amount. */
+interface Totals {
+    total_minutes: number;
+    uninvoiced_minutes?: number;
+    uninvoiced_amount?: number | null;
+    running_rate_amount?: number | null;
+}
+
+/** The totals with the minutes the timer has run since the server banked them. */
+export const withRunning = <T extends Totals>(stats: T, extra: number, billable: boolean): T => ({
+    ...stats,
+    total_minutes: stats.total_minutes + extra,
+    ...(stats.uninvoiced_minutes == null ? {} : { uninvoiced_minutes: stats.uninvoiced_minutes + (billable ? extra : 0) }),
+    ...(stats.uninvoiced_amount == null ? {} : { uninvoiced_amount: stats.uninvoiced_amount + Math.round((extra * (stats.running_rate_amount ?? 0)) / 60) }),
+});
+
 /** What a row draws of its project's totals, null where it draws nothing. */
 export interface ShownStats {
     uninvoiced_minutes: number | null;
+    uninvoiced_amount: number | null;
+    currency: string;
     budget_pct: number | null;
 }
 
 /**
  * The totals left once Settings has had its say; the server leaves out what
- * a person may not see. Null when neither part is
+ * a person may not see. Null when no part is
  * left, so the row drops the whole line rather than keeping an empty one.
  */
-export const shownStats = (stats: { uninvoiced_minutes?: number; budget_pct?: number | null } | null, show: { showUninvoiced: boolean; showBudgets: boolean }): ShownStats | null => {
+export const shownStats = (
+    stats: { uninvoiced_minutes?: number; uninvoiced_amount?: number | null; currency?: string; budget_pct?: number | null } | null,
+    show: { showUninvoiced: boolean; showAmounts: boolean; showBudgets: boolean },
+): ShownStats | null => {
     const uninvoiced_minutes = (show.showUninvoiced ? stats?.uninvoiced_minutes : null) ?? null;
+    const amount = (show.showAmounts && stats?.currency ? stats.uninvoiced_amount : null) ?? 0;
+    const uninvoiced_amount = amount >= 50 ? amount : null; // under half a unit it would read "0"
     const budget_pct = (show.showBudgets ? stats?.budget_pct : null) ?? null;
-    return uninvoiced_minutes === null && budget_pct === null ? null : { uninvoiced_minutes, budget_pct };
+    if (uninvoiced_minutes === null && uninvoiced_amount === null && budget_pct === null) return null;
+    return { uninvoiced_minutes, uninvoiced_amount, currency: stats?.currency ?? '', budget_pct };
 };
+
+/** "13h · €1,172", or the one of the two that is shown; '' for neither. */
+export const uninvoicedText = (stats: ShownStats, locale: string, unit = 'h'): string =>
+    [
+        stats.uninvoiced_minutes === null ? '' : formatHours(stats.uninvoiced_minutes, locale, unit),
+        stats.uninvoiced_amount === null ? '' : formatAmount(stats.uninvoiced_amount, stats.currency, locale),
+    ]
+        .filter(Boolean)
+        .join('\u00a0\u2009·\u00a0\u2009');

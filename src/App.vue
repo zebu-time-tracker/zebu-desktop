@@ -63,7 +63,7 @@ import releases from './releases.json';
 import ReleaseNotes from './ReleaseNotes.vue';
 import Calendar from './Calendar.vue';
 import EntryText from './EntryText.vue';
-import { shownStats } from './entryStats';
+import { shownStats, withRunning } from './entryStats';
 import { endedLabel } from './endedLabel';
 import { takesTimeOn } from './projectDates';
 
@@ -670,11 +670,7 @@ const statsFor = (entry: Entry): ProjectStats | null => {
     const r = running.value;
     // Stats marked live_included hold the running time already.
     if (!r || r.project_id !== entry.project_id || !runningExtra.value || stats.live_included) return stats;
-    return {
-        ...stats,
-        total_minutes: stats.total_minutes + runningExtra.value,
-        uninvoiced_minutes: stats.uninvoiced_minutes + (r.is_billable ? runningExtra.value : 0),
-    };
+    return withRunning(stats, runningExtra.value, r.is_billable);
 };
 /** What a row, or the card standing for it, says about an entry. */
 const entryTextProps = (entry: Entry) => ({
@@ -1348,7 +1344,7 @@ watch(
 // Every refresh replaces `sheet`, so this covers entries coming and going, a
 // timer starting or stopping, the running-elsewhere and resume banners, a
 // locked week and the stats lines; the rest changes the chrome or row text.
-watch([sheet, lastTimer, showLastTimer, errorMessage, loading, intlLocale, releaseLogOpen, updatedNote, updatePromptOpen, listHeld, formOpen, formError, draftRestored, calendarOpen, () => prefs.value.showCodes, () => prefs.value.showUninvoiced, () => prefs.value.showBudgets, () => form.value.notes], fitPopover, { flush: 'post' });
+watch([sheet, lastTimer, showLastTimer, errorMessage, loading, intlLocale, releaseLogOpen, updatedNote, updatePromptOpen, listHeld, formOpen, formError, draftRestored, calendarOpen, () => prefs.value.showCodes, () => prefs.value.showUninvoiced, () => prefs.value.showAmounts, () => prefs.value.showBudgets, () => form.value.notes], fitPopover, { flush: 'post' });
 
 // who's signed in: only the live socket's block is read from it here
 const me = ref<{ name: string; email: string; broadcast?: unknown } | null>(null);
