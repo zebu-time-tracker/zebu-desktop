@@ -55,7 +55,7 @@ const { t } = useI18n();
         <span v-if="stats" class="entry-about entry-stats">
             <!-- a symbol and a number each; the words are in the tooltip -->
             <span v-if="stats.uninvoiced_minutes !== null" v-tip="`${t('entry.uninvoiced')}: ${formatHours(stats.uninvoiced_minutes, intlLocale, t('units.hour'))}`" class="entry-stat">
-                <Icon name="hourglass" :size="10" />{{ formatHours(stats.uninvoiced_minutes, intlLocale, t('units.hour')) }}
+                <Icon name="stack" :size="10" />{{ formatHours(stats.uninvoiced_minutes, intlLocale, t('units.hour')) }}
             </span>
             <!-- only projects with a budget get a budget part -->
             <span v-if="stats.budget_pct !== null" class="entry-stat budget" :class="budgetLevel(stats.budget_pct)" v-tip="`${t('entry.budget')}: ${stats.budget_pct}%`">

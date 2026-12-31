@@ -29,11 +29,12 @@ export interface ShownStats {
 }
 
 /**
- * The totals left once Settings has had its say. Null when neither part is
+ * The totals left once Settings has had its say; the server leaves out what
+ * a person may not see. Null when neither part is
  * left, so the row drops the whole line rather than keeping an empty one.
  */
-export const shownStats = (stats: { uninvoiced_minutes: number; budget_pct: number | null } | null, show: { showUninvoiced: boolean; showBudgets: boolean }): ShownStats | null => {
-    const uninvoiced_minutes = stats && show.showUninvoiced ? stats.uninvoiced_minutes : null;
-    const budget_pct = stats && show.showBudgets ? stats.budget_pct : null;
+export const shownStats = (stats: { uninvoiced_minutes?: number; budget_pct?: number | null } | null, show: { showUninvoiced: boolean; showBudgets: boolean }): ShownStats | null => {
+    const uninvoiced_minutes = (show.showUninvoiced ? stats?.uninvoiced_minutes : null) ?? null;
+    const budget_pct = (show.showBudgets ? stats?.budget_pct : null) ?? null;
     return uninvoiced_minutes === null && budget_pct === null ? null : { uninvoiced_minutes, budget_pct };
 };

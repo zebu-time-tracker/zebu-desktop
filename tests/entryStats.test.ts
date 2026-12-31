@@ -36,6 +36,8 @@ test('settings take the uninvoiced hours and the budget off a row', () => {
     assert.deepEqual(show(true, false), { uninvoiced_minutes: 90, budget_pct: null });
     assert.equal(show(false, false), null); // no empty line
     assert.equal(shownStats(null, { showUninvoiced: true, showBudgets: true }), null);
+    // a person who may not see them: nothing, not "0h"
+    assert.equal(shownStats({}, { showUninvoiced: true, showBudgets: true }), null);
     // a project with no budget has nothing left once the hours are off
     assert.equal(shownStats({ uninvoiced_minutes: 90, budget_pct: null }, { showUninvoiced: false, showBudgets: true }), null);
 });
