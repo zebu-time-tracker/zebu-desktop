@@ -10,7 +10,7 @@
     --accent: #16a34a;
     --accent-soft: rgba(22, 163, 74, 0.18);
     --running: rgba(22, 163, 74, 0.18);
-    --rule: #707070;
+    --rule: #444;
     --hit: rgba(34, 197, 94, 0.3);
     --danger: #ef4444;
     /* idle time waiting for an answer; the text shade is readable on the tint */
@@ -34,7 +34,7 @@
     --muted: #737373;
     --accent-soft: rgba(22, 163, 74, 0.12);
     --running: #effff4;
-    --rule: #1a1a1a;
+    --rule: #d9d9d9;
     --hit: rgba(22, 163, 74, 0.22);
     --warn-text: #92400e;
     }
@@ -50,7 +50,7 @@
     --muted: #737373;
     --accent-soft: rgba(22, 163, 74, 0.12);
     --running: #effff4;
-    --rule: #1a1a1a;
+    --rule: #d9d9d9;
     --hit: rgba(22, 163, 74, 0.22);
     --warn-text: #92400e;
 }
