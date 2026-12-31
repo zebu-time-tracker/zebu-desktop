@@ -2025,6 +2025,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                     <Icon name="play" :size="14" />
                 </button>
                 <span v-if="entry.locked" class="entry-lock" :title="t('entry.invoiced')"><Icon name="lock" /></span>
+                <!-- a closed week has no play buttons: hold the lock's place where other rows have one -->
+                <span v-else-if="sheet?.week_locked && !entry.timer_started_at && dayEntries.some((e) => e.locked)" class="entry-lock"></span>
             </div>
         </main>
 
