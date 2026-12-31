@@ -115,15 +115,28 @@ export const nextStop = <E>(stops: readonly E[], from: E | null | undefined): E 
     return at < 0 ? null : (stops[at + 1] ?? null);
 };
 
+/** The rows that can be chosen, by index; a greyed-out one is passed over, so the highlight never rests on it. */
+export type CanPick = (index: number) => boolean;
+const any: CanPick = () => true;
+
+/** The first row that can be chosen, or -1. */
+export const firstPick = (count: number, canPick: CanPick = any): number => {
+    for (let i = 0; i < count; i++) if (canPick(i)) return i;
+    return -1;
+};
+
 /** One row up or down, stopping at the ends; -1 when there are no rows. */
-export const step = (index: number, delta: 1 | -1, count: number): number => {
-    if (count <= 0) return -1;
-    if (index < 0) return 0;
-    return Math.min(Math.max(index + delta, 0), count - 1);
+export const step = (index: number, delta: 1 | -1, count: number, canPick: CanPick = any): number => {
+    if (index < 0) return firstPick(count, canPick);
+    for (let i = index + delta; i >= 0 && i < count; i += delta) if (canPick(i)) return i;
+    return Math.min(index, count - 1);
 };
 
 /** Where the highlight starts: on the current choice when it is listed, else the top. */
-export const homeIndex = (ids: string[], selected: string): number => (ids.length ? Math.max(ids.indexOf(selected), 0) : -1);
+export const homeIndex = (ids: string[], selected: string, canPick: CanPick = any): number => {
+    const at = ids.indexOf(selected);
+    return at >= 0 && canPick(at) ? at : firstPick(ids.length, canPick);
+};
 
 export interface ListChange {
     /** The rows now, by id, top to bottom. */
@@ -137,18 +150,20 @@ export interface ListChange {
     query: string;
     /** The id currently chosen. */
     selected: string;
+    canPick?: CanPick;
 }
 
 /** Where the highlight goes when the rows change. */
-export function settleActive({ ids, prevIds, index, queryChanged, query, selected }: ListChange): number {
+export function settleActive({ ids, prevIds, index, queryChanged, query, selected, canPick = any }: ListChange): number {
     if (!ids.length) return -1;
     // a new query ranks the rows afresh: the best match is the one to pick
-    if (queryChanged) return query.trim() ? 0 : homeIndex(ids, selected);
+    if (queryChanged) return query.trim() ? firstPick(ids.length, canPick) : homeIndex(ids, selected, canPick);
     // the same query over a refreshed list: stay on the row that was highlighted
     const id = prevIds[index];
     const kept = id === undefined ? -1 : ids.indexOf(id);
-    if (kept >= 0) return kept;
-    return Math.min(Math.max(index, 0), ids.length - 1);
+    if (kept >= 0 && canPick(kept)) return kept;
+    const near = Math.min(Math.max(index, 0), ids.length - 1);
+    return canPick(near) ? near : firstPick(ids.length, canPick);
 }
 
 /**

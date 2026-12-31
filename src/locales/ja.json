@@ -102,6 +102,7 @@
         "noProjects": "一致するプロジェクトがありません。",
         "noTasks": "一致するタスクがありません。",
         "noClient": "クライアントなし",
+        "ended": "{date} に終了",
         "newProjectLink": "Zebu で新しいプロジェクト ↗"
     },
     "presets": {

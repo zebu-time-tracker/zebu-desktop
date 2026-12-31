@@ -102,6 +102,7 @@
         "noProjects": "Geen passend project.",
         "noTasks": "Geen overeenkomende taak.",
         "noClient": "Geen klant",
+        "ended": "Geëindigd op {date}",
         "newProjectLink": "Nieuw project in Zebu ↗"
     },
     "presets": {

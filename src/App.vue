@@ -61,6 +61,8 @@ import { justUpdated, mergeReleases, releasesBetween, type Release } from './rel
 import releases from './releases.json';
 import ReleaseNotes from './ReleaseNotes.vue';
 import EntryText from './EntryText.vue';
+import { endedLabel } from './endedLabel';
+import { takesTimeOn } from './projectDates';
 
 const { t } = useI18n();
 
@@ -632,6 +634,8 @@ const resumeLastTimer = () => {
     act(() => showEntry(api.startTimer({ project_id: last.project_id, entry_id: last.entry_id, keep_date: true })));
 };
 
+/** Going on with the old entry is time on its own day; starting it again is time today. */
+const cannotResumeLast = computed(() => !!lastTimer.value && !takesTimeOn(projectById(lastTimer.value.project_id), lastTimer.value.date));
 const startLastTimerAgain = () => {
     const last = lastTimer.value;
     if (!last) return;
@@ -644,7 +648,10 @@ const runningExtra = computed(() => (running.value ? Math.max(0, elapsed(running
 
 // The row shows the project's client and code above and before its name; the
 // entry itself only carries the name, the rest comes from the sheet's projects.
-const projectOf = (entry: Entry) => sheet.value?.projects.find((p) => p.id === entry.project_id) ?? null;
+const projectById = (id: string) => sheet.value?.projects.find((p) => p.id === id) ?? null;
+const projectOf = (entry: Entry) => projectById(entry.project_id);
+/** "Ended Dec 23" when that keeps a timer from being started on the project today, else ''. */
+const cannotStart = (projectId: string): string => (takesTimeOn(projectById(projectId), today.value) ? '' : endedLabel(projectById(projectId), today.value));
 
 const statsFor = (entry: Entry): ProjectStats | null => {
     const stats = sheet.value?.project_stats?.[entry.project_id];
@@ -667,6 +674,7 @@ const entryTextProps = (entry: Entry) => ({
     notes: entry.notes,
     waiting: waitingLabel(entry),
     waitingNow: !!entry.agent_waiting,
+    ended: entry.timer_started_at || entry.locked || sheet.value?.week_locked ? '' : cannotStart(entry.project_id),
     stats: statsFor(entry),
     editable: !entry.locked && !sheet.value?.week_locked,
     projectUrl: entry.project_id ? projectUrl(entry.project_id) : null,
@@ -958,13 +966,13 @@ const applyIdleChoice = async (choice: string, shownMinutes?: number | null) => 
 
 // ---- actions ---------------------------------------------------------------
 
-const act = async (fn: () => Promise<unknown>) => {
+const act = async (fn: () => Promise<unknown>, failed: (message: string) => void = (message) => (errorMessage.value = message)) => {
     try {
         await fn();
         await refresh();
         updateTray();
     } catch (e: any) {
-        errorMessage.value = e.message === 'unauthenticated' ? '' : e.message;
+        failed(e.message === 'unauthenticated' ? '' : e.message);
     }
 };
 
@@ -996,6 +1004,15 @@ const autosizeNotes = () => {
 };
 const form = ref<EntryDraft>({ project_id: '', task_id: '', notes: '', duration: '', date: '' });
 const formProject = computed(() => sheet.value?.projects.find((p) => p.id === form.value.project_id));
+/** The day the sheet's time is for. */
+const formDay = computed(() => form.value.date || selectedDate.value);
+/** A project that takes no time on the day cannot be saved to; an entry already there can still be changed. */
+const canSubmit = computed(() => {
+    const { project_id } = form.value;
+    if (!project_id) return false;
+    const old = editingEntry.value;
+    return takesTimeOn(formProject.value, formDay.value) || (old?.project_id === project_id && old.date === formDay.value);
+});
 const formTasks = computed(() => formProject.value?.tasks ?? []);
 // What the duration field reads as, shown on the Log button ("Log 1:03" for
 // "1h3") so a shorthand is confirmed before it is saved; null while it
@@ -1020,7 +1037,7 @@ const onTaskPicked = (by: PickedBy) => {
 const onNotesKeydown = (e: KeyboardEvent) => {
     if (!isStartKey(e, form.value.notes, sheetState())) return;
     e.preventDefault();
-    if (form.value.project_id) submitForm();
+    if (canSubmit.value) submitForm();
 };
 let openedDuration = ''; // the prefill — only a changed duration rebases a live timer
 /** Said inside the sheet, where the person is looking, rather than on the list behind it. */
@@ -1035,7 +1052,7 @@ const newEntryKeys = computed(() => newEntryShortcutKeys(appleKeys, t('form.ctrl
 const onSheetKeydown = (e: KeyboardEvent) => {
     if (!isSaveShortcut(e, appleKeys)) return;
     e.preventDefault();
-    if (form.value.project_id) submitForm();
+    if (canSubmit.value) submitForm();
 };
 // The whole sheet as it was prefilled, so "did the user type anything?" is a
 // comparison rather than a guess (see popover.ts).
@@ -1062,7 +1079,7 @@ const openForm = (prefill?: Partial<Pick<EntryDraft, 'date' | 'duration'>>) => {
     idleToMove = null;
     loggingIdle.value = false;
     openedDuration = '';
-    openedForm = { ...newTimerPrefill(sheet.value?.projects ?? [], lastTimer.value), notes: '', duration: '', date: selectedDate.value, ...prefill };
+    openedForm = { ...newTimerPrefill(sheet.value?.projects ?? [], lastTimer.value, prefill?.date ?? selectedDate.value), notes: '', duration: '', date: selectedDate.value, ...prefill };
     // work typed before the popover was put away comes back rather than being
     // lost — unless the sheet opens for something else, which it would cover
     const draft = prefill ? null : takeDraft(stashedDraft.value, Date.now());
@@ -1168,7 +1185,11 @@ let submitting = false;
 const submitForm = () => {
     if (submitting) return;
     submitting = true;
-    return act(() => saveForm().finally(() => (submitting = false)));
+    // a refusal is said in the sheet, which covers the list's own error line
+    return act(
+        () => saveForm().finally(() => (submitting = false)),
+        (message) => ((formOpen.value ? formError : errorMessage).value = message),
+    );
 };
 
 // ---- the menubar pill as a play/pause button -------------------------------
@@ -1414,7 +1435,8 @@ let focusLoggedUnlisten: UnlistenFn | null = null;
 const openFocusSuggestion = (d: { project_id: string; task_id: string | null; minutes: number; notes: string }) => {
     if (view.value !== 'main' || sheet.value?.week_locked) return;
     closePresets();
-    const draft: EntryDraft = { project_id: d.project_id, task_id: d.task_id ?? '', notes: d.notes, duration: formatMinutes(d.minutes), date: toDateString(new Date()) };
+    const open = takesTimeOn(projectById(d.project_id), todayStr());
+    const draft: EntryDraft = { project_id: open ? d.project_id : '', task_id: (open && d.task_id) || '', notes: d.notes, duration: formatMinutes(d.minutes), date: toDateString(new Date()) };
     editingEntry.value = null;
     idleToMove = null;
     openedDuration = '';
@@ -1475,7 +1497,7 @@ const renameDraft = ref('');
 const confirmingDelete = ref<string | null>(null);
 
 /** This workspace's presets, resolved against the project list the sheet is showing. */
-const presetList = computed(() => presetRows(presetsFor(presets.value, auth.workspace), sheet.value?.projects ?? []));
+const presetList = computed(() => presetRows(presetsFor(presets.value, auth.workspace), sheet.value?.projects ?? [], today.value));
 const visiblePresets = computed(() => filterPresets(presetList.value, presetQuery.value));
 
 /**
@@ -1527,7 +1549,7 @@ const togglePresets = () => (presetsOpen.value ? closePresets() : openPresets())
 
 /** One press: the list goes away and the timer is running. */
 const startFromPreset = (row: PresetRow) => {
-    if (row.missing) return;
+    if (row.missing || row.blocked) return;
     closePresets();
     act(() => showEntry(api.startTimer({ project_id: row.preset.project_id, task_id: row.preset.task_id || null })));
 };
@@ -1913,7 +1935,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                     <button class="entry-time editable last-timer-time" :title="t('entry.edit')" @click="openEdit(cardEntry, 'duration')">{{ formatMinutes(elapsed(cardEntry)) }}</button>
                 </template>
                 <template v-else-if="lastTimer">
-                    <EntryText :project="lastTimer.project" :client="lastTimer.client" :task="lastTimer.task" :notes="lastTimer.notes" />
+                    <EntryText :project="lastTimer.project" :client="lastTimer.client" :task="lastTimer.task" :notes="lastTimer.notes" :ended="cannotStart(lastTimer.project_id)" />
                     <span v-if="lastTimer.minutes != null" class="last-timer-time">{{ formatMinutes(lastTimer.minutes) }}</span>
                 </template>
             </div>
@@ -1922,8 +1944,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                 <button v-if="runningCard" class="last-timer-stop" @click="stopTimer"><Icon name="stop" /> {{ t('timer.stop') }}</button>
                 <template v-else>
                     <!-- green is the likelier one: going on with today's timer, or starting an earlier day's afresh -->
-                    <button :class="{ 'last-timer-main': lastTimerIsToday }" @click="resumeLastTimer"><Icon v-if="lastTimerIsToday" name="play" /> {{ lastTimerIsToday ? t('timer.resume') : t('newDay.resumeOld') }}</button>
-                    <button :class="{ 'last-timer-main': !lastTimerIsToday }" @click="startLastTimerAgain"><Icon v-if="!lastTimerIsToday" name="play" /> {{ lastTimerIsToday ? t('timer.startNew') : t('newDay.confirm') }}</button>
+                    <button :class="{ 'last-timer-main': lastTimerIsToday }" :disabled="cannotResumeLast" @click="resumeLastTimer"><Icon v-if="lastTimerIsToday" name="play" /> {{ lastTimerIsToday ? t('timer.resume') : t('newDay.resumeOld') }}</button>
+                    <button :class="{ 'last-timer-main': !lastTimerIsToday }" :disabled="!!lastTimer && !!cannotStart(lastTimer.project_id)" @click="startLastTimerAgain"><Icon v-if="!lastTimerIsToday" name="play" /> {{ lastTimerIsToday ? t('timer.startNew') : t('newDay.confirm') }}</button>
                 </template>
             </div>
         </section>
@@ -1978,6 +2000,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                 <button
                     v-else-if="!entry.locked && !sheet?.week_locked"
                     class="entry-btn play"
+                    :disabled="!!cannotStart(entry.project_id)"
                     :title="t('timer.startHint')"
                     @click="resumeEntry(entry.id, entry.project_id)"
                 >
@@ -2063,6 +2086,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                     :search-placeholder="t('form.searchProject')"
                     :empty="t('form.noProjects')"
                     :no-client="t('form.noClient')"
+                    :date="formDay"
                     :create-label="t('form.newProjectLink')"
                     @create="openUrl(`${auth.workspace}/projects/create`)"
                     @picked="onProjectPicked"
@@ -2109,7 +2133,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                         {{ t('form.delete') }}
                     </button>
                     <button class="btn-outline" @click="formOpen = false">{{ t('common.cancel') }}</button>
-                    <button class="btn-primary" :disabled="!form.project_id" :aria-keyshortcuts="appleKeys ? 'Meta+Enter' : 'Control+Enter'" @click="submitForm">
+                    <button class="btn-primary" :disabled="!canSubmit" :aria-keyshortcuts="appleKeys ? 'Meta+Enter' : 'Control+Enter'" @click="submitForm">
                         {{ editingEntry ? t('form.save') : !form.duration && !loggingIdle ? t('form.start') : typedMinutes !== null ? t('form.logTime', { time: formatMinutes(typedMinutes) }) : t('form.log') }}<span class="kbd-keys" aria-hidden="true"><kbd v-for="key in saveKeys" :key="key" class="kbd-hint">{{ key }}</kbd></span>
                     </button>
                 </div>
@@ -2161,7 +2185,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                     v-for="(row, i) in visiblePresets"
                     :key="row.preset.id"
                     class="preset-row"
-                    :class="{ missing: row.missing, active: i === presetActive }"
+                    :class="{ missing: row.missing, blocked: row.blocked, active: i === presetActive }"
                     @mousemove="presetActive = i"
                 >
                     <template v-if="renamingPreset === row.preset.id">
@@ -2179,12 +2203,13 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                     <template v-else>
                         <button
                             class="preset-start"
-                            :disabled="row.missing"
+                            :disabled="row.missing || row.blocked"
                             :title="row.missing ? t('presets.missing') : t('presets.start', { name: row.preset.name })"
                             @click="startFromPreset(row)"
                         >
                             <span class="preset-name"><Hits :text="row.preset.name" :query="presetQuery" /></span>
                             <span class="preset-sub"><template v-if="row.missing">{{ t('presets.missing') }}</template><Hits v-else :text="row.subtitle" :query="presetQuery" /></span>
+                            <span v-if="endedLabel(row.project, today)" class="preset-sub">{{ endedLabel(row.project, today) }}</span>
                         </button>
                         <button v-if="confirmingDelete === row.preset.id" class="preset-confirm" @click="deletePreset(row)">
                             {{ t('presets.confirmDelete') }}
@@ -2547,7 +2572,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     box-shadow: 0 1px 1.5px rgba(0, 0, 0, 0.08);
     font-weight: 600;
 }
-.last-timer-actions button:hover {
+.last-timer-actions button:hover:enabled {
     background: color-mix(in srgb, var(--accent) 8%, var(--bg-raised));
 }
 .last-timer-actions button:active {
@@ -2559,11 +2584,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     border-color: var(--accent);
     color: #fff;
 }
-.last-timer-actions .last-timer-main:hover {
+.last-timer-actions .last-timer-main:hover:enabled {
     background: var(--header-from);
 }
 .last-timer-actions button:disabled {
-    opacity: 0.6;
+    opacity: 0.45;
+    cursor: default;
 }
 .last-timer-actions button:focus-visible {
     outline: 2px solid var(--text);
@@ -2625,7 +2651,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     font-size: 11px;
     flex: none;
 }
-.entry-btn.play:hover {
+.entry-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+.entry-btn.play:hover:enabled {
     background: var(--accent);
     border-color: var(--accent);
     color: #fff;
@@ -2880,6 +2910,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 }
 .preset-row.missing .preset-sub {
     color: var(--danger);
+}
+/* the project takes no time today: greyed out, its "Ended" label still readable */
+.preset-row.blocked .preset-name,
+.preset-row.blocked .preset-name + .preset-sub {
+    opacity: 0.45;
 }
 /* dim until the row is under the pointer, so a list of presets reads as names
    rather than as a column of controls */

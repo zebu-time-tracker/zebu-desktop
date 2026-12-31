@@ -115,3 +115,16 @@ test('Return in empty notes starts a new timer, and is a newline everywhere else
     assert.equal(isStartKey(press('Enter'), '', { ...timer, today: false }), false);
     assert.equal(isStartKey(press('Enter'), '', { ...timer, editing: true }), false);
 });
+
+test('a new timer does not start from a project that takes no time on the day (issue 556)', () => {
+    const projects = [
+        { id: 'over', tracking_ends_on: '2026-12-23', tasks: [{ id: 't1' }] },
+        { id: 'open', tasks: [] },
+    ];
+    const last = { project_id: 'over', task_id: 't1' };
+    assert.deepEqual(newTimerPrefill(projects, last, '2026-12-24'), { project_id: 'open', task_id: '' });
+    assert.deepEqual(newTimerPrefill(projects, null, '2026-12-24'), { project_id: 'open', task_id: '' });
+    assert.deepEqual(newTimerPrefill(projects.slice(0, 1), last, '2026-12-24'), { project_id: '', task_id: '' });
+    // its last day still counts
+    assert.deepEqual(newTimerPrefill(projects, last, '2026-12-23'), last);
+});

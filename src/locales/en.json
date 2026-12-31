@@ -102,6 +102,7 @@
         "noProjects": "No matching project.",
         "noTasks": "No matching task.",
         "noClient": "No client",
+        "ended": "Ended {date}",
         "newProjectLink": "New project in Zebu ↗"
     },
     "presets": {

@@ -162,3 +162,11 @@ test('the highlight starts on the first preset that can be started', () => {
     assert.equal(firstStartable(rows.slice(0, 1)), -1);
     assert.equal(firstStartable([]), -1);
 });
+
+test('a preset on a project that takes no time today cannot be started (issue 556)', () => {
+    const rows = (today: string) =>
+        presetRows([preset({ project_id: 'over' }), preset({ id: 'p2', project_id: 'open' })], [project({ id: 'over', ends_on: '2026-12-23', tracking_ends_on: '2026-12-23' }), project({ id: 'open', ends_on: '2026-12-23' })], today);
+    assert.deepEqual(rows('2026-12-23').map((r) => r.blocked), [false, false]);
+    assert.deepEqual(rows('2026-12-24').map((r) => r.blocked), [true, false]);
+    assert.equal(firstStartable(rows('2026-12-24')), 1);
+});

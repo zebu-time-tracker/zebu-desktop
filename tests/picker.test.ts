@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ProjectOption } from '../src/api.ts';
-import { focusLeftPicker, groupBy, homeIndex, listKey, nextStop, pointerMoved, settleActive, step, tabOutcome, type ListChange, type ListKeyPress } from '../src/picker.ts';
+import { firstPick, focusLeftPicker, groupBy, homeIndex, listKey, nextStop, pointerMoved, settleActive, step, tabOutcome, type ListChange, type ListKeyPress } from '../src/picker.ts';
 
 const project = (id: string, client: string | null): ProjectOption => ({ id, name: id, code: null, client, tasks: [] });
 const groupByClient = (projects: ProjectOption[], start = 0) =>
@@ -195,4 +195,31 @@ test('only a pointer that moved takes the highlight', () => {
     assert.equal(pointerMoved({ x: 10, y: 20 }, { x: 10, y: 20 }), false);
     assert.equal(pointerMoved({ x: 10, y: 20 }, { x: 10, y: 21 }), true);
     assert.equal(pointerMoved(null, { x: 10, y: 20 }), true);
+});
+
+// ---- rows that cannot be chosen (issue 556) ----------------------------------
+
+const not = (...blocked: number[]) => (i: number) => !blocked.includes(i);
+
+test('the arrows pass over a greyed-out row, and stay put when nothing beyond can be chosen', () => {
+    assert.equal(step(0, 1, 4, not(1, 2)), 3);
+    assert.equal(step(3, -1, 4, not(1, 2)), 0);
+    assert.equal(step(1, 1, 4, not(2, 3)), 1);
+    assert.equal(step(1, -1, 4, not(0)), 1);
+    assert.equal(step(-1, 1, 3, not(0)), 1);
+    assert.equal(step(-1, 1, 2, not(0, 1)), -1);
+});
+
+test('the highlight never lands on a greyed-out row', () => {
+    assert.equal(firstPick(3, not(0)), 1);
+    assert.equal(homeIndex(['a', 'b', 'c'], 'b', not(1)), 0);
+    assert.equal(homeIndex(['a', 'b'], 'b', not(0, 1)), -1);
+
+    const change = { ids: ['a', 'b'], prevIds: ['a', 'b'], index: 0, queryChanged: true, query: 'x', selected: '' };
+    // the best match is greyed out: Return takes the next one
+    assert.equal(settleActive({ ...change, canPick: not(0) }), 1);
+    // every match is: Return and Tab have nothing to take
+    assert.equal(settleActive({ ...change, canPick: not(0, 1) }), -1);
+    // the highlighted row was greyed out by a refetch
+    assert.equal(settleActive({ ...change, queryChanged: false, canPick: not(0) }), 1);
 });

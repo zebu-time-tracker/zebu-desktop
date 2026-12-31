@@ -102,6 +102,7 @@
         "noProjects": "没有匹配的项目。",
         "noTasks": "没有匹配的任务。",
         "noClient": "无客户",
+        "ended": "已于 {date} 结束",
         "newProjectLink": "在 Zebu 中新建项目 ↗"
     },
     "presets": {

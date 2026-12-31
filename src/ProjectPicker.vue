@@ -1,13 +1,16 @@
 <script setup lang="ts">
 // Project code and title above the client, both in the list and selected field.
 import { ref } from 'vue';
+import { toDateString } from './api';
 import type { ProjectOption } from './api';
+import { endedLabel } from './endedLabel';
 import type { PickedBy } from './picker';
+import { takesTimeOn } from './projectDates';
 import Hits from './Hits.vue';
 import MiddleTruncate from './MiddleTruncate.vue';
 import SearchSelect from './SearchSelect.vue';
 
-defineProps<{
+const props = defineProps<{
     modelValue: string;
     projects: ProjectOption[];
     placeholder: string;
@@ -17,6 +20,8 @@ defineProps<{
     noClient: string;
     /** Footer link; the timer stays a timer, so new projects are created in the web app. */
     createLabel: string;
+    /** The day the time is for (today when not given): a project that takes no time on it is greyed out. */
+    date?: string;
 }>();
 const emit = defineEmits<{ 'update:modelValue': [string]; picked: [by: PickedBy]; create: []; closed: [] }>();
 
@@ -24,6 +29,7 @@ const select = ref<{ open: () => void; focus: () => void } | null>(null);
 defineExpose({ open: () => select.value?.open(), focus: () => select.value?.focus() });
 
 const text = (p: ProjectOption) => `${p.code ?? ''} ${p.name} ${p.client ?? ''}`;
+const blocked = (p: ProjectOption) => !takesTimeOn(p, props.date || toDateString(new Date()));
 const client = (p: ProjectOption) => p.client ?? '';
 const label = (p: ProjectOption) => `${p.code ? `[${p.code}] ` : ''}${p.name}${p.client ? ` (${p.client})` : ''}`;
 </script>
@@ -36,6 +42,7 @@ const label = (p: ProjectOption) => `${p.code ? `[${p.code}] ` : ''}${p.name}${p
         :text="text"
         :label="label"
         :group-of="client"
+        :blocked="blocked"
         :no-group="noClient"
         :placeholder="placeholder"
         :search-placeholder="searchPlaceholder"
@@ -55,6 +62,7 @@ const label = (p: ProjectOption) => `${p.code ? `[${p.code}] ` : ''}${p.name}${p
                 </span>
                 <span v-if="option.client" class="picker-client">{{ option.client }}</span>
             </span>
+            <span v-if="endedLabel(option, date)" class="picker-ended">{{ endedLabel(option, date) }}</span>
         </template>
         <template #row="{ option, query }">
             <span class="picker-project">
@@ -64,6 +72,7 @@ const label = (p: ProjectOption) => `${p.code ? `[${p.code}] ` : ''}${p.name}${p
                 </span>
                 <span v-if="option.client" class="picker-client"><Hits :text="option.client" :query="query" /></span>
             </span>
+            <span v-if="endedLabel(option, date)" class="picker-ended">{{ endedLabel(option, date) }}</span>
         </template>
     </SearchSelect>
 </template>
