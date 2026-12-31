@@ -132,7 +132,7 @@ onMounted(() => {
                     <button
                         v-else
                         class="cal-day"
-                        :class="[`heat-${heat(minutesOn(date))}`, { selected: date === selected, today: date === today }]"
+                        :class="[`heat-${heat(minutesOn(date))}`, { today: date === today }]"
                         :data-day="date"
                         :tabindex="date === tabStop ? 0 : -1"
                         :aria-label="`${dayLabel(date, intlLocale)}, ${minutesOn(date) ? formatMinutes(minutesOn(date)) : t('calendar.noTime')}`"
@@ -172,7 +172,7 @@ onMounted(() => {
     padding: 12px;
 }
 .cal-month {
-    width: 232px;
+    width: 235px; /* seven whole-pixel squares and their gaps */
 }
 .cal-nav {
     display: flex;
@@ -218,7 +218,10 @@ onMounted(() => {
 }
 .cal-number {
     font-size: 11px;
-    line-height: 13px;
+    line-height: 14px;
+    /* digits sit a little under the middle of their line */
+    position: relative;
+    top: -0.5px;
     color: var(--muted);
 }
 /* the more hours, the greener: a month's shape before any number is read */
@@ -236,11 +239,19 @@ onMounted(() => {
     color: var(--text);
     font-weight: 700;
 }
-.cal-day.selected,
-.cal-day:hover,
+/* today: a green ring standing clear of its square, whatever the square's own green */
+.cal-day.today {
+    box-shadow:
+        inset 0 0 0 2px var(--accent),
+        inset 0 0 0 4px var(--bg-raised);
+}
+/* pointed at: the square only darkens a little */
+.cal-day:hover:not(.today),
+.cal-day:focus-visible:not(.today) {
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--text) 22%, transparent);
+}
 .cal-day:focus-visible {
     outline: none;
-    box-shadow: inset 0 0 0 1.5px var(--text);
 }
 .cal-error {
     padding: 8px 0 0;
@@ -250,7 +261,7 @@ onMounted(() => {
     position: absolute;
     top: -1px;
     right: calc(100% + 7px);
-    width: 194px;
+    width: 191px;
     padding: 8px 12px 10px;
     border: 1px solid var(--border);
     border-radius: 12px;
