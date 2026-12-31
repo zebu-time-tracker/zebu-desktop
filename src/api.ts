@@ -327,6 +327,8 @@ export const api = {
         }
     },
     summary: () => request<Summary>('GET', '/summary?banked=1'),
+    /** One's own minutes a day between two dates; days with none are left out. */
+    report: (from: string, to: string) => request<{ days: Record<string, number> }>('GET', `/companion/report?from=${from}&to=${to}`),
     /** An earlier day's entry is only resumed on its own day with `keep_date`; without it the server starts a fresh one today. */
     startTimer: (payload: { project_id: string; task_id?: string | null; notes?: string | null; entry_id?: string; keep_date?: boolean }) =>
         request<{ entry: Entry }>('POST', '/timer/start', payload),

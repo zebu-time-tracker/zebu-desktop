@@ -76,6 +76,8 @@ const { t } = useI18n();
     text-overflow: ellipsis;
 }
 .entry-project {
+    font-size: 15px;
+    line-height: 19px;
     font-weight: 600;
     white-space: nowrap;
     overflow: hidden;

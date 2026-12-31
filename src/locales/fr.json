@@ -35,6 +35,12 @@
         "today": "Aujourd'hui",
         "insights": "Aperçus"
     },
+    "calendar": {
+        "title": "Calendrier",
+        "previousMonth": "Mois précédent",
+        "nextMonth": "Mois suivant",
+        "noTime": "Aucun temps suivi"
+    },
     "summary": {
         "hoursToday": "Heures aujourd'hui",
         "hoursYesterday": "Heures hier",
@@ -128,6 +134,7 @@
         "dark": "Sombre",
         "light": "Clair",
         "dock": "Afficher dans le Dock",
+        "showCodes": "Afficher les codes de projet",
         "hideOnBlur": "Masquer au changement d'app",
         "idleAfter": "Détecter l'inactivité après",
         "min": "min",

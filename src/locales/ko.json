@@ -35,6 +35,12 @@
         "today": "오늘",
         "insights": "통계"
     },
+    "calendar": {
+        "title": "캘린더",
+        "previousMonth": "이전 달",
+        "nextMonth": "다음 달",
+        "noTime": "기록된 시간 없음"
+    },
     "summary": {
         "hoursToday": "오늘 시간",
         "hoursYesterday": "어제 시간",
@@ -128,6 +134,7 @@
         "dark": "다크",
         "light": "라이트",
         "dock": "Dock에 표시",
+        "showCodes": "프로젝트 코드 표시",
         "hideOnBlur": "포커스 이동 시 숨기기",
         "idleAfter": "유휴 감지 시간",
         "min": "분",

@@ -35,6 +35,12 @@
         "today": "Heute",
         "insights": "Einblicke"
     },
+    "calendar": {
+        "title": "Kalender",
+        "previousMonth": "Vorheriger Monat",
+        "nextMonth": "Nächster Monat",
+        "noTime": "Keine Zeit erfasst"
+    },
     "summary": {
         "hoursToday": "Stunden heute",
         "hoursYesterday": "Stunden gestern",
@@ -128,6 +134,7 @@
         "dark": "Dunkel",
         "light": "Hell",
         "dock": "Im Dock anzeigen",
+        "showCodes": "Projektcodes anzeigen",
         "hideOnBlur": "Bei Fokuswechsel ausblenden",
         "idleAfter": "Inaktivität erkennen nach",
         "min": "Min.",
