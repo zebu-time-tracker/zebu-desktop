@@ -185,6 +185,10 @@ The app shows it under **What's new**, and `latest.json` carries it to older
 builds, which show it in the update prompt. The script refuses a version without
 an entry.
 
+Add the same entry to `src/desktop-changelog.md` in `zebu-public-web`. The app
+prefers the words on zebu.work, so that file is where to reword a release that is
+already out.
+
 Use the script — it does the whole of the manual sequence below in one go:
 
 ```bash

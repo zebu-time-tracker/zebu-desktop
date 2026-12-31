@@ -3,7 +3,8 @@
 // inside the build, so the notes of the running version and the ones before it
 // need no network. latest.json carries the same list (`changelog`, see
 // scripts/updater-manifest.mjs), which is how a build shows the notes of a
-// release newer than itself.
+// release newer than itself. zebu.work has the list once more (src/siteLog.ts),
+// where the words can still be changed after a release: those win.
 import { compareVersions } from './updateInfo.ts';
 
 export interface Release {
@@ -30,6 +31,17 @@ export function readReleases(value: unknown): Release[] {
 export function mergeReleases(first: Release[], second: Release[]): Release[] {
     const known = new Set(first.map((r) => r.version));
     return [...first, ...second.filter((r) => !known.has(r.version))].sort((a, b) => compareVersions(b.version, a.version));
+}
+
+/**
+ * The log to show: the site's words over the manifest's over the build's. The
+ * site may already describe a release that is not out, so it adds nothing newer
+ * than the other two know.
+ */
+export function shownReleases(site: Release[], manifest: Release[], built: Release[]): Release[] {
+    const known = mergeReleases(manifest, built);
+    if (!known.length) return [];
+    return mergeReleases(site.filter((r) => compareVersions(r.version, known[0].version) <= 0), known);
 }
 
 /** The releases after `current`, up to and including `offered`: what an update would bring. */

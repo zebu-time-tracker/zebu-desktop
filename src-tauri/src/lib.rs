@@ -118,6 +118,14 @@ fn update_source() -> &'static str {
     "app"
 }
 
+/// The release notes on zebu.work (src/siteLog.ts), or null without an answer.
+#[tauri::command]
+async fn site_changelog() -> Option<serde_json::Value> {
+    let http = reqwest::Client::builder().timeout(std::time::Duration::from_secs(10)).build().ok()?;
+    let answer = http.get("https://zebu.work/desktop-changelog.json").send().await.ok()?;
+    answer.error_for_status().ok()?.json().await.ok()
+}
+
 /// Seconds since the last keyboard/mouse input, for Harvest-style idle
 /// detection. 0 when the platform can't tell (detection simply stays off).
 #[tauri::command]
@@ -1750,6 +1758,7 @@ pub fn run() {
             set_shortcut,
             shortcut_support,
             update_source,
+            site_changelog,
             focus::set_focus_tracking,
             focus::focus_spans,
             focus::focus_request_titles,

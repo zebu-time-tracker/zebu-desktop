@@ -25,7 +25,8 @@ import { intlLocale, LOCALE_NAMES, SUPPORTED_LOCALES } from './i18n';
 import { shortcutLabels, useShortcutRows } from './shortcutRows';
 import { accelerator, formatAccelerator, SHORTCUT_ACTIONS, shortcutCommand, superKeyName, type ShortcutAction } from './shortcuts';
 import { checkForUpdates, installUpdate, restartToUpdate, updateProgress, updateReleases, updateStatus, updateVersion } from './updater';
-import { mergeReleases } from './releaseLog';
+import { shownReleases } from './releaseLog';
+import { loadSiteReleases, siteReleases } from './siteLog';
 import releases from './releases.json';
 import ReleaseNotes from './ReleaseNotes.vue';
 import { usePrefs } from './usePrefs';
@@ -130,8 +131,11 @@ const close = () => {
 const me = ref<{ name: string; email: string } | null>(null);
 const appVersion = ref('');
 /** The release notes, opened under the build row; an update on offer brings its own (src/releaseLog.ts). */
-const releaseLog = computed(() => mergeReleases(updateReleases.value, releases));
+const releaseLog = computed(() => shownReleases(siteReleases.value, updateReleases.value, releases));
 const notesOpen = ref(false);
+watch(notesOpen, (open) => {
+    if (open) void loadSiteReleases();
+});
 /** Whether pushes are arriving, as the popover (which owns the socket) says. */
 const live = ref(false);
 const connected = computed(() => !!(auth.token && auth.workspace));
