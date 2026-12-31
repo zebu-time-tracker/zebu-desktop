@@ -1,5 +1,15 @@
 [
     {
+        "version": "0.2.18",
+        "date": "2026-12-31",
+        "notes": [
+            "Projects past their end date say so, and those that block time after it can't be picked.",
+            "Entries show uninvoiced time as an icon and the budget as a small bar, and Stop and Resume are real buttons.",
+            "Mac: a plainer menu bar item with a right-click menu, and a popover that looks more like the rest of your Mac.",
+            "Settings open in their own window."
+        ]
+    },
+    {
         "version": "0.2.17",
         "date": "2026-12-30",
         "notes": ["What's new in each release, next to the update check in the settings, in the update prompt and after an update."]
