@@ -7,8 +7,8 @@ import { dayLabel } from './dayLabel';
 import Icon from './Icon.vue';
 import { intlLocale } from './i18n';
 
-// A month at a glance: what each day holds, and on hover what it was spent
-// on. The totals are one request a month. A day's entries come with its week,
+// A month as a heat map: the more hours, the greener the day. Pointing at a
+// day says how many and on what. The totals are one request a month. A day's entries come with its week,
 // fetched when the day is first pointed at.
 const props = defineProps<{
     selected: string;
@@ -52,8 +52,7 @@ const minutesOn = (date: string) => (inHand(date) ? sum(props.weekEntries.filter
 
 // ---- the day pointed at ----------------------------------------------------
 
-const pointed = ref<string | null>(null);
-const shown = computed(() => pointed.value ?? (props.selected.startsWith(month.value) ? props.selected : null));
+const shown = ref<string | null>(null);
 const weeks = ref<Record<string, Entry[]>>({});
 const pending = new Set<string>();
 const entriesOn = computed<Entry[] | null>(() => {
@@ -91,7 +90,7 @@ const root = ref<HTMLElement | null>(null);
 const focusDay = (date: string) => root.value?.querySelector<HTMLElement>(`[data-day="${date}"]`)?.focus();
 const go = (months: number) => {
     month.value = addMonths(month.value, months);
-    pointed.value = null;
+    shown.value = null;
 };
 const STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 const onKey = async (e: KeyboardEvent, date: string) => {
@@ -103,7 +102,7 @@ const onKey = async (e: KeyboardEvent, date: string) => {
     focusDay(to);
 };
 /** One day of the grid is a Tab stop; the arrows reach the rest. */
-const tabStop = computed(() => shown.value ?? `${month.value}-01`);
+const tabStop = computed(() => shown.value ?? (props.selected.startsWith(month.value) ? props.selected : `${month.value}-01`));
 
 watch(month, () => {
     totals.value = {};
@@ -113,6 +112,7 @@ watch(month, () => {
 onMounted(() => {
     void load();
     focusDay(props.selected);
+    shown.value = null; // the keyboard's place, not a day asked about
     emit('resized');
 });
 </script>
@@ -125,7 +125,7 @@ onMounted(() => {
                 <span class="cal-title" aria-live="polite">{{ title }}</span>
                 <button :title="t('calendar.nextMonth')" :aria-label="t('calendar.nextMonth')" @click="go(1)"><Icon name="chevronRight" :size="11" /></button>
             </div>
-            <div class="cal-grid" @mouseleave="pointed = null">
+            <div class="cal-grid" @mouseleave="shown = null">
                 <span v-for="(letter, i) in letters" :key="`l${i}`" class="cal-letter" aria-hidden="true">{{ letter }}</span>
                 <template v-for="(date, i) in cells" :key="date ?? `b${i}`">
                     <span v-if="!date"></span>
@@ -137,33 +137,30 @@ onMounted(() => {
                         :tabindex="date === tabStop ? 0 : -1"
                         :aria-label="`${dayLabel(date, intlLocale)}, ${minutesOn(date) ? formatMinutes(minutesOn(date)) : t('calendar.noTime')}`"
                         :aria-current="date === today ? 'date' : undefined"
-                        @mouseenter="pointed = date"
-                        @focus="pointed = date"
+                        @mouseenter="shown = date"
+                        @focus="shown = date"
                         @keydown="onKey($event, date)"
                         @click="emit('pick', date)"
                     >
                         <span class="cal-number">{{ Number(date.slice(8)) }}</span>
-                        <span class="cal-time">{{ minutesOn(date) ? formatMinutes(minutesOn(date)) : '' }}</span>
                     </button>
                 </template>
             </div>
             <p v-if="failed" class="error cal-error">{{ failed }}</p>
         </div>
-        <div class="cal-detail">
-            <template v-if="shown">
-                <p class="cal-head">
-                    <span>{{ dayLabel(shown, intlLocale) }}</span>
-                    <span v-if="minutesOn(shown)">{{ formatMinutes(minutesOn(shown)) }}</span>
-                </p>
-                <p v-if="!minutesOn(shown) && !entriesOn?.length" class="muted cal-none">{{ t('calendar.noTime') }}</p>
-                <template v-else-if="entriesOn">
-                    <div v-for="entry in entriesOn.slice(0, MOST)" :key="entry.id" class="cal-item">
-                        <span class="cal-item-name"><span v-if="codeOf(entry.project_id)" class="cal-code">[{{ codeOf(entry.project_id) }}] </span>{{ entry.project }}</span>
-                        <span class="cal-item-sub">{{ [entry.task, entry.notes].filter(Boolean).join(' — ') }}</span>
-                        <span class="cal-item-time">{{ formatMinutes(elapsed(entry)) }}</span>
-                    </div>
-                    <p v-if="entriesOn.length > MOST" class="muted cal-none">+{{ entriesOn.length - MOST }}</p>
-                </template>
+        <div v-if="shown" class="cal-detail">
+            <p class="cal-head">
+                <span>{{ dayLabel(shown, intlLocale) }}</span>
+                <span v-if="minutesOn(shown)">{{ formatMinutes(minutesOn(shown)) }}</span>
+            </p>
+            <p v-if="!minutesOn(shown) && !entriesOn?.length" class="muted cal-none">{{ t('calendar.noTime') }}</p>
+            <template v-else-if="entriesOn">
+                <div v-for="entry in entriesOn.slice(0, MOST)" :key="entry.id" class="cal-item">
+                    <span class="cal-item-name"><span v-if="codeOf(entry.project_id)" class="cal-code">[{{ codeOf(entry.project_id) }}] </span>{{ entry.project }}</span>
+                    <span class="cal-item-sub">{{ [entry.task, entry.notes].filter(Boolean).join(' — ') }}</span>
+                    <span class="cal-item-time">{{ formatMinutes(elapsed(entry)) }}</span>
+                </div>
+                <p v-if="entriesOn.length > MOST" class="muted cal-none">+{{ entriesOn.length - MOST }}</p>
             </template>
         </div>
     </div>
@@ -171,13 +168,11 @@ onMounted(() => {
 
 <style scoped>
 .calendar {
-    display: flex;
-    gap: 14px;
+    position: relative;
     padding: 12px;
 }
 .cal-month {
-    flex: none;
-    width: 245px;
+    width: 232px;
 }
 .cal-nav {
     display: flex;
@@ -204,7 +199,7 @@ onMounted(() => {
 .cal-grid {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
-    gap: 2px;
+    gap: 3px;
 }
 .cal-letter {
     text-align: center;
@@ -214,11 +209,9 @@ onMounted(() => {
 }
 .cal-day {
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 1px;
-    height: 38px;
+    height: 28px;
     padding: 0;
     border-radius: 7px;
     font-variant-numeric: tabular-nums;
@@ -228,27 +221,22 @@ onMounted(() => {
     line-height: 13px;
     color: var(--muted);
 }
-.cal-time {
-    font-size: 11px;
-    line-height: 13px;
-    min-height: 13px;
-    font-weight: 600;
-}
 /* the more hours, the greener: a month's shape before any number is read */
-.heat-1 { background: color-mix(in srgb, var(--accent) 10%, transparent); }
-.heat-2 { background: color-mix(in srgb, var(--accent) 18%, transparent); }
-.heat-3 { background: color-mix(in srgb, var(--accent) 27%, transparent); }
-.heat-4 { background: color-mix(in srgb, var(--accent) 38%, transparent); }
+.heat-1 { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.heat-2 { background: color-mix(in srgb, var(--accent) 32%, transparent); }
+.heat-3 { background: color-mix(in srgb, var(--accent) 52%, transparent); }
+.heat-4 { background: color-mix(in srgb, var(--accent) 75%, transparent); }
 .cal-day:not(.heat-0) .cal-number {
     color: var(--text);
 }
+.heat-0 {
+    background: color-mix(in srgb, var(--text) 5%, transparent);
+}
 .cal-day.today .cal-number {
-    color: var(--accent);
+    color: var(--text);
     font-weight: 700;
 }
-.cal-day.selected {
-    box-shadow: inset 0 0 0 1.5px var(--accent);
-}
+.cal-day.selected,
 .cal-day:hover,
 .cal-day:focus-visible {
     outline: none;
@@ -257,12 +245,19 @@ onMounted(() => {
 .cal-error {
     padding: 8px 0 0;
 }
+/* the day pointed at, beside the month: nothing in the month moves for it */
 .cal-detail {
-    flex: 1;
-    min-width: 0;
-    padding-left: 14px;
-    border-left: 1px solid var(--border);
+    position: absolute;
+    top: -1px;
+    right: calc(100% + 7px);
+    width: 194px;
+    padding: 8px 12px 10px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--bg-raised);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
     font-size: 12px;
+    pointer-events: none;
 }
 .cal-head {
     display: flex;

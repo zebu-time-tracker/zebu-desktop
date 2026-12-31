@@ -2862,7 +2862,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 .calendar-popout {
     position: absolute;
     top: 40px;
-    left: 8px;
     right: 8px;
     z-index: 30;
     background: var(--bg-raised);

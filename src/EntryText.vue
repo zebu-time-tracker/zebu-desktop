@@ -47,15 +47,18 @@ const { t } = useI18n();
         </span>
         <span v-if="task || notes" v-full-text="[task, notes].filter(Boolean).join(' — ')" class="entry-sub clamp2">{{ [task, notes].filter(Boolean).join(' — ') }}</span>
         <!-- one quiet line for what is about the project rather than the work -->
-        <span v-if="client || stats || ended" class="entry-stats">
+        <span v-if="client || ended" class="entry-about">
             <span v-if="client" v-full-text="client" class="entry-client">{{ client }}</span>
             <span v-if="ended" class="entry-stat">{{ ended }}</span>
+        </span>
+        <!-- where the project stands: its own line, so a long client moves nothing -->
+        <span v-if="stats" class="entry-about entry-stats">
             <!-- a symbol and a number each; the words are in the tooltip -->
-            <span v-if="stats" v-tip="`${t('entry.uninvoiced')}: ${formatHours(stats.uninvoiced_minutes, intlLocale, t('units.hour'))}`" class="entry-stat">
+            <span v-tip="`${t('entry.uninvoiced')}: ${formatHours(stats.uninvoiced_minutes, intlLocale, t('units.hour'))}`" class="entry-stat">
                 <Icon name="open" :size="12" />{{ formatHours(stats.uninvoiced_minutes, intlLocale, t('units.hour')) }}
             </span>
             <!-- only projects with a budget get a budget part -->
-            <span v-if="stats && stats.budget_pct !== null" class="entry-stat budget" :class="budgetLevel(stats.budget_pct)" v-tip="`${t('entry.budget')}: ${stats.budget_pct}%`">
+            <span v-if="stats.budget_pct !== null" class="entry-stat budget" :class="budgetLevel(stats.budget_pct)" v-tip="`${t('entry.budget')}: ${stats.budget_pct}%`">
                 <span class="budget-bar"><span class="budget-fill" :style="{ width: `${Math.min(100, Math.max(0, stats.budget_pct))}%` }"></span></span>{{ stats.budget_pct }}%
             </span>
         </span>
@@ -110,6 +113,9 @@ const { t } = useI18n();
     text-decoration: underline;
 }
 .entry-stats {
+    margin-top: 5px;
+}
+.entry-about {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -172,8 +178,8 @@ const { t } = useI18n();
 .entry-text.editable:has(.entry-open:hover) .entry-project {
     text-decoration: none;
 }
-/* Three styles make a row: the name, the work in the same ink, and one muted
-   line. Any more and the list reads as noise. */
+/* Three styles make a row: the name, the work in the same ink, and the muted
+   lines. Any more and the list reads as noise. */
 .entry-sub {
     font-size: 12px;
     line-height: 16px;
