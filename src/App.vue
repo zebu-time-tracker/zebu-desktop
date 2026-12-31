@@ -38,7 +38,7 @@ import {
     type Preset,
     type PresetRow,
 } from './presets';
-import { cardFor, clientOf, relativeDay } from './lastTimer';
+import { clientOf, offersLastTimer, relativeDay } from './lastTimer';
 import {
     accelerator,
     assignShortcut,
@@ -62,7 +62,6 @@ import { loadSiteReleases, siteReleases } from './siteLog';
 import releases from './releases.json';
 import ReleaseNotes from './ReleaseNotes.vue';
 import EntryText from './EntryText.vue';
-import { placesOf, slideFrom } from './slide';
 import { endedLabel } from './endedLabel';
 import { takesTimeOn } from './projectDates';
 
@@ -539,26 +538,16 @@ interface LastTimer {
     workspace?: string; // the timer only means something on the workspace it came from
 }
 const lastTimer = ref<LastTimer | null>(null);
-// The card above the list: the running timer, or the last one. While its entry
-// is in the day on show the card stands for it, and the list leaves it out.
-const card = computed(() => cardFor(running.value ? running.value.id : lastTimer.value?.entry_id, dayEntries.value, !!sheet.value?.week_locked));
-const cardEntry = computed(() => card.value.row);
-const listEntries = computed(() => dayEntries.value.filter((e) => e.id !== cardEntry.value?.id));
-// a timer running on another day has its own banner
-const runningCard = computed(() => !!running.value && !!cardEntry.value);
-const showLastTimer = computed(() => !running.value && !!lastTimer.value && card.value.card);
-// A row that becomes the card is seen going there. Before the render, the DOM
-// still shows where everything was.
-watch(
-    () => cardEntry.value?.id,
-    (id) => {
-        const main = mainEl.value;
-        const list = entriesEl.value;
-        if (!id || !main || !list) return;
-        const before = placesOf(main, list);
-        nextTick(() => slideFrom(before, main, list, id));
-    },
-    { flush: 'pre' },
+// Where today's list would be, while today has nothing in it: the earlier day's
+// timer, to go on with. Once there are rows, each has its own ▶ and ■, and no
+// row ever moves: a wrong one is stopped by a second click in the same place.
+const showLastTimer = computed(
+    () =>
+        !running.value &&
+        !sheet.value?.week_locked &&
+        // the sheet in hand may still be another week's
+        weekDays.value.some((d) => d.date === today.value) &&
+        offersLastTimer(lastTimer.value?.date, selectedDate.value, today.value, dayEntries.value.length),
 );
 const forgetLastTimer = () => {
     lastTimer.value = null;
@@ -630,16 +619,11 @@ const flashEntry = (id: string) => {
 };
 
 // "Last running timer", and from which day when that is not today.
-/** Today's timer offers Resume and Start new; an earlier day's, Resume old timer and Start today. */
-const lastTimerIsToday = computed(() => {
-    void now.value; // re-checked on each tick, so an open popover relabels at midnight
-    return lastTimer.value?.date === todayStr();
-});
 const lastTimerHeading = computed(() => {
     void now.value;
     const last = lastTimer.value;
     const today = todayStr();
-    return last && last.date !== today ? `${t('timer.lastActive')} · ${relativeDay(last.date, today, intlLocale.value)}` : t('timer.lastActive');
+    return last ? `${t('timer.lastActive')} · ${relativeDay(last.date, today, intlLocale.value)}` : '';
 });
 
 // Restart the old entry itself, on its own day — what Resume does for today's.
@@ -760,7 +744,7 @@ const runningStopButton = async (timeoutMs = 1500): Promise<HTMLElement | null> 
     const deadline = Date.now() + timeoutMs;
     for (;;) {
         await nextTick();
-        const button = document.querySelector<HTMLElement>('.last-timer-stop, .entry.running .entry-btn.stop');
+        const button = document.querySelector<HTMLElement>('.entry.running .entry-btn.stop');
         if (button) return button;
         if (Date.now() > deadline) return null;
         await new Promise((resolve) => setTimeout(resolve, 50));
@@ -1940,35 +1924,16 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             <button class="week-nav" @click="shiftWeek(1)"><Icon name="chevronRight" :size="11" /></button>
         </div>
 
-        <!-- the running timer, or the last one with the two ways to go on. The same card for both, so
-             stopping only swaps the buttons; it stands for the entry's row, which leaves the list. -->
-        <section
-            v-if="runningCard || (showLastTimer && lastTimer)"
-            class="last-timer"
-            :class="{ 'is-running': runningCard, asking: runningCard && idleAsk?.entryId === cardEntry?.id, flash: cardEntry && cardEntry.id === flashId }"
-            :data-entry="cardEntry?.id"
-        >
-            <!-- a running timer says so with its dot; only an earlier day's needs a heading -->
-            <p v-if="!runningCard && !lastTimerIsToday" class="last-timer-head">{{ lastTimerHeading }}</p>
+        <!-- an earlier day's timer, offered while today is empty (see showLastTimer) -->
+        <section v-if="showLastTimer && lastTimer" class="last-timer">
+            <p class="last-timer-head">{{ lastTimerHeading }}</p>
             <div class="last-timer-work">
-                <template v-if="cardEntry">
-                    <EntryText v-bind="entryTextProps(cardEntry)" @edit="openEdit(cardEntry)" />
-                    <span v-if="runningCard" class="live-dot" role="img" :aria-label="t('form.timerRunning')" :title="t('form.timerRunning')"></span>
-                    <button class="entry-time editable last-timer-time" :title="t('entry.edit')" @click="openEdit(cardEntry, 'duration')">{{ formatMinutes(elapsed(cardEntry)) }}</button>
-                </template>
-                <template v-else-if="lastTimer">
-                    <EntryText :project="lastTimer.project" :client="lastTimer.client" :task="lastTimer.task" :notes="lastTimer.notes" :ended="cannotStart(lastTimer.project_id)" />
-                    <span v-if="lastTimer.minutes != null" class="last-timer-time">{{ formatMinutes(lastTimer.minutes) }}</span>
-                </template>
+                <EntryText :project="lastTimer.project" :client="lastTimer.client" :task="lastTimer.task" :notes="lastTimer.notes" :ended="cannotStart(lastTimer.project_id)" />
+                <span v-if="lastTimer.minutes != null" class="last-timer-time">{{ formatMinutes(lastTimer.minutes) }}</span>
             </div>
             <div class="last-timer-actions">
-                <!-- the idle prompt hangs from this button, in its own window (src-tauri: show_idle_prompt) -->
-                <button v-if="runningCard" class="last-timer-stop" @click="stopTimer"><Icon name="stop" /> {{ t('timer.stop') }}</button>
-                <template v-else>
-                    <!-- green is the likelier one: going on with today's timer, or starting an earlier day's afresh -->
-                    <button :class="{ 'last-timer-main': lastTimerIsToday }" :disabled="cannotResumeLast" @click="resumeLastTimer"><Icon v-if="lastTimerIsToday" name="play" /> {{ lastTimerIsToday ? t('timer.resume') : t('newDay.resumeOld') }}</button>
-                    <button :class="{ 'last-timer-main': !lastTimerIsToday }" :disabled="!!lastTimer && !!cannotStart(lastTimer.project_id)" @click="startLastTimerAgain"><Icon v-if="!lastTimerIsToday" name="play" /> {{ lastTimerIsToday ? t('timer.startNew') : t('newDay.confirm') }}</button>
-                </template>
+                <button :disabled="cannotResumeLast" @click="resumeLastTimer">{{ t('newDay.resumeOld') }}</button>
+                <button class="last-timer-main" :disabled="!!cannotStart(lastTimer.project_id)" @click="startLastTimerAgain"><Icon name="play" /> {{ t('newDay.confirm') }}</button>
             </div>
         </section>
 
@@ -2002,12 +1967,13 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             <p v-if="errorMessage" class="error">{{ errorMessage }}</p>
             <p v-if="sheet?.week_locked" class="muted locked-note">{{ t('entry.weekLocked') }}</p>
 
-            <div v-if="!listEntries.length && !loading" class="empty" :class="{ raised: running || showLastTimer }">
+            <div v-if="!dayEntries.length && !loading" class="empty" :class="{ raised: running || showLastTimer }">
                 <button class="btn-outline" @click="openForm()">{{ isToday ? t('footer.newTimer') : t('timer.addEntry') }}</button>
             </div>
 
-            <div v-for="entry in listEntries" :key="entry.id" class="entry" :class="{ running: entry.timer_started_at, asking: entry.timer_started_at && idleAsk?.entryId === entry.id, flash: entry.id === flashId }" :data-entry="entry.id">
+            <div v-for="entry in dayEntries" :key="entry.id" class="entry" :class="{ running: entry.timer_started_at, asking: entry.timer_started_at && idleAsk?.entryId === entry.id, flash: entry.id === flashId }" :data-entry="entry.id">
                 <EntryText v-bind="entryTextProps(entry)" @edit="openEdit(entry)" />
+                <span v-if="entry.timer_started_at" class="live-dot" role="img" :aria-label="t('form.timerRunning')" :title="t('form.timerRunning')"></span>
                 <button
                     v-if="!entry.locked && !sheet?.week_locked"
                     class="entry-time editable"
@@ -2413,10 +2379,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 }
 .entry.running.asking .entry-time {
     color: var(--warn-text);
-    animation: none;
 }
-.entry.flash,
-.last-timer.flash {
+.entry.flash {
     animation: entry-flash 2s ease-out;
 }
 @keyframes entry-flash {
@@ -2527,29 +2491,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     background: var(--bg-raised);
     overflow: hidden;
 }
-/* The same card while its timer runs: nothing moves when it stops. */
-.last-timer.is-running {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-}
-.last-timer.is-running .last-timer-time {
-    color: var(--accent);
-}
-/* idle time waiting for an answer, as on a row */
-.last-timer.asking {
-    border-color: var(--warn);
-    background: var(--warn-soft);
-}
-.last-timer.asking .last-timer-time {
-    color: var(--warn-text);
-}
-.last-timer.is-running .last-timer-actions button {
-    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-}
-.last-timer.is-running .last-timer-actions button:hover {
-    border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 8%, var(--bg-raised));
-}
 .last-timer-head {
     padding: 8px 12px 0;
     text-align: center;
@@ -2573,14 +2514,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     background: var(--accent);
     animation: pulse-dot 1s ease-in-out infinite;
 }
-.last-timer.asking .live-dot {
+.entry.asking .live-dot {
     background: var(--warn);
-}
-/* on its way up from the list (src/slide.ts): over the rows, and not see-through */
-.last-timer.sliding {
-    position: relative;
-    z-index: 2;
-    background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--bg);
 }
 .last-timer-work .last-timer-time {
     flex: none;
@@ -2678,7 +2613,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 }
 .entry.running .entry-time {
     color: var(--accent);
-    animation: pulse-dot 1s ease-in-out infinite;
 }
 .entry-btn {
     display: flex;

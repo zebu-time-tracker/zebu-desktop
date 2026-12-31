@@ -49,8 +49,6 @@
         "hoursPerMonth": "Horas por mes, {year}"
     },
     "timer": {
-        "resume": "Reanudar",
-        "startNew": "Empezar otro",
         "runningSince": "Temporizador activo desde el {date}",
         "stop": "Detener",
         "startHint": "Iniciar (detiene otros temporizadores)",

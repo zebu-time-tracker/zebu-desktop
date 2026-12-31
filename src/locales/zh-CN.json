@@ -49,8 +49,6 @@
         "hoursPerMonth": "每月时长，{year}"
     },
     "timer": {
-        "resume": "继续",
-        "startNew": "新建计时",
         "runningSince": "计时器自 {date} 运行中",
         "stop": "停止",
         "startHint": "开始 (将停止其他计时器)",

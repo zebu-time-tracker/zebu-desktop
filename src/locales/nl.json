@@ -49,8 +49,6 @@
         "hoursPerMonth": "Uren per maand, {year}"
     },
     "timer": {
-        "resume": "Hervatten",
-        "startNew": "Nieuwe starten",
         "runningSince": "Timer loopt sinds {date}",
         "stop": "Stoppen",
         "startHint": "Starten (stopt andere timers)",

@@ -49,8 +49,6 @@
         "hoursPerMonth": "Heures par mois, {year}"
     },
     "timer": {
-        "resume": "Reprendre",
-        "startNew": "Nouveau minuteur",
         "runningSince": "Minuteur en cours depuis le {date}",
         "stop": "Arrêter",
         "startHint": "Démarrer (arrête tout autre minuteur)",
