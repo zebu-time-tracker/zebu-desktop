@@ -62,6 +62,7 @@ import { loadSiteReleases, siteReleases } from './siteLog';
 import releases from './releases.json';
 import ReleaseNotes from './ReleaseNotes.vue';
 import EntryText from './EntryText.vue';
+import { placesOf, slideFrom } from './slide';
 import { endedLabel } from './endedLabel';
 import { takesTimeOn } from './projectDates';
 
@@ -546,6 +547,19 @@ const listEntries = computed(() => dayEntries.value.filter((e) => e.id !== cardE
 // a timer running on another day has its own banner
 const runningCard = computed(() => !!running.value && !!cardEntry.value);
 const showLastTimer = computed(() => !running.value && !!lastTimer.value && card.value.card);
+// A row that becomes the card is seen going there. Before the render, the DOM
+// still shows where everything was.
+watch(
+    () => cardEntry.value?.id,
+    (id) => {
+        const main = mainEl.value;
+        const list = entriesEl.value;
+        if (!id || !main || !list) return;
+        const before = placesOf(main, list);
+        nextTick(() => slideFrom(before, main, list, id));
+    },
+    { flush: 'pre' },
+);
 const forgetLastTimer = () => {
     lastTimer.value = null;
     try {
@@ -1934,10 +1948,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             :class="{ 'is-running': runningCard, asking: runningCard && idleAsk?.entryId === cardEntry?.id, flash: cardEntry && cardEntry.id === flashId }"
             :data-entry="cardEntry?.id"
         >
-            <p class="last-timer-head">{{ runningCard ? t('form.timerRunning') : lastTimerHeading }}</p>
+            <!-- a running timer says so with its dot; only an earlier day's needs a heading -->
+            <p v-if="!runningCard && !lastTimerIsToday" class="last-timer-head">{{ lastTimerHeading }}</p>
             <div class="last-timer-work">
                 <template v-if="cardEntry">
                     <EntryText v-bind="entryTextProps(cardEntry)" @edit="openEdit(cardEntry)" />
+                    <span v-if="runningCard" class="live-dot" role="img" :aria-label="t('form.timerRunning')" :title="t('form.timerRunning')"></span>
                     <button class="entry-time editable last-timer-time" :title="t('entry.edit')" @click="openEdit(cardEntry, 'duration')">{{ formatMinutes(elapsed(cardEntry)) }}</button>
                 </template>
                 <template v-else-if="lastTimer">
@@ -2468,7 +2484,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     border-radius: 50%;
     background: var(--accent);
     flex-shrink: 0;
-    animation: pulse-dot 1.6s ease-in-out infinite;
+    animation: pulse-dot 1s ease-in-out infinite;
 }
 @keyframes pulse-dot {
     0%,
@@ -2485,7 +2501,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     color: var(--accent);
     white-space: nowrap;
     font-family: ui-monospace, Menlo, monospace;
-    animation: pulse-dot 1.6s ease-in-out infinite;
+    animation: pulse-dot 1s ease-in-out infinite;
 }
 .running-elsewhere-text {
     flex: 1;
@@ -2544,16 +2560,31 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 4px 12px 10px;
+    padding: 10px 12px;
     font-size: 13px;
 }
-/* the client above the project */
-.last-timer-work :deep(.entry-client) {
-    order: -1;
+/* once a second, as a clock ticks */
+.live-dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin-right: -4px; /* it belongs to the time beside it */
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse-dot 1s ease-in-out infinite;
+}
+.last-timer.asking .live-dot {
+    background: var(--warn);
+}
+/* on its way up from the list (src/slide.ts): over the rows, and not see-through */
+.last-timer.sliding {
+    position: relative;
+    z-index: 2;
+    background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--bg);
 }
 .last-timer-work .last-timer-time {
     flex: none;
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
 }
@@ -2647,7 +2678,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 }
 .entry.running .entry-time {
     color: var(--accent);
-    animation: pulse-dot 1.6s ease-in-out infinite;
+    animation: pulse-dot 1s ease-in-out infinite;
 }
 .entry-btn {
     display: flex;
@@ -2827,7 +2858,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     border-radius: 50%;
     background: var(--accent);
     flex: none;
-    animation: pulse-dot 1.6s ease-in-out infinite;
+    animation: pulse-dot 1s ease-in-out infinite;
 }
 /* click-away closes the presets popout */
 .popover-backdrop {

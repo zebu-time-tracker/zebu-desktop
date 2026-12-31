@@ -45,10 +45,11 @@ const { t } = useI18n();
             </span>
             <span v-if="waiting" class="entry-waiting" :class="{ live: waitingNow }">⏳ {{ waiting }}</span>
         </span>
-        <span v-if="client" class="entry-client">{{ client }}</span>
-        <span v-full-text="[task, notes].filter(Boolean).join(' — ')" class="entry-sub clamp2">{{ [task, notes].filter(Boolean).join(' — ') || '&nbsp;' }}</span>
-        <span v-if="stats || ended" class="entry-stats">
-            <span v-if="ended">{{ ended }}</span>
+        <span v-if="task || notes" v-full-text="[task, notes].filter(Boolean).join(' — ')" class="entry-sub clamp2">{{ [task, notes].filter(Boolean).join(' — ') }}</span>
+        <!-- one quiet line for what is about the project rather than the work -->
+        <span v-if="client || stats || ended" class="entry-stats">
+            <span v-if="client" v-full-text="client" class="entry-client">{{ client }}</span>
+            <span v-if="ended" class="entry-stat">{{ ended }}</span>
             <!-- a symbol and a number each; the words are in the tooltip -->
             <span v-if="stats" v-tip="`${t('entry.uninvoiced')}: ${formatHours(stats.uninvoiced_minutes, intlLocale, t('units.hour'))}`" class="entry-stat">
                 <Icon name="open" :size="12" />{{ formatHours(stats.uninvoiced_minutes, intlLocale, t('units.hour')) }}
@@ -67,13 +68,10 @@ const { t } = useI18n();
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 3px; /* breathing room between the project line and the task/notes line */
+    gap: 3px;
 }
 .entry-client {
-    color: var(--muted);
-    font-size: 10px;
-    line-height: 1.2;
-    white-space: nowrap;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
 }
@@ -114,24 +112,17 @@ const { t } = useI18n();
     align-items: center;
     gap: 12px;
     color: var(--muted);
-    font-size: 10px;
+    font-size: 11px;
     line-height: 16px; /* whole pixels, so the bar and the numbers share one middle */
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
     overflow: hidden;
-    margin-top: 1px;
 }
-/* quiet until the row is pointed at: the list is about the work, not its totals */
 .entry-stat {
+    flex: none;
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    opacity: 0.5;
-    transition: opacity 0.15s ease;
-}
-.entry:hover .entry-stat,
-.last-timer:hover .entry-stat {
-    opacity: 1;
 }
 .budget-bar {
     width: 36px;
@@ -146,14 +137,11 @@ const { t } = useI18n();
     border-radius: 2px;
     background: currentColor;
 }
-/* a budget that is running out is never quiet */
 .entry-stat.budget.warn {
     color: #d97706; /* amber: from 60% of the budget */
-    opacity: 1;
 }
 .entry-stat.budget.alarm {
     color: var(--danger); /* from 80% */
-    opacity: 1;
 }
 /* "open in browser" at the end of the project name (board #445) */
 .entry-open {
@@ -182,12 +170,11 @@ const { t } = useI18n();
 .entry-text.editable:has(.entry-open:hover) .entry-project {
     text-decoration: none;
 }
+/* Three styles make a row: the name, the work in the same ink, and one muted
+   line. Any more and the list reads as noise. */
 .entry-sub {
-    color: var(--muted);
-    font-size: 11px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-size: 12px;
+    line-height: 16px;
 }
 /* a long name takes two lines at most, then "…"; v-full-text shows the
    whole of it on hover (issue 531) */
