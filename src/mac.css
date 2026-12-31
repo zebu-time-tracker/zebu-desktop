@@ -55,13 +55,16 @@ html[data-platform='mac'] .footer button.new-timer {
     border: none;
     border-radius: 6px;
 }
+/* it starts timers as its neighbour does, so it has the same ink */
+html[data-platform='mac'] .footer .footer-icon {
+    color: var(--text);
+}
 html[data-platform='mac'] .footer .kbd-keys {
-    gap: 0;
+    display: inline;
     margin-left: 4px;
 }
 html[data-platform='mac'] .footer .kbd-hint {
-    min-width: 0;
-    height: auto;
+    display: inline; /* text like the words beside it, on their line */
     padding: 0;
     background: none;
     font-size: 12px;

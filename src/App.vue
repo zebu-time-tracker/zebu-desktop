@@ -1058,7 +1058,6 @@ const loggingIdle = ref(false);
 /** A bound hotkey as this platform writes it: ⇧⌘S on a Mac, Ctrl+Shift+S on Windows. */
 const shortcutText = (accel: string): string => formatAccelerator(accel, appleKeys ? undefined : { ctrl: t('form.ctrlKey'), super: superKeyName(platformName) });
 const saveKeys = computed(() => saveShortcutKeys(appleKeys, t('form.ctrlKey')));
-const newEntryKeys = computed(() => newEntryShortcutKeys(appleKeys, t('form.ctrlKey')));
 const onSheetKeydown = (e: KeyboardEvent) => {
     if (!isSaveShortcut(e, appleKeys)) return;
     e.preventDefault();
@@ -1634,6 +1633,12 @@ const { recording, shortcutTaken, applyShortcut, setShortcut, startRecording } =
 /** Whether this desktop lets an app have system-wide hotkeys; where it does not, the commands to bind instead. */
 const shortcutSupport = ref<{ supported: boolean; command: string }>({ supported: true, command: '' });
 
+/** The hotkey someone gave an action, as text; '' while it has none that works. */
+const ownKeys = (action: ShortcutAction): string => (shortcutSupport.value.supported && !shortcutTaken.value[action] ? shortcutText(prefs.value.shortcuts[action]) : '');
+/** What the New timer button says to press: their own hotkey, else the window's ⌘N, which works either way. */
+const newTimerKeys = computed(() => (ownKeys('newTimer') ? [ownKeys('newTimer')] : newEntryShortcutKeys(appleKeys, t('form.ctrlKey'))));
+const presetsTitle = computed(() => (ownKeys('showPresets') ? `${t('footer.presets')} (${ownKeys('showPresets')})` : t('footer.presets')));
+
 let refusedUnlisten: UnlistenFn | null = null;
 onMounted(() => {
     listen<ShortcutAction[]>('shortcuts-refused', (e) => {
@@ -1759,6 +1764,7 @@ const clearOverlays = (stash: boolean) => {
     editingEntry.value = null;
     releaseLogOpen.value = false;
     recording.value = null;
+    calendarOpen.value = false;
     closePresets();
 };
 
@@ -2156,11 +2162,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
         <!-- footer -->
         <footer class="footer">
             <div class="footer-left">
-                <button v-if="!sheet?.week_locked" class="new-timer" :title="`${t('footer.newEntry')} (${newEntryKeys.join(appleKeys ? '' : '+')})`" aria-keyshortcuts="Meta+N Control+N" @click="openForm()">
-                    <Icon name="plus" :size="11" /> {{ t('footer.newTimer') }}<span class="kbd-keys" aria-hidden="true"><kbd v-for="key in newEntryKeys" :key="key" class="kbd-hint">{{ key }}</kbd></span>
+                <button v-if="!sheet?.week_locked" class="new-timer" :title="`${t('footer.newEntry')} (${newTimerKeys.join(appleKeys ? '' : '+')})`" aria-keyshortcuts="Meta+N Control+N" @click="openForm()">
+                    <Icon name="plus" :size="11" /> {{ t('footer.newTimer') }}<span class="kbd-keys" aria-hidden="true"><kbd v-for="key in newTimerKeys" :key="key" class="kbd-hint">{{ key }}</kbd></span>
                 </button>
                 <!-- saved starting points; also reachable by hotkey (src-tauri: show_presets) -->
-                <button v-if="!sheet?.week_locked" :title="t('footer.presets')" class="footer-icon" :class="{ active: presetsOpen }" @click="togglePresets"><Icon name="star" :size="15" /></button>
+                <button v-if="!sheet?.week_locked" :title="presetsTitle" :aria-label="t('footer.presets')" class="footer-icon" :class="{ active: presetsOpen }" @click="togglePresets"><Icon name="star" :size="15" /></button>
             </div>
             <div class="footer-right">
                 <button :title="t('footer.settings')" aria-keyshortcuts="Meta+Comma" @click="openSettings">
