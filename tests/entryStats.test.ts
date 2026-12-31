@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { budgetLevel, formatHours } from '../src/entryStats.ts';
+import { budgetLevel, formatHours, shownStats } from '../src/entryStats.ts';
 
 test('uninvoiced time is a plain hour count', () => {
     assert.equal(formatHours(0, 'en'), '0h');
@@ -26,4 +26,16 @@ test('budget turns amber from 60% and red from 80%', () => {
     assert.equal(budgetLevel(79), 'warn');
     assert.equal(budgetLevel(80), 'alarm');
     assert.equal(budgetLevel(140), 'alarm');
+});
+
+test('settings take the uninvoiced hours and the budget off a row', () => {
+    const stats = { uninvoiced_minutes: 90, budget_pct: 65 };
+    const show = (showUninvoiced: boolean, showBudgets: boolean) => shownStats(stats, { showUninvoiced, showBudgets });
+    assert.deepEqual(show(true, true), stats);
+    assert.deepEqual(show(false, true), { uninvoiced_minutes: null, budget_pct: 65 });
+    assert.deepEqual(show(true, false), { uninvoiced_minutes: 90, budget_pct: null });
+    assert.equal(show(false, false), null); // no empty line
+    assert.equal(shownStats(null, { showUninvoiced: true, showBudgets: true }), null);
+    // a project with no budget has nothing left once the hours are off
+    assert.equal(shownStats({ uninvoiced_minutes: 90, budget_pct: null }, { showUninvoiced: false, showBudgets: true }), null);
 });

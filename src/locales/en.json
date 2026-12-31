@@ -135,6 +135,8 @@
         "light": "Light",
         "dock": "Show in Dock",
         "showCodes": "Show project codes",
+        "showUninvoiced": "Show uninvoiced hours",
+        "showBudgets": "Show budgets",
         "hideOnBlur": "Hide when changing focus",
         "idleAfter": "Detect idle after",
         "min": "min",

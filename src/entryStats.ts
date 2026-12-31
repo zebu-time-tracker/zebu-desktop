@@ -21,3 +21,19 @@ export const formatHours = (minutes: number, locale: string, unit = 'h'): string
     const n = new Intl.NumberFormat(locale, { maximumFractionDigits: digits, minimumFractionDigits: 0 }).format(hours);
     return `${n}${unit}`;
 };
+
+/** What a row draws of its project's totals, null where it draws nothing. */
+export interface ShownStats {
+    uninvoiced_minutes: number | null;
+    budget_pct: number | null;
+}
+
+/**
+ * The totals left once Settings has had its say. Null when neither part is
+ * left, so the row drops the whole line rather than keeping an empty one.
+ */
+export const shownStats = (stats: { uninvoiced_minutes: number; budget_pct: number | null } | null, show: { showUninvoiced: boolean; showBudgets: boolean }): ShownStats | null => {
+    const uninvoiced_minutes = stats && show.showUninvoiced ? stats.uninvoiced_minutes : null;
+    const budget_pct = stats && show.showBudgets ? stats.budget_pct : null;
+    return uninvoiced_minutes === null && budget_pct === null ? null : { uninvoiced_minutes, budget_pct };
+};

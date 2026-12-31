@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { useI18n } from 'vue-i18n';
-import type { ProjectStats } from './api';
-import { budgetLevel, formatHours } from './entryStats';
+import { budgetLevel, formatHours, type ShownStats } from './entryStats';
 import { vFullText } from './fullText';
 import BudgetPie from './BudgetPie.vue';
 import Icon from './Icon.vue';
@@ -21,7 +20,7 @@ defineProps<{
     waitingNow?: boolean;
     /** "Ended Dec 23", when that is why the entry cannot be started again. */
     ended?: string;
-    stats?: ProjectStats | null;
+    stats?: ShownStats | null;
     /** A click anywhere but the link edits it. */
     editable?: boolean;
     /** The project in the browser; no link without one. */
@@ -55,7 +54,7 @@ const { t } = useI18n();
         <!-- where the project stands: its own line, so a long client moves nothing -->
         <span v-if="stats" class="entry-about entry-stats">
             <!-- a symbol and a number each; the words are in the tooltip -->
-            <span v-tip="`${t('entry.uninvoiced')}: ${formatHours(stats.uninvoiced_minutes, intlLocale, t('units.hour'))}`" class="entry-stat">
+            <span v-if="stats.uninvoiced_minutes !== null" v-tip="`${t('entry.uninvoiced')}: ${formatHours(stats.uninvoiced_minutes, intlLocale, t('units.hour'))}`" class="entry-stat">
                 <Icon name="hourglass" :size="10" />{{ formatHours(stats.uninvoiced_minutes, intlLocale, t('units.hour')) }}
             </span>
             <!-- only projects with a budget get a budget part -->

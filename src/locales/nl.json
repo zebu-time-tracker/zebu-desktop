@@ -135,6 +135,8 @@
         "light": "Licht",
         "dock": "Toon in Dock",
         "showCodes": "Projectcodes tonen",
+        "showUninvoiced": "Ongefactureerde uren tonen",
+        "showBudgets": "Budgetten tonen",
         "hideOnBlur": "Verbergen bij focuswissel",
         "idleAfter": "Detecteer inactiviteit na",
         "min": "min",

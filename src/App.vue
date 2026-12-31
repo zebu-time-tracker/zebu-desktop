@@ -63,6 +63,7 @@ import releases from './releases.json';
 import ReleaseNotes from './ReleaseNotes.vue';
 import Calendar from './Calendar.vue';
 import EntryText from './EntryText.vue';
+import { shownStats } from './entryStats';
 import { endedLabel } from './endedLabel';
 import { takesTimeOn } from './projectDates';
 
@@ -685,7 +686,7 @@ const entryTextProps = (entry: Entry) => ({
     waiting: waitingLabel(entry),
     waitingNow: !!entry.agent_waiting,
     ended: entry.timer_started_at || entry.locked || sheet.value?.week_locked ? '' : cannotStart(entry.project_id),
-    stats: statsFor(entry),
+    stats: shownStats(statsFor(entry), prefs.value),
     editable: !entry.locked && !sheet.value?.week_locked,
     projectUrl: entry.project_id ? projectUrl(entry.project_id) : null,
 });
@@ -1347,7 +1348,7 @@ watch(
 // Every refresh replaces `sheet`, so this covers entries coming and going, a
 // timer starting or stopping, the running-elsewhere and resume banners, a
 // locked week and the stats lines; the rest changes the chrome or row text.
-watch([sheet, lastTimer, showLastTimer, errorMessage, loading, intlLocale, releaseLogOpen, updatedNote, updatePromptOpen, listHeld, formOpen, formError, draftRestored, calendarOpen, () => prefs.value.showCodes, () => form.value.notes], fitPopover, { flush: 'post' });
+watch([sheet, lastTimer, showLastTimer, errorMessage, loading, intlLocale, releaseLogOpen, updatedNote, updatePromptOpen, listHeld, formOpen, formError, draftRestored, calendarOpen, () => prefs.value.showCodes, () => prefs.value.showUninvoiced, () => prefs.value.showBudgets, () => form.value.notes], fitPopover, { flush: 'post' });
 
 // who's signed in: only the live socket's block is read from it here
 const me = ref<{ name: string; email: string; broadcast?: unknown } | null>(null);

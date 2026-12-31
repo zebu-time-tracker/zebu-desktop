@@ -135,6 +135,8 @@
         "light": "Jasny",
         "dock": "Pokaż w Docku",
         "showCodes": "Pokazuj kody projektów",
+        "showUninvoiced": "Pokazuj niezafakturowane godziny",
+        "showBudgets": "Pokazuj budżety",
         "hideOnBlur": "Ukryj przy zmianie okna",
         "idleAfter": "Wykryj bezczynność po",
         "min": "min",

@@ -135,6 +135,8 @@
         "light": "라이트",
         "dock": "Dock에 표시",
         "showCodes": "프로젝트 코드 표시",
+        "showUninvoiced": "미청구 시간 표시",
+        "showBudgets": "예산 표시",
         "hideOnBlur": "포커스 이동 시 숨기기",
         "idleAfter": "유휴 감지 시간",
         "min": "분",
