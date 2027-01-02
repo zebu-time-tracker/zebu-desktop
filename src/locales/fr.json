@@ -186,7 +186,8 @@
         "restart": "Redémarrer pour mettre à jour",
         "failed": "Échec de la recherche de mises à jour",
         "whatsNew": "Nouveautés",
-        "updated": "Mis à jour vers Zebu {version}.",
+        "toVersion": "Mettre à jour vers {version}",
+        "updated": "Mis à jour vers {version}",
         "installed": "Installée",
         "close": "Fermer"
     },

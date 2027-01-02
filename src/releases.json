@@ -1,5 +1,15 @@
 [
     {
+        "version": "0.2.22",
+        "date": "2027-01-02",
+        "notes": [
+            "Update notices sit beside settings.",
+            "Project codes are on the line with uninvoiced hours and budgets.",
+            "Mac: the timer in the menu bar stays lit while the window is open.",
+            "Linux: a version you already have is no longer offered."
+        ]
+    },
+    {
         "version": "0.2.21",
         "date": "2026-12-31",
         "notes": [

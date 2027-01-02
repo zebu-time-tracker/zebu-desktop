@@ -186,7 +186,8 @@
         "restart": "Uruchom ponownie, aby zaktualizować",
         "failed": "Sprawdzanie aktualizacji nie powiodło się",
         "whatsNew": "Co nowego",
-        "updated": "Zaktualizowano do Zebu {version}.",
+        "toVersion": "Zaktualizuj do {version}",
+        "updated": "Zaktualizowano do {version}",
         "installed": "Zainstalowana",
         "close": "Zamknij"
     },

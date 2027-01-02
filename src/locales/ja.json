@@ -186,7 +186,8 @@
         "restart": "再起動して更新",
         "failed": "更新の確認に失敗しました",
         "whatsNew": "新機能",
-        "updated": "Zebu {version} に更新しました。",
+        "toVersion": "{version} にアップデート",
+        "updated": "{version} に更新しました",
         "installed": "インストール済み",
         "close": "閉じる"
     },

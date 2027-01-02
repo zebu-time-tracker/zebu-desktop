@@ -8,7 +8,7 @@ import Icon from './Icon.vue';
 import { intlLocale } from './i18n';
 import { vTip } from './tip';
 
-// What an entry is about: code and project, task - notes, client, totals. The
+// What an entry is about: project, task - notes, client, code and totals. The
 // same on a row of the list and on the card above it, which stands for a row.
 defineProps<{
     project: string | null;
@@ -32,10 +32,10 @@ const { t } = useI18n();
 
 <template>
     <div class="entry-text" :class="{ editable }" :title="editable ? t('entry.edit') : undefined" @click="editable && emit('edit')">
-        <span v-full-text="`${code ? `[${code}] ` : ''}${project ?? ''}`" class="entry-project">
-            <!-- the code, the name (two lines at most, then "…", issue 531), the link -->
+        <span v-full-text="project ?? ''" class="entry-project">
+            <!-- the name (two lines at most, then "…", issue 531), the link -->
             <span class="entry-project-line">
-                <span class="entry-name clamp2"><span v-if="code" class="entry-code">{{ code }}</span>{{ project }}</span>
+                <span class="entry-name clamp2">{{ project }}</span>
                 <!-- opens the project in the browser, never the edit sheet -->
                 <button v-if="projectUrl" class="entry-open" :title="t('entry.viewProject')" :aria-label="t('entry.viewProject')" @click.stop="openUrl(projectUrl)">
                     <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true">
@@ -51,14 +51,15 @@ const { t } = useI18n();
             <span v-if="client" v-full-text="client" class="entry-client">{{ client }}</span>
             <span v-if="ended" class="entry-stat">{{ ended }}</span>
         </span>
-        <!-- where the project stands: its own line, so a long client moves nothing -->
-        <span v-if="stats" class="entry-about entry-stats">
+        <!-- the project's code and where it stands: its own line, so a long client moves nothing -->
+        <span v-if="code || stats" class="entry-about entry-stats">
+            <span v-if="code" v-full-text="code" class="entry-code">{{ code }}</span>
             <!-- a symbol and a number each; the words are in the tooltip -->
-            <span v-if="stats.uninvoiced_minutes !== null || stats.uninvoiced_amount !== null" v-tip="`${t('entry.uninvoiced')}: ${uninvoicedText(stats, intlLocale, t('units.hour'))}`" class="entry-stat">
+            <span v-if="stats && (stats.uninvoiced_minutes !== null || stats.uninvoiced_amount !== null)" v-tip="`${t('entry.uninvoiced')}: ${uninvoicedText(stats, intlLocale, t('units.hour'))}`" class="entry-stat">
                 <Icon name="stack" :size="10" />{{ uninvoicedText(stats, intlLocale, t('units.hour')) }}
             </span>
             <!-- only projects with a budget get a budget part -->
-            <span v-if="stats.budget_pct !== null" class="entry-stat budget" :class="budgetLevel(stats.budget_pct)" v-tip="`${t('entry.budget')}: ${stats.budget_pct}%`">
+            <span v-if="stats && stats.budget_pct !== null" class="entry-stat budget" :class="budgetLevel(stats.budget_pct)" v-tip="`${t('entry.budget')}: ${stats.budget_pct}%`">
                 <BudgetPie :pct="stats.budget_pct" />{{ stats.budget_pct }}%
             </span>
         </span>
@@ -94,30 +95,19 @@ const { t } = useI18n();
 .entry-project-line > .entry-open {
     flex: none;
 }
-/* the code and the name wrap as one text, so a second line starts at the
-   left edge, not under the name */
 .entry-project-line > .entry-name {
     flex: 0 1 auto;
     min-width: 0;
 }
 .entry-code {
-    display: inline-block;
-    max-width: 100%;
-    margin-right: 7px;
-    padding: 1px 5px 0;
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 0 5px;
     border: 1px solid color-mix(in srgb, var(--muted) 75%, transparent);
     border-radius: 4px;
-    color: var(--muted);
-    font-size: 10px;
-    font-weight: 400;
-    line-height: 13px;
-    white-space: nowrap;
+    line-height: 14px; /* in the row's own size, its capitals are in the middle of the box */
     overflow: hidden;
     text-overflow: ellipsis;
-    /* its middle on the middle of the capitals beside it */
-    vertical-align: middle;
-    position: relative;
-    top: -1.5px;
 }
 .entry-text.editable {
     cursor: pointer;

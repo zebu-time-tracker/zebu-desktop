@@ -39,7 +39,8 @@ rustls = { version = "0.23", features = ["ring"] }
 
 # focus tracking (board #401): the frontmost app and its window title
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "libc", "NSWorkspace", "NSRunningApplication"] }
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "libc", "NSWorkspace", "NSRunningApplication", "NSResponder", "NSView", "NSControl", "NSButton", "NSStatusBarButton", "NSStatusItem"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString"] }
 core-foundation = "0.10"
 

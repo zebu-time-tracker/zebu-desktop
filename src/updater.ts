@@ -26,7 +26,7 @@ export const updateBehind = ref<number | null>(null);
 export const updateReleases = ref<Release[]>([]);
 /** 0–100 while downloading, when the server sends a Content-Length. */
 export const updateProgress = ref<number | null>(null);
-/** True while the launch-time prompt should be showing. */
+/** True while the sheet with the offered update is open; the footer's note opens it. */
 export const updatePromptOpen = ref(false);
 
 let pending: Update | null = null;
@@ -55,7 +55,6 @@ export async function checkForUpdates(manual = false): Promise<void> {
             updateBehind.value = versionsBehind(update.currentVersion, update.version, update.rawJson?.releases);
             updateReleases.value = readReleases(update.rawJson?.changelog);
             updateStatus.value = 'available';
-            updatePromptOpen.value = true;
         } else {
             pending = null;
             updateStatus.value = manual ? 'upToDate' : 'idle';
@@ -101,7 +100,22 @@ export async function installUpdate(): Promise<void> {
 /** Starts the version the system has already installed. */
 export const restartToUpdate = (): Promise<void> => relaunch().catch(() => {});
 
-/** "Later": keep the update around so settings can still install it, but stop prompting. */
+/**
+ * A newer copy may have been installed over this one since the last check,
+ * while it sat in the tray: an update offered before that is already there, so
+ * ask for a restart instead. Cheap, no network: runs each time the popover opens.
+ */
+export async function noticeReplaced(): Promise<void> {
+    const busy = (): boolean => ['checking', 'downloading', 'installing'].includes(updateStatus.value);
+    if (busy()) return;
+    const source = await invoke<string>('update_source').catch(() => 'app');
+    if (source !== 'restart' || busy()) return;
+    pending = null;
+    updatePromptOpen.value = false;
+    updateStatus.value = 'restart';
+}
+
+/** "Later": close the sheet; the footer and the settings keep the offer. */
 export function dismissUpdate(): void {
     updatePromptOpen.value = false;
 }
