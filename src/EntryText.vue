@@ -49,6 +49,7 @@ let row: Element | null = null;
 onMounted(() => {
     row = el.value?.closest('.entry') ?? null;
     row?.addEventListener('mouseenter', placeLink);
+    placeLink(); // a row can appear under the pointer
 });
 onUnmounted(() => row?.removeEventListener('mouseenter', placeLink));
 </script>
