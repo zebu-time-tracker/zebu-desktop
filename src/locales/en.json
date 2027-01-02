@@ -67,7 +67,7 @@
         "edit": "Edit entry",
         "invoiced": "Invoiced",
         "uninvoiced": "Uninvoiced",
-        "viewProject": "View project",
+        "viewProject": "View project on web",
         "budget": "Budget",
         "weekLocked": "This week is approved and locked."
     },
@@ -204,7 +204,7 @@
     },
     "focus": {
         "tab": "Focus",
-        "tabSummary": "Summary",
+        "off": "Focus is disabled, adjust in settings",
         "enable": "Track active app and window titles — stored locally, never shared",
         "unsupported": "I can't do this on this system yet.",
         "titlesBlocked": "I can only see app names until you allow Accessibility.",

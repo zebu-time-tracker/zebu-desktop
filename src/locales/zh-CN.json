@@ -67,7 +67,7 @@
         "edit": "编辑条目",
         "invoiced": "已开票",
         "uninvoiced": "未开票",
-        "viewProject": "查看项目",
+        "viewProject": "在网页上查看项目",
         "budget": "预算",
         "weekLocked": "本周已批准并锁定。"
     },
@@ -204,7 +204,7 @@
     },
     "focus": {
         "tab": "专注",
-        "tabSummary": "概览",
+        "off": "专注已关闭，可在设置中更改",
         "enable": "记录当前应用和窗口标题 — 仅保存在本机，绝不共享",
         "unsupported": "在这个系统上暂时还不支持。",
         "titlesBlocked": "在你允许辅助功能之前，我只能看到应用名称。",

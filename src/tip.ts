@@ -21,21 +21,24 @@ const place = (el: HTMLElement) => {
     tip.style.top = `${Math.round(above >= EDGE ? above : at.bottom + GAP)}px`;
 };
 
-const hide = () => {
+/** Takes the tooltip down; with an element, only if it is that element's. */
+export const hideTip = (of?: HTMLElement) => {
+    if (of && owner !== of) return;
     tip?.remove();
     tip = owner = null;
     if (quieted) quieted.el.title = quieted.title;
     quieted = null;
-    removeEventListener('scroll', hide, true);
+    removeEventListener('scroll', onScroll, true);
 };
+const onScroll = () => hideTip();
 
-const show = (el: HTMLElement) => {
-    hide();
-    if (!el.dataset.tip) return;
+export const showTip = (el: HTMLElement, text: string | undefined) => {
+    hideTip();
+    if (!text) return;
     owner = el;
     tip = document.createElement('div');
     tip.className = 'tip';
-    tip.textContent = el.dataset.tip;
+    tip.textContent = text;
     document.body.append(tip);
     place(el);
     const titled = el.closest<HTMLElement>('[title]');
@@ -43,14 +46,14 @@ const show = (el: HTMLElement) => {
         quieted = { el: titled, title: titled.title };
         titled.removeAttribute('title');
     }
-    addEventListener('scroll', hide, true);
+    addEventListener('scroll', onScroll, true);
 };
 
 export const vTip: Directive<HTMLElement, string> = {
     mounted(el, { value }) {
         el.dataset.tip = value;
-        el.addEventListener('mouseenter', () => show(el));
-        el.addEventListener('mouseleave', hide);
+        el.addEventListener('mouseenter', () => showTip(el, el.dataset.tip));
+        el.addEventListener('mouseleave', () => hideTip(el));
     },
     // a running timer moves the number while it is being read
     updated(el, { value }) {
@@ -60,6 +63,6 @@ export const vTip: Directive<HTMLElement, string> = {
         place(el);
     },
     beforeUnmount(el) {
-        if (owner === el) hide();
+        hideTip(el);
     },
 };

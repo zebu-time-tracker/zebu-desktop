@@ -12,8 +12,11 @@ import Icon from './Icon.vue';
 import { listKey, step, type PickedBy } from './picker';
 import SearchSelect from './SearchSelect.vue';
 import { vFullText } from './fullText';
+import { vTip } from './tip';
+import { noWidow } from './widow';
+import { readInsightsView, storeInsightsView, type InsightsView } from './insightsView';
 import { readActive, runningOf, supersedes, type ActiveAnswer } from './active';
-import { editDurationToSave, fieldAfterTask, isStartKey, newTimerPrefill, isApplePlatform, isNewEntryShortcut, isSaveShortcut, newEntryShortcutKeys, saveShortcutKeys, taskForProject } from './entryForm';
+import { type EntryField, editDurationToSave, fieldAfterTask, isStartKey, newTimerPrefill, isApplePlatform, isNewEntryShortcut, isSaveShortcut, newEntryShortcutKeys, saveShortcutKeys, taskForProject } from './entryForm';
 import { api, auth, CENTRAL_URL, DEFAULT_DOMAIN, DEV_WORKSPACE, elapsedMinutes, formatMinutes, formatSpan, parseDuration, resolveWorkspaceInput, session, toDateString, Unavailable, type Entry, type ProjectStats, type Summary, type Timesheet } from './api';
 import { dayLabel } from './dayLabel';
 import { followToday } from './today';
@@ -1104,9 +1107,9 @@ const openForm = (prefill?: Partial<Pick<EntryDraft, 'date' | 'duration'>>) => {
     });
 };
 
-// focus: 'duration' when the row's time was clicked — the cursor lands in
-// the time field, ready to retype it (board #520)
-const openEdit = (entry: Entry, focus?: 'duration') => {
+// field: what was clicked on the row, so the sheet opens ready to change it
+// (the time: board #520)
+const openEdit = (entry: Entry, field?: EntryField) => {
     if (entry.locked || sheet.value?.week_locked) return;
     editingEntry.value = entry;
     idleToMove = null;
@@ -1123,7 +1126,13 @@ const openEdit = (entry: Entry, focus?: 'duration') => {
     formOpen.value = true;
     nextTick(() => {
         autosizeNotes();
-        if (focus === 'duration') durationEl.value?.select();
+        if (field === 'project') projectPicker.value?.open();
+        if (field === 'task') taskPicker.value?.open();
+        if (field === 'notes') notesEl.value?.focus();
+        if (field === 'duration') {
+            durationEl.value?.focus(); // WebKit's select() does not bring the cursor along
+            durationEl.value?.select();
+        }
     });
 };
 
@@ -1309,7 +1318,7 @@ const fitPopover = async () => {
         .filter((el) => el !== list && getComputedStyle(el).position !== 'absolute')
         .reduce((sum, el) => sum + outerHeight(el), 0);
     // non-row content inside the list: an error or locked-week note above the
-    // rows, the padding below them (the empty-day placeholder fills whatever
+    // rows, any padding below them (the empty-day placeholder fills whatever
     // height the list gets, so it does not count)
     const extra =
         Array.from(list.children)
@@ -1404,32 +1413,46 @@ watch(
 //
 // The stats, the uninvoiced breakdown and the charts have their own window
 // (src/Insights.vue, opened by Rust) — this popover is 380x330 and had to
-// scroll them inside an overlay. Only the header button's pressed state lives
-// here; Rust says when the panel goes away by itself (focus left the app, the
-// menubar icon was clicked), so the button never lies about it.
+// scroll them inside an overlay. Insights and Focus each have a header button
+// and share that window. Only the buttons' pressed state lives here; Rust says when the panel goes away by itself (focus left the app, the
+// menubar icon was clicked), so the buttons never lie about it.
 
-const insightsOpen = ref(false);
+const insightsOpen = ref<InsightsView | null>(null);
 let insightsUnlisten: UnlistenFn | null = null;
 
-const toggleInsights = async () => {
+const toggleInsights = async (view: InsightsView) => {
     closePresets();
-    insightsOpen.value = await invoke<boolean>('toggle_insights').catch(() => false);
+    const shown = insightsOpen.value;
+    storeInsightsView(view);
+    if (shown && shown !== view) {
+        insightsOpen.value = view;
+        emitTo('insights', 'insights-show').catch(() => {}); // already up: it changes to the other one
+        return;
+    }
+    insightsOpen.value = (await invoke<boolean>('toggle_insights').catch(() => false)) ? view : null;
 };
+/** Off until it is turned on in Settings, which is where the button leads meanwhile. */
+const toggleFocus = () => (prefs.value.focusEnabled ? toggleInsights('focus') : invoke('open_focus_settings').catch(() => {}));
 
 const closeInsights = () => {
-    insightsOpen.value = false;
+    insightsOpen.value = null;
     invoke('close_insights').catch(() => {});
 };
 
 onMounted(() => {
-    listen<boolean>('insights-visible', (e) => (insightsOpen.value = e.payload)).then((off) => (insightsUnlisten = off));
+    storeInsightsView('summary');
+    listen<boolean>('insights-visible', (e) => {
+        // opened by a hotkey or the menu, which say Insights, it is the summary
+        if (!e.payload) storeInsightsView('summary');
+        insightsOpen.value = e.payload ? (insightsOpen.value ?? readInsightsView(prefs.value.focusEnabled)) : null;
+    }).then((off) => (insightsUnlisten = off));
 });
 onUnmounted(() => insightsUnlisten?.());
 
 // ---- focus tracking --------------------------------------------------------
 //
 // Board card #401. Rust records which app and window were in front into a
-// local file (src-tauri/src/focus.rs); the Focus tab in Insights shows the day
+// local file (src-tauri/src/focus.rs); the Focus view of the Insights window shows the day
 // and suggests entries, and the Settings window holds the opt-in. This window
 // owns only the new-entry sheet a suggestion opens, prefilled but not saved.
 
@@ -1920,15 +1943,17 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             <span class="header-title">{{ headerLabel }}</span>
             <div class="header-actions">
                 <button v-if="!isToday" :title="t('header.jumpToToday')" @click="goDate(todayStr())">{{ t('header.today') }} <Icon name="jump" :size="10" /></button>
-                <button :title="t('calendar.title')" :aria-label="t('calendar.title')" :aria-expanded="calendarOpen" :class="{ active: calendarOpen }" @click="calendarOpen = !calendarOpen"><Icon name="calendar" :size="14" /></button>
+                <button v-tip="t('calendar.title')" :aria-label="t('calendar.title')" :aria-expanded="calendarOpen" :class="{ active: calendarOpen }" @click="calendarOpen = !calendarOpen"><Icon name="calendar" :size="14" /></button>
                 <!-- opens the insights panel in its own window (src-tauri: toggle_insights) -->
-                <button :title="t('header.insights')" :class="{ active: insightsOpen }" @click="toggleInsights">
+                <button v-tip="t('header.insights')" :aria-label="t('header.insights')" :class="{ active: insightsOpen === 'summary' }" @click="toggleInsights('summary')">
                     <svg class="icon-chart" viewBox="0 0 14 14" width="13" height="13" aria-hidden="true">
                         <rect x="1" y="7" width="3" height="6" rx="1" />
                         <rect x="5.5" y="4" width="3" height="9" rx="1" />
                         <rect x="10" y="1" width="3" height="12" rx="1" />
                     </svg>
                 </button>
+                <!-- where today went, in the same window -->
+                <button v-tip="prefs.focusEnabled ? t('focus.tab') : t('focus.off')" :aria-label="prefs.focusEnabled ? t('focus.tab') : t('focus.off')" :class="{ active: insightsOpen === 'focus', off: !prefs.focusEnabled }" @click="toggleFocus"><Icon name="focus" :size="14" /></button>
             </div>
         </header>
 
@@ -1978,15 +2003,15 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             <span class="re-divider"></span>
             <span class="re-entry">
                 <span class="re-text">
-                    <span v-full-text="runningElsewhere.project" class="re-project clamp2">{{ runningElsewhere.project }}</span>
-                    <span v-full-text="[runningElsewhere.task, runningElsewhere.notes].filter(Boolean).join(' - ')" class="re-sub clamp2">{{ [runningElsewhere.task, runningElsewhere.notes].filter(Boolean).join(' - ') || '&nbsp;' }}</span>
+                    <span v-full-text="runningElsewhere.project" class="re-project clamp2">{{ noWidow(runningElsewhere.project ?? '') }}</span>
+                    <span v-full-text="[runningElsewhere.task, runningElsewhere.notes].filter(Boolean).join(' - ')" class="re-sub clamp2">{{ noWidow([runningElsewhere.task, runningElsewhere.notes].filter(Boolean).join(' - ')) || '&nbsp;' }}</span>
                 </span>
                 <span class="running-elsewhere-time">{{ formatMinutes(elapsed(runningElsewhere)) }}</span>
             </span>
         </button>
 
         <!-- entries: the window is sized around this list, see fitPopover -->
-        <main ref="entriesEl" class="entries" :class="{ bare: showLastTimer && !errorMessage }">
+        <main ref="entriesEl" class="entries">
             <p v-if="errorMessage" class="error">{{ errorMessage }}</p>
             <p v-if="sheet?.week_locked" class="muted locked-note">{{ t('entry.weekLocked') }}</p>
 
@@ -1995,7 +2020,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
             </div>
 
             <div v-for="entry in dayEntries" :key="entry.id" class="entry" :class="{ running: entry.timer_started_at, asking: entry.timer_started_at && idleAsk?.entryId === entry.id, flash: entry.id === flashId }" :data-entry="entry.id">
-                <EntryText v-bind="entryTextProps(entry)" @edit="openEdit(entry)" />
+                <EntryText v-bind="entryTextProps(entry)" @edit="(field) => openEdit(entry, field)" />
                 <button
                     v-if="!entry.locked && !sheet?.week_locked"
                     class="entry-time editable"
@@ -2328,6 +2353,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 .header-actions button.active {
     background: rgba(255, 255, 255, 0.2);
 }
+.header-actions button.off {
+    opacity: 0.45;
+}
 
 /* ---- week strip ---- */
 .week {
@@ -2390,12 +2418,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 .entries {
     flex: 1;
     overflow-y: auto;
-    padding: 0 0 8px;
+    overscroll-behavior: none; /* the last row is the end: no bounce past it */
     scrollbar-width: none;
-}
-/* nothing in it under the last timer's card, whose own margin is the space below */
-.entries.bare {
-    padding-bottom: 0;
 }
 .entries::-webkit-scrollbar {
     display: none;
@@ -2417,6 +2441,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     gap: 16px;
     padding: 12px 14px;
     border-bottom: 0.5px solid var(--rule); /* a hairline; a whole pixel where the screen has no half */
+}
+.entry:last-child {
+    border-bottom: 0; /* the footer's own line is under it */
 }
 .entry.running {
     background: var(--running);
@@ -2497,7 +2524,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     border-radius: 50%;
     background: var(--accent);
     flex-shrink: 0;
-    animation: pulse-dot 1s ease-in-out infinite;
+    animation: pulse-dot 2s ease-in-out infinite;
 }
 @keyframes pulse-dot {
     0%,
@@ -2512,7 +2539,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     font-weight: 700;
     color: var(--accent);
     white-space: nowrap;
-    animation: pulse-dot 1s ease-in-out infinite;
 }
 .running-elsewhere-text {
     flex: 1;
@@ -2629,7 +2655,14 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 .running-elsewhere:hover .running-elsewhere-jump {
     opacity: 0.75;
 }
+/* even digits: times line up between rows, and a running one keeps its width */
+.entry-time,
+.running-elsewhere-time,
+.last-timer-time {
+    font-variant-numeric: tabular-nums;
+}
 .entry-time {
+    margin-left: 14px; /* with the row's gap: clear of the longest line beside it */
     font-size: 17px; /* the project name's: the two things read first */
     line-height: 22px;
     font-weight: 600;
@@ -2813,7 +2846,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     border-radius: 50%;
     background: var(--accent);
     flex: none;
-    animation: pulse-dot 1s ease-in-out infinite;
+    animation: pulse-dot 2s ease-in-out infinite;
 }
 /* click-away closes the presets popout */
 .popover-backdrop {
@@ -3007,16 +3040,18 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     gap: 2px;
 }
 .footer button {
+    /* a drawing alone in a line of text hangs low, by as much as the font likes */
+    display: inline-flex;
+    align-items: center;
     color: var(--muted);
     font-size: 15px;
     padding: 3px 8px;
     border-radius: 6px;
 }
 .footer button.new-timer {
-    display: inline-flex;
-    align-items: center;
     gap: 4px;
     font-size: 12px;
+    line-height: 15px;
     font-weight: 500;
     padding: 3px 6px 3px 10px;
     border-radius: 999px;
@@ -3039,6 +3074,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     flex: none;
     padding: 3px 4px;
     font-size: 11px;
+    line-height: 15px;
     color: var(--accent);
 }
 .updated-note {
@@ -3046,6 +3082,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     align-items: center;
     min-width: 0;
     font-size: 11px;
+    line-height: 15px;
     color: var(--muted);
 }
 .updated-note-text {
@@ -3061,6 +3098,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     flex: none;
     margin-left: -4px;
     padding: 3px 4px;
+}
+/* level with the small letters it follows, not with the capitals */
+.updated-note-close .icon {
+    transform: translateY(0.7px);
 }
 .footer button:hover,
 .footer button.active {
@@ -3103,14 +3144,14 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     justify-content: center;
     box-sizing: border-box;
     min-width: 17px;
-    height: 16px;
+    height: 17px; /* odd, as the line is: letters sit on whole pixels, and an even box has its middle between two */
     padding: 0 4px;
     border-radius: 4px;
     background: color-mix(in srgb, currentColor 16%, transparent);
     font: inherit;
     font-size: 10px;
     font-weight: 500;
-    line-height: 1;
+    line-height: 11px;
     white-space: nowrap;
 }
 .sheet-error {

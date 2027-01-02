@@ -20,6 +20,7 @@ import { contentHeight, onWidthChange } from './fitWindow';
 import FocusPanel from './FocusPanel.vue';
 import Icon from './Icon.vue';
 import { intlLocale, setLocalePreference } from './i18n';
+import { readInsightsView, type InsightsView } from './insightsView';
 import { liveSummary as withRunning } from './summary';
 
 const { t } = useI18n();
@@ -27,9 +28,8 @@ const { t } = useI18n();
 const summary = ref<Summary | null>(null);
 const running = ref<Entry | null>(null);
 const now = ref(Date.now());
-/** Focus tracking is on (a preference of the main window); only then is there a Focus tab. */
-const focusEnabled = ref(false);
-const tab = ref<'summary' | 'focus'>('summary');
+/** The summary, or where today went (focus tracking, when it is on). */
+const view = ref<InsightsView>('summary');
 
 /** Theme and language are the main window's preferences; both windows share localStorage. */
 const applyPrefs = () => {
@@ -38,8 +38,7 @@ const applyPrefs = () => {
         if (prefs.appearance && prefs.appearance !== 'system') document.documentElement.dataset.theme = prefs.appearance;
         else delete document.documentElement.dataset.theme;
         setLocalePreference(prefs.language ?? 'system');
-        focusEnabled.value = !!prefs.focusEnabled;
-        if (!focusEnabled.value) tab.value = 'summary';
+        view.value = readInsightsView(!!prefs.focusEnabled);
     } catch {
         /* defaults are fine */
     }
@@ -74,12 +73,13 @@ const runningExtra = computed(() => (running.value ? Math.max(0, elapsedMinutes(
 const liveSummary = computed<Summary | null>(() => (summary.value ? withRunning(summary.value, running.value, runningExtra.value, todayStr()) : null));
 
 const chartMax = computed(() => Math.max(...(liveSummary.value?.month_by_day ?? [0]), 60));
-const yearMax = computed(() => Math.max(...(liveSummary.value?.year_by_month ?? [0]), 60));
+const lastYear = computed(() => liveSummary.value?.last_year_by_month ?? []);
+const yearMax = computed(() => Math.max(...(liveSummary.value?.year_by_month ?? [0]), ...lastYear.value, 60));
 // From the ticking clock, so a window left open past midnight moves its marker.
 const todayIndex = computed(() => new Date(now.value).getDate() - 1);
 const thisMonthIndex = computed(() => new Date(now.value).getMonth());
 const monthLabel = computed(() => new Date(now.value).toLocaleDateString(intlLocale.value, { month: 'long' }));
-const yearLabel = new Date().getFullYear();
+const yearLabel = computed(() => new Date(now.value).getFullYear());
 
 const chartHover = ref<{ kind: 'day' | 'month'; i: number; m: number } | null>(null);
 const chartTip = computed(() => {
@@ -89,8 +89,9 @@ const chartTip = computed(() => {
         const d = new Date(new Date().getFullYear(), new Date().getMonth(), h.i + 1);
         return `${d.toLocaleDateString(intlLocale.value, { weekday: 'short', month: 'short', day: 'numeric' })}: ${formatMinutes(h.m)}`;
     }
-    const m = new Date(new Date().getFullYear(), h.i, 1);
-    return `${m.toLocaleDateString(intlLocale.value, { month: 'long' })}: ${formatMinutes(h.m)}`;
+    const month = (year: number) => new Date(year, h.i, 1).toLocaleDateString(intlLocale.value, { month: 'short', year: 'numeric' });
+    const shown = `${month(yearLabel.value)}: ${formatMinutes(h.m)}`;
+    return h.i < lastYear.value.length ? `${shown}\n${month(yearLabel.value - 1)}: ${formatMinutes(lastYear.value[h.i])}` : shown;
 });
 const tipLeft = (i: number, count: number) => `min(max(${(((i + 0.5) / count) * 100).toFixed(1)}%, 16%), 84%)`;
 
@@ -107,14 +108,10 @@ const load = async () => {
     invoke('fit_insights', { height: contentHeight() }).catch(() => {});
 };
 
-/** Re-measure after the content changed height (a tab switch, the focus list loading). */
+/** Re-measure after the content changed height (the focus list loading). */
 const refit = async () => {
     await nextTick();
     invoke('fit_insights', { height: contentHeight() }).catch(() => {});
-};
-const pickTab = (next: 'summary' | 'focus') => {
-    tab.value = next;
-    refit();
 };
 
 const close = () => invoke('close_insights').catch(() => {});
@@ -147,22 +144,13 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <div class="insights" role="dialog" :aria-label="t('header.insights')">
+    <div class="insights" role="dialog" :aria-label="view === 'focus' ? t('focus.tab') : t('header.insights')">
         <header class="insights-head">
-            <span class="insights-title">{{ t('header.insights') }}</span>
+            <span class="insights-title">{{ view === 'focus' ? t('focus.tab') : t('header.insights') }}</span>
             <button class="insights-close" :title="t('common.close')" :aria-label="t('common.close')" @click="close"><Icon name="close" :size="11" /></button>
         </header>
 
-        <div v-if="focusEnabled" class="insights-tabs" role="tablist">
-            <button class="insights-tab" :class="{ selected: tab === 'summary' }" role="tab" :aria-selected="tab === 'summary'" @click="pickTab('summary')">
-                {{ t('focus.tabSummary') }}
-            </button>
-            <button class="insights-tab" :class="{ selected: tab === 'focus' }" role="tab" :aria-selected="tab === 'focus'" @click="pickTab('focus')">
-                {{ t('focus.tab') }}
-            </button>
-        </div>
-
-        <FocusPanel v-if="focusEnabled && tab === 'focus'" @changed="refit" />
+        <FocusPanel v-if="view === 'focus'" @changed="refit" />
         <template v-else-if="liveSummary">
             <div class="summary-grid">
                 <div><span>{{ t('summary.hoursToday') }}</span><strong>{{ formatMinutes(liveSummary.today) }}</strong></div>
@@ -207,12 +195,14 @@ onUnmounted(() => {
                     @mouseenter="chartHover = { kind: 'month', i, m }"
                 >
                     <i :style="{ height: `${Math.max(4, (m / yearMax) * 100)}%` }"></i>
+                    <!-- last year as a line at its level, as on the web dashboard -->
+                    <b v-if="i < lastYear.length" :style="{ bottom: `${(lastYear[i] / yearMax) * 100}%` }"></b>
                 </span>
                 <div v-if="chartHover?.kind === 'month'" class="chart-tip" :style="{ left: tipLeft(chartHover.i, 12) }">
                     {{ chartTip }}
                 </div>
             </div>
-            <p class="muted chart-caption">{{ t('summary.hoursPerMonth', { year: yearLabel }) }}</p>
+            <p class="muted chart-caption">{{ t('summary.hoursPerMonth', { year: yearLabel }) }}<span v-if="lastYear.length" class="last-year"><b></b>{{ yearLabel - 1 }}</span></p>
         </template>
         <p v-else class="muted insights-loading">{{ t('common.loading') }}</p>
     </div>
@@ -266,28 +256,6 @@ html[data-window='insights'] body {
 .insights-close:hover {
     background: var(--accent-soft);
     color: var(--text);
-}
-.insights-tabs {
-    display: flex;
-    border-bottom: 1px solid var(--border);
-    margin: -6px -4px 14px;
-}
-.insights-tab {
-    flex: 1 1 0;
-    padding: 5px 6px 6px;
-    font-size: 12px;
-    color: var(--muted);
-    border-bottom: 2px solid transparent;
-    margin-bottom: -1px;
-}
-.insights-tab:hover {
-    background: var(--accent-soft);
-    color: var(--text);
-}
-.insights-tab.selected {
-    color: var(--accent);
-    font-weight: 600;
-    border-bottom-color: var(--accent);
 }
 .insights-loading {
     text-align: center;
@@ -353,6 +321,7 @@ html[data-window='insights'] body {
     margin-top: 22px; /* room for the hover tooltip above the tallest bar */
 }
 .mini-chart span {
+    position: relative;
     flex: 1;
     height: 100%;
     display: flex;
@@ -363,6 +332,17 @@ html[data-window='insights'] body {
     width: 100%;
     background: var(--border);
     border-radius: 2px 2px 0 0;
+}
+/* drawn over the bar, edged in the window's colour so it reads across one */
+.mini-chart span b {
+    position: absolute;
+    left: -0.5px;
+    right: -0.5px;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--muted);
+    box-shadow: 0 0 0 1px var(--bg-raised);
+    transform: translateY(50%);
 }
 .mini-chart span.today i {
     background: var(--accent);
@@ -376,14 +356,14 @@ html[data-window='insights'] body {
 }
 .chart-tip {
     position: absolute;
-    top: -26px;
+    bottom: calc(100% + 4px);
     transform: translateX(-50%);
     background: var(--bg-input);
     border: 1px solid var(--border);
     border-radius: 6px;
     padding: 2px 8px;
     font-size: 10px;
-    white-space: nowrap;
+    white-space: pre;
     pointer-events: none;
     z-index: 5;
 }
@@ -391,6 +371,19 @@ html[data-window='insights'] body {
     font-size: 10px;
     margin: 6px 0 0;
     text-align: center;
+}
+.last-year {
+    margin-left: 10px;
+    white-space: nowrap;
+}
+.last-year b {
+    display: inline-block;
+    width: 10px;
+    height: 2px;
+    margin-right: 4px;
+    border-radius: 1px;
+    background: currentColor;
+    vertical-align: 0.3em;
 }
 .muted {
     color: var(--muted);

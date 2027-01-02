@@ -67,7 +67,7 @@
         "edit": "Eintrag bearbeiten",
         "invoiced": "Abgerechnet",
         "uninvoiced": "Offen",
-        "viewProject": "Projekt ansehen",
+        "viewProject": "Projekt im Web ansehen",
         "budget": "Budget",
         "weekLocked": "Diese Woche ist freigegeben und gesperrt."
     },
@@ -204,7 +204,7 @@
     },
     "focus": {
         "tab": "Fokus",
-        "tabSummary": "Übersicht",
+        "off": "Fokus ist deaktiviert, in den Einstellungen ändern",
         "enable": "Aktive App und Fenstertitel erfassen – nur lokal gespeichert, nie geteilt",
         "unsupported": "Auf diesem System kann ich das noch nicht.",
         "titlesBlocked": "Ich sehe nur App-Namen, bis du Bedienungshilfen erlaubst.",

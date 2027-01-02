@@ -127,3 +127,6 @@ export const fieldAfterTask = (sheet: SheetState): 'date' | 'duration' | 'notes'
  */
 export const isStartKey = (e: KeyPress & Partial<Pick<KeyboardEvent, 'shiftKey' | 'repeat'>>, notes: string, sheet: SheetState): boolean =>
     e.key === 'Enter' && !e.isComposing && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && notes === '' && startsTimer(sheet);
+
+/** A field of the sheet, as clicked on its row in the list. */
+export type EntryField = 'project' | 'task' | 'notes' | 'duration';

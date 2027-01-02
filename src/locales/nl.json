@@ -67,7 +67,7 @@
         "edit": "Registratie bewerken",
         "invoiced": "Gefactureerd",
         "uninvoiced": "Ongefactureerd",
-        "viewProject": "Project bekijken",
+        "viewProject": "Project op het web bekijken",
         "budget": "Budget",
         "weekLocked": "Deze week is goedgekeurd en vergrendeld."
     },
@@ -204,7 +204,7 @@
     },
     "focus": {
         "tab": "Focus",
-        "tabSummary": "Overzicht",
+        "off": "Focus staat uit, pas dit aan bij Instellingen",
         "enable": "Actieve app en venstertitels bijhouden — lokaal opgeslagen, nooit gedeeld",
         "unsupported": "Op dit systeem kan ik dit nog niet.",
         "titlesBlocked": "Ik zie alleen appnamen tot je Toegankelijkheid toestaat.",

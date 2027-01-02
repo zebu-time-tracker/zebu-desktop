@@ -32,6 +32,7 @@ export function liveSummary(summary: Summary, running: { date: string; is_billab
     const [ry, rm, rd] = running.date.split('-').map(Number);
     const [ty, tm] = today.split('-').map(Number);
     const live: Summary = { ...summary, month_by_day: [...summary.month_by_day], year_by_month: [...summary.year_by_month] };
+    if (summary.last_year_by_month) live.last_year_by_month = [...summary.last_year_by_month];
     // A timer left running over midnight belongs to the day it is dated: its
     // stretch counts in yesterday, last week or last month, as the server has it.
     if (running.date === today) live.today += extra;
@@ -45,5 +46,6 @@ export function liveSummary(summary: Summary, running: { date: string; is_billab
         if (rd - 1 < live.month_by_day.length) live.month_by_day[rd - 1] += extra;
     }
     if (ry === ty && rm - 1 < live.year_by_month.length) live.year_by_month[rm - 1] += extra;
+    if (ry === ty - 1 && live.last_year_by_month) live.last_year_by_month[rm - 1] += extra;
     return live;
 }
