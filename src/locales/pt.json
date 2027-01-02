@@ -67,7 +67,7 @@
         "edit": "Editar entrada",
         "invoiced": "Faturado",
         "uninvoiced": "Não faturado",
-        "viewProject": "Ver projeto",
+        "viewProject": "Ver projeto na web",
         "budget": "Orçamento",
         "weekLocked": "Esta semana está aprovada e bloqueada."
     },
@@ -204,7 +204,7 @@
     },
     "focus": {
         "tab": "Foco",
-        "tabSummary": "Resumo",
+        "off": "Foco está desativado, altere nas configurações",
         "enable": "Registrar o app ativo e os títulos das janelas — salvo localmente, nunca compartilhado",
         "unsupported": "Ainda não consigo fazer isso neste sistema.",
         "titlesBlocked": "Só vejo nomes de apps até você permitir a Acessibilidade.",

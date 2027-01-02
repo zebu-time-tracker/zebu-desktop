@@ -67,7 +67,7 @@
         "edit": "항목 편집",
         "invoiced": "청구됨",
         "uninvoiced": "미청구",
-        "viewProject": "프로젝트 보기",
+        "viewProject": "웹에서 프로젝트 보기",
         "budget": "예산",
         "weekLocked": "이번 주는 승인되어 잠겨 있습니다."
     },
@@ -204,7 +204,7 @@
     },
     "focus": {
         "tab": "집중",
-        "tabSummary": "요약",
+        "off": "집중이 꺼져 있습니다. 설정에서 변경하세요",
         "enable": "활성 앱과 창 제목 기록 — 이 기기에만 저장되며 공유되지 않음",
         "unsupported": "이 시스템에서는 아직 지원하지 않습니다.",
         "titlesBlocked": "손쉬운 사용을 허용하기 전에는 앱 이름만 볼 수 있습니다.",

@@ -212,8 +212,9 @@ publishes `latest.json` for the in-app updater. See `docs/release.md`.
   (`src-tauri/src/focus.rs`) samples nothing until `set_focus_tracking` turns
   it on, and writes spans only to `focus.jsonl` in the app data dir, pruned
   after 14 days. Never send spans to the server. The grouping and suggestion
-  rules are in `src/focus.ts`; the Focus tab is `src/FocusPanel.vue` inside
-  Insights, and a suggestion only opens the new-entry sheet (`focus-log`).
+  rules are in `src/focus.ts`; `src/FocusPanel.vue` shows the day in the
+  Insights window, from its own header button (`src/insightsView.ts`; greyed
+  and leading to Settings while tracking is off), and a suggestion only opens the new-entry sheet (`focus-log`).
 - Ten locales in `src/locales`; `npm run i18n:check` after touching text.
 
 ## Task board (lite-kan) — shared across the Zebu suite

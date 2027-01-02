@@ -122,6 +122,8 @@ export interface Summary {
     billable_pct_month: number;
     month_by_day: number[];
     year_by_month: number[];
+    /** The year before, to compare with; a server of before 2027 leaves it out. */
+    last_year_by_month?: number[];
     uninvoiced_minutes: number;
     uninvoiced_amounts: Record<string, number>;
     uninvoiced_total: number;

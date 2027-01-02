@@ -89,3 +89,14 @@ test('a timer left running since yesterday counts in yesterday, and in last week
     assert.equal(liveSummary(base(), running('2026-12-31'), 20, '2027-01-01').last_month, 20);
 });
 
+test('a timer left running over New Year counts in last year', () => {
+    const s = { ...base(), last_year_by_month: Array(12).fill(100) };
+    const live = liveSummary(s, running('2026-12-31'), 20, '2027-01-01');
+    assert.equal(live.last_year_by_month?.[11], 120);
+    assert.deepEqual(live.year_by_month, Array(12).fill(0));
+    assert.equal(s.last_year_by_month[11], 100);
+});
+
+test('a server that does not send last year is left at that', () => {
+    assert.equal(liveSummary(base(), running('2026-12-31'), 20, '2027-01-01').last_year_by_month, undefined);
+});

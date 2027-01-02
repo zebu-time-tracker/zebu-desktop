@@ -70,6 +70,7 @@ body {
     /* ui-rounded resolves to SF Rounded in the macOS webview */
     font-family: ui-rounded, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     font-size: 13px;
+    text-wrap: pretty; /* no word alone on a last line; for names, widow.ts */
     background: var(--bg);
     color: var(--text);
     overflow: hidden;
@@ -251,7 +252,11 @@ textarea:focus {
     font-size: 11px;
     line-height: 1.3;
     font-variant-numeric: tabular-nums;
-    white-space: nowrap;
+    /* one line, unless the window is narrower than a long name */
+    box-sizing: border-box;
+    width: max-content;
+    max-width: calc(100vw - 12px);
+    overflow-wrap: anywhere;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
     pointer-events: none;
 }

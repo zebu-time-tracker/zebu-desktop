@@ -67,7 +67,7 @@
         "edit": "Edytuj wpis",
         "invoiced": "Zafakturowane",
         "uninvoiced": "Niezafakturowane",
-        "viewProject": "Zobacz projekt",
+        "viewProject": "Zobacz projekt w przeglądarce",
         "budget": "Budżet",
         "weekLocked": "Ten tydzień jest zatwierdzony i zablokowany."
     },
@@ -204,7 +204,7 @@
     },
     "focus": {
         "tab": "Skupienie",
-        "tabSummary": "Podsumowanie",
+        "off": "Skupienie jest wyłączone, zmień to w ustawieniach",
         "enable": "Śledź aktywną aplikację i tytuły okien — zapisywane lokalnie, nigdy nie udostępniane",
         "unsupported": "Na tym systemie jeszcze tego nie potrafię.",
         "titlesBlocked": "Widzę tylko nazwy aplikacji, dopóki nie zezwolisz na dostępność.",

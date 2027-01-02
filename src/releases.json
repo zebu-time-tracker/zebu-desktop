@@ -1,5 +1,16 @@
 [
     {
+        "version": "0.2.23",
+        "date": "2027-01-02",
+        "notes": [
+            "Click a project, task, description or time to edit just that.",
+            "Focus has its own button beside Insights.",
+            "Insights compares each month with last year.",
+            "Long names and codes show in full the moment you point at them.",
+            "Times line up, and a running one no longer wobbles."
+        ]
+    },
+    {
         "version": "0.2.22",
         "date": "2027-01-02",
         "notes": [
