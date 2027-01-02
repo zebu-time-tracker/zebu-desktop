@@ -186,7 +186,8 @@
         "restart": "Restart to update",
         "failed": "Update check failed",
         "whatsNew": "What's new",
-        "updated": "Updated to Zebu {version}.",
+        "toVersion": "Update to {version}",
+        "updated": "Updated to {version}",
         "installed": "Installed",
         "close": "Close"
     },

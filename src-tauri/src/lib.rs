@@ -214,7 +214,23 @@ fn set_popover_visible(app: &tauri::AppHandle, window: &tauri::WebviewWindow, vi
         let _ = app.emit_to("main", "popover-visible", visible);
     }
     POPOVER_SHOWN.store(visible, Ordering::SeqCst);
+    highlight_tray(app, visible);
     refresh_menu();
+}
+
+/// Keep the menu bar item lit while the popover hangs from it, as macOS does
+/// for its own. The tray only lights it for the length of a click.
+fn highlight_tray(app: &tauri::AppHandle, on: bool) {
+    #[cfg(target_os = "macos")]
+    if let Some(tray) = app.tray_by_id("main") {
+        let _ = tray.with_inner_tray_icon(move |tray| {
+            if let Some(button) = objc2::MainThreadMarker::new().and_then(|mtm| tray.ns_status_item()?.button(mtm)) {
+                button.highlight(on);
+            }
+        });
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, on);
 }
 
 /// Show the popover hanging from the menubar icon.

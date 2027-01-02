@@ -186,7 +186,8 @@
         "restart": "Herstart om bij te werken",
         "failed": "Controleren op updates mislukt",
         "whatsNew": "Wat is er nieuw",
-        "updated": "Bijgewerkt naar Zebu {version}.",
+        "toVersion": "Bijwerken naar {version}",
+        "updated": "Bijgewerkt naar {version}",
         "installed": "Geïnstalleerd",
         "close": "Sluiten"
     },

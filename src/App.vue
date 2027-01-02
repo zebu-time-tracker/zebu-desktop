@@ -56,7 +56,7 @@ import { clockSkewMs, noteServerTime, serverNow } from './clock';
 import { trayEntry as describeTray } from './tray';
 import { shortcutLabels, useShortcutRows } from './shortcutRows';
 import { usePrefs } from './usePrefs';
-import { checkForUpdates, dismissUpdate, installUpdate, maybeCheckForUpdates, updateBehind, updateCurrentVersion, updatePromptOpen, updateReleases, updateVersion } from './updater';
+import { checkForUpdates, dismissUpdate, installUpdate, maybeCheckForUpdates, noticeReplaced, restartToUpdate, updateBehind, updateCurrentVersion, updateProgress, updatePromptOpen, updateReleases, updateStatus, updateVersion } from './updater';
 import { justUpdated, releasesBetween, shownReleases, type Release } from './releaseLog';
 import { loadSiteReleases, siteReleases } from './siteLog';
 import releases from './releases.json';
@@ -497,6 +497,7 @@ onMounted(() => {
     window.addEventListener('focus', () => {
         if (view.value === 'main') refresh();
         maybeCheckForUpdates();
+        void noticeReplaced(); // a window kept open never says it became visible
     });
     listen('idle-return', () => onReturn('idle-return')).then((off) => (idleUnlisten = off));
     listen<{ at_ms: number }>('input-seen', (e) => reportActivity(e.payload.at_ms)).then((off) => (inputUnlisten = off));
@@ -628,12 +629,12 @@ const flashEntry = (id: string) => {
     nextTick(() => document.querySelector(`[data-entry="${id}"]`)?.scrollIntoView({ block: 'nearest' }));
 };
 
-// "Last running timer", and from which day when that is not today.
-const lastTimerHeading = computed(() => {
+// The day the last timer is from, as the card says it: "yesterday".
+const lastTimerDay = computed(() => {
     void now.value;
     const last = lastTimer.value;
     const today = todayStr();
-    return last ? `${t('timer.lastActive')} · ${relativeDay(last.date, today, intlLocale.value)}` : '';
+    return last ? relativeDay(last.date, today, intlLocale.value) : '';
 });
 
 // Restart the old entry itself, on its own day — what Resume does for today's.
@@ -1283,7 +1284,7 @@ const outerHeight = (el: Element) => {
     return el.getBoundingClientRect().height + parseFloat(style.marginTop) + parseFloat(style.marginBottom);
 };
 
-/** The "What's new" sheet, and the "Updated to X" line that leads to it (see "what's new" below). */
+/** The "What's new" sheet, and the "Updated to X" note in the footer that leads to it (see "what's new" below). */
 const releaseLogOpen = ref(false);
 const updatedNote = ref(false);
 /** Whichever sheet is showing release notes: that one, or the update prompt. */
@@ -1344,7 +1345,7 @@ watch(
 // Every refresh replaces `sheet`, so this covers entries coming and going, a
 // timer starting or stopping, the running-elsewhere and resume banners, a
 // locked week and the stats lines; the rest changes the chrome or row text.
-watch([sheet, lastTimer, showLastTimer, errorMessage, loading, intlLocale, releaseLogOpen, updatedNote, updatePromptOpen, listHeld, formOpen, formError, draftRestored, calendarOpen, () => prefs.value.showCodes, () => prefs.value.showUninvoiced, () => prefs.value.showAmounts, () => prefs.value.showBudgets, () => form.value.notes], fitPopover, { flush: 'post' });
+watch([sheet, lastTimer, showLastTimer, errorMessage, loading, intlLocale, releaseLogOpen, updatePromptOpen, listHeld, formOpen, formError, draftRestored, calendarOpen, () => prefs.value.showCodes, () => prefs.value.showUninvoiced, () => prefs.value.showAmounts, () => prefs.value.showBudgets, () => form.value.notes], fitPopover, { flush: 'post' });
 
 // who's signed in: only the live socket's block is read from it here
 const me = ref<{ name: string; email: string; broadcast?: unknown } | null>(null);
@@ -1352,8 +1353,8 @@ const me = ref<{ name: string; email: string; broadcast?: unknown } | null>(null
 // ---- what's new ------------------------------------------------------------
 //
 // The release notes (src/releaseLog.ts) are in the Settings window, beside the
-// update check, and open here from a line above the day after an update. That
-// line is not a sheet on purpose: the popover may have been opened to type a
+// update check, and open here from a note in the footer after an update. That
+// note is not a sheet on purpose, nor is an update on offer: the popover may have been opened to type a
 // new timer, and news must not take the keyboard from it.
 
 const SEEN_VERSION_KEY = 'zebu.seenVersion';
@@ -1782,6 +1783,7 @@ const askPutAway = () => {
 };
 
 const onPopoverVisible = (visible: boolean) => {
+    if (visible) void noticeReplaced();
     if (!visible) {
         hiddenAt = Date.now();
         releaseLogOpen.value = false;
@@ -1954,7 +1956,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 
         <!-- an earlier day's timer, offered while today is empty (see showLastTimer) -->
         <section v-if="showLastTimer && lastTimer" class="last-timer">
-            <p class="last-timer-head">{{ lastTimerHeading }}</p>
+            <p class="last-timer-head"><span>{{ t('timer.lastActive') }}</span><span class="last-timer-day">{{ lastTimerDay }}</span></p>
             <div class="last-timer-work">
                 <EntryText :project="lastTimer.project" :code="codeOf(lastTimer.project_id)" :client="lastTimer.client" :task="lastTimer.task" :notes="lastTimer.notes" :ended="cannotStart(lastTimer.project_id)" />
                 <span v-if="lastTimer.minutes != null" class="last-timer-time">{{ formatMinutes(lastTimer.minutes) }}</span>
@@ -1964,13 +1966,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                 <button class="last-timer-main" :disabled="!!cannotStart(lastTimer.project_id)" @click="startLastTimerAgain"><Icon name="play" /> {{ t('newDay.confirm') }}</button>
             </div>
         </section>
-
-        <!-- after an update: a line, not a sheet, so it never takes the keyboard -->
-        <div v-if="updatedNote" class="updated-note">
-            <span>{{ t('update.updated', { version: appVersion }) }}</span>
-            <button class="link" @click="openReleaseLog">{{ t('update.whatsNew') }}</button>
-            <button class="updated-note-close" :title="t('update.close')" :aria-label="t('update.close')" @click="updatedNote = false"><Icon name="close" :size="9" /></button>
-        </div>
 
         <!-- a timer running on a different day than the one shown: pinned
              above the list so it neither scrolls nor pushes content around -->
@@ -1991,7 +1986,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
         </button>
 
         <!-- entries: the window is sized around this list, see fitPopover -->
-        <main ref="entriesEl" class="entries">
+        <main ref="entriesEl" class="entries" :class="{ bare: showLastTimer && !errorMessage }">
             <p v-if="errorMessage" class="error">{{ errorMessage }}</p>
             <p v-if="sheet?.week_locked" class="muted locked-note">{{ t('entry.weekLocked') }}</p>
 
@@ -2167,6 +2162,17 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
                 <button v-if="!sheet?.week_locked" :title="presetsTitle" :aria-label="t('footer.presets')" class="footer-icon" :class="{ active: presetsOpen }" @click="togglePresets"><Icon name="star" :size="15" /></button>
             </div>
             <div class="footer-right">
+                <!-- an update on offer, or the one just made: a note here, never a sheet by itself, so it takes neither room nor the keyboard -->
+                <button v-if="updateStatus === 'available'" class="update-note" @click="updatePromptOpen = true">{{ t('update.toVersion', { version: updateVersion }) }}</button>
+                <button v-else-if="updateStatus === 'restart'" class="update-note" @click="restartToUpdate">{{ t('update.restart') }}</button>
+                <span v-else-if="updateStatus === 'downloading'" class="updated-note">{{ t('update.downloading') }}{{ updateProgress !== null ? ` ${updateProgress}%` : '' }}</span>
+                <span v-else-if="updateStatus === 'installing'" class="updated-note">{{ t('update.installing') }}</span>
+                <span v-else-if="updatedNote" class="updated-note">
+                    <span class="updated-note-text">{{ t('update.updated', { version: appVersion }) }}</span>
+                    <span class="updated-note-dash">-</span>
+                    <button class="update-note" @click="openReleaseLog">{{ t('update.whatsNew') }}</button>
+                    <button class="updated-note-close" :title="t('update.close')" :aria-label="t('update.close')" @click="updatedNote = false"><Icon name="close" :size="9" /></button>
+                </span>
                 <button :title="t('footer.settings')" aria-keyshortcuts="Meta+Comma" @click="openSettings">
                     <!-- drawn: a ⚙ glyph is a different size in every font, and an emoji in some -->
                     <svg class="icon-gear" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
@@ -2387,6 +2393,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     padding: 0 0 8px;
     scrollbar-width: none;
 }
+/* nothing in it under the last timer's card, whose own margin is the space below */
+.entries.bare {
+    padding-bottom: 0;
+}
 .entries::-webkit-scrollbar {
     display: none;
 }
@@ -2529,10 +2539,15 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
     overflow: hidden;
 }
 .last-timer-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
     padding: 8px 12px 0;
-    text-align: center;
     color: var(--muted);
     font-size: 11px;
+}
+.last-timer-day::first-letter {
+    text-transform: uppercase;
 }
 .last-timer-work {
     display: flex;
@@ -2704,23 +2719,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 /* release notes scroll inside the sheet when the window is too short for them */
 .notes-sheet {
     max-height: 100%;
-}
-.updated-note {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    padding: 6px 12px;
-    font-size: 11px;
-    color: var(--muted);
-    border-bottom: 1px solid var(--border);
-}
-.updated-note .link {
-    font-size: 11px;
-    color: var(--accent);
-}
-.updated-note-close {
-    margin-left: auto;
-    color: var(--muted);
 }
 .sheet-title {
     text-align: center;
@@ -3030,6 +3028,39 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 }
 .footer button.new-timer .kbd-hint {
     color: var(--muted);
+}
+.footer-right {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+.footer button.update-note {
+    flex: none;
+    padding: 3px 4px;
+    font-size: 11px;
+    color: var(--accent);
+}
+.updated-note {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    font-size: 11px;
+    color: var(--muted);
+}
+.updated-note-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.updated-note-dash {
+    flex: none;
+    margin-left: 5px; /* looks the same as the link's padding on its other side */
+}
+.footer button.updated-note-close {
+    flex: none;
+    margin-left: -4px;
+    padding: 3px 4px;
 }
 .footer button:hover,
 .footer button.active {

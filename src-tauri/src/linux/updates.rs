@@ -12,8 +12,9 @@ use tauri::utils::platform::bundle_type;
 const APT: &str = "/etc/apt/sources.list.d/zebu.sources";
 const DNF: &str = "/etc/yum.repos.d/zebu.repo";
 
-/// "app" (it updates itself), "system", or "restart" (the system has).
+/// "app" (it updates itself), "system", or "restart" (a newer package has replaced it).
 pub fn state() -> &'static str {
+    let package = matches!(bundle_type(), Some(BundleType::Deb | BundleType::Rpm));
     let managed = match bundle_type() {
         Some(BundleType::Deb) => std::fs::read_to_string(APT).is_ok_and(|repo| apt_enabled(&repo)),
         Some(BundleType::Rpm) => std::fs::read_to_string(DNF).is_ok_and(|repo| dnf_enabled(&repo)),
@@ -21,10 +22,11 @@ pub fn state() -> &'static str {
     };
     // Linux marks the running program's file once another has taken its place
     let replaced = || std::fs::read_link("/proc/self/exe").is_ok_and(|exe| exe.to_string_lossy().ends_with(" (deleted)"));
+    // also with the repository off: the package can be installed by hand
     match managed {
-        false => "app",
-        true if replaced() => "restart",
+        _ if package && replaced() => "restart",
         true => "system",
+        false => "app",
     }
 }
 
